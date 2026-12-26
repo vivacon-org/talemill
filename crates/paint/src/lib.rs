@@ -13,7 +13,7 @@ use studio_art::gfx::{Face, Pen};
 use studio_art::theatre::{Over, Theatre};
 use studio_art::widgets::TEXTY;
 use studio_art3d::Both;
-use studio_domain::painting::{folder, picture};
+use studio_domain::painting::{choices, folder};
 use studio_domain::ports::{Artist, Files, Frame};
 use studio_domain::script::Args;
 use studio_domain::shots::{Shot, is_painted, is_painted_scene, shots};
@@ -75,7 +75,7 @@ impl<'a> Film<'a> {
     }
     /// The painted picture of a shot.
     pub fn plate(&self, i: usize) -> Option<Arc<Plate>> {
-        self.engine.album.get(self.folder.as_deref()?, &picture(self.b, &self.shots[i], self.aspect).file)
+        self.engine.album.first(self.folder.as_deref()?, &choices(self.b, &self.shots[i], self.aspect).map(|o| o.file))
     }
     /// The camera of the script shakes now.
     pub fn shaken(&self, t: f32) -> bool {
@@ -148,8 +148,19 @@ fn aside(card: Rect, face: Rect, (w, h): (f32, f32)) -> (f32, f32) {
         ((0.0, up), card.top + up >= top),
         ((0.0, near.bottom - card.top), near.bottom + card.height() <= bottom),
     ];
-    // the face is everywhere: then as high as it can be
-    ways.into_iter().find(|w| w.1).map_or((0.0, top - card.top), |w| w.0)
+    if let Some((way, _)) = ways.into_iter().find(|w| w.1) {
+        return way;
+    }
+    // the face is everywhere: then where it hides the least of it, and better the hair than the mouth
+    let hides = |(dx, dy): (f32, f32)| {
+        let mut r = card.with_offset((dx, dy));
+        if r.intersect(face) { r.width() * r.height() } else { 0.0 }
+    };
+    let mut ways = vec![((0.0, top - card.top), 1.0), ((0.0, bottom - card.bottom), 3.0)];
+    if !tall {
+        ways.extend([((w - side - card.right, 0.0), 1.0), ((side - card.left, 0.0), 1.0)]);
+    }
+    ways.into_iter().min_by(|a, b| (hides(a.0) * a.1).total_cmp(&(hides(b.0) * b.1))).map_or((0.0, 0.0), |w| w.0)
 }
 
 impl Painting {
@@ -299,6 +310,10 @@ mod tests {
         // no room at all: it stays in the picture
         let new = r(400.0, 330.0, 680.0, 560.0).with_offset(aside(r(400.0, 330.0, 680.0, 560.0), r(0.0, 0.0, 1080.0, 1500.0), tall));
         assert!(new.top > 0.0 && new.bottom < 400.0);
+        // a wide film has a little too less room at the side: still better than on the forehead
+        let card = r(640.0, 60.0, 1260.0, 240.0);
+        let new = card.with_offset(aside(card, r(600.0, 40.0, 1290.0, 1060.0), wide));
+        assert!(new.left > 1240.0 && new.right < 1900.0, "{new:?}");
     }
 
     #[test]

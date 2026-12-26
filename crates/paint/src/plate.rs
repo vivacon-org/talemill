@@ -4,7 +4,7 @@ use skia_safe::{AlphaType, BlendMode, Canvas, ColorType, Data, Image, ImageInfo,
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
-use studio_domain::painting::{figure, shut};
+use studio_domain::painting::{FACE, figure, head, heads, shut};
 use studio_domain::ports::Files;
 
 pub struct Plate {
@@ -20,6 +20,8 @@ pub struct Plate {
     pub streaks: Image,
     /// Where the head is (left, top, right, bottom, each 0-1).
     pub face: Rect,
+    /// Everything that stands up like a head, the surest first.
+    pub heads: Vec<Rect>,
     /// The box around the figure, 0-1; everything when there is none.
     pub body: Rect,
 }
@@ -173,18 +175,13 @@ fn cut(picture: &Image, mask: &Image, part: Rect) -> Option<(Image, Rect)> {
     Some((i, r))
 }
 
+fn rect([l, t, r, b]: [f32; 4]) -> Rect {
+    Rect::from_ltrb(l, t, r, b)
+}
+
 /// The box around everything that is there, 0-1.
-fn bounds(w: i32, h: i32, there: impl Fn(usize) -> bool) -> Option<Rect> {
-    let (mut l, mut t, mut r, mut b) = (w, h, -1, -1);
-    for y in 0..h {
-        for x in 0..w {
-            if there((y * w + x) as usize) {
-                (l, t, r, b) = (l.min(x), t.min(y), r.max(x), b.max(y));
-            }
-        }
-    }
-    let (w, h) = (w as f32, h as f32);
-    (r >= l).then(|| Rect::from_ltrb((l - 2).max(0) as f32 / w, (t - 2).max(0) as f32 / h, ((r + 3) as f32 / w).min(1.0), ((b + 3) as f32 / h).min(1.0)))
+fn bounds(w: i32, h: i32, there: impl Fn(usize) -> bool) -> Option<[f32; 4]> {
+    studio_domain::painting::bounds(w as usize, h as usize, there)
 }
 
 impl Plate {
@@ -195,7 +192,7 @@ impl Plate {
         let k = SMALL as f32 / w.max(h) as f32;
         let (sw, sh) = ((w as f32 * k) as i32, (h as f32 * k) as i32);
 
-        let (mut back, mut figure, mut body, mut face) = (picture.clone(), None, Rect::from_wh(1.0, 1.0), Rect::from_ltrb(0.3, 0.2, 0.7, 0.55));
+        let (mut back, mut figure, mut body, mut face, mut all) = (picture.clone(), None, Rect::from_wh(1.0, 1.0), rect(FACE), vec![]);
         if let Some(mask) = mask.filter(|m| !m.is_empty()).and_then(read) {
             let m = points(&mask, sw, sh)?;
             if let Some(b) = bounds(sw, sh, |i| m[i * 4] > SURE) {
@@ -204,8 +201,10 @@ impl Plate {
                 // a little inside of its edge, or the background sticks to it
                 let sharp = alpha(mw, mh, |i| step(0.34, 0.78, full[i * 4] as f32 / 255.0))?;
                 back = behind(&picture, &mask)?;
-                figure = cut(&picture, &sharp, b);
-                (body, face) = (b, head(&m, sw, sh, b));
+                figure = cut(&picture, &sharp, rect(b));
+                let there = |i: usize| m[i * 4] > 127;
+                (body, face) = (rect(b), rect(head(sw as usize, sh as usize, b, there)));
+                all = heads(sw as usize, sh as usize, b, there).into_iter().map(rect).collect();
             }
         }
         let lids = shut.and_then(read).and_then(|s| eyelids(&picture, &s));
@@ -215,7 +214,7 @@ impl Plate {
             p.set_image_filter(skia_safe::image_filters::blur((tw as f32 / 14.0, 0.6), skia_safe::TileMode::Mirror, None, None));
             c.draw_image_rect_with_sampling_options(&back, None, Rect::from_iwh(tw, th), soft(), &p);
         })?;
-        Some(Self { w: w as f32, h: h as f32, back, figure, lids, streaks, face, body })
+        Some(Self { w: w as f32, h: h as f32, back, figure, lids, streaks, face, heads: all, body })
     }
 
     pub fn bytes(&self) -> usize {
@@ -227,29 +226,6 @@ impl Plate {
     pub fn lay(c: &Canvas, (i, r): &(Image, Rect)) {
         c.draw_image_rect_with_sampling_options(i, Some((&Rect::from_iwh(i.width(), i.height()), SrcRectConstraint::Fast)), r, soft(), &Paint::default());
     }
-}
-
-/// The head is at the top of a figure, and about as high as it is wide there.
-fn head(m: &[u8], w: i32, h: i32, body: Rect) -> Rect {
-    let (top, tall) = (body.top * h as f32, body.height() * h as f32);
-    // of somebody seen as a whole the head is small, of a portrait it is nearly everything
-    let part = if tall > 1.9 * body.width() * w as f32 { 0.2 } else { 0.42 };
-    let low = (top + tall * part) as i32;
-    let (mut sum, mut n, mut wide) = (0.0, 0.0f32, 0.0f32);
-    for y in top as i32..low.min(h) {
-        let mut row = 0.0;
-        for x in 0..w {
-            if m[((y * w + x) * 4) as usize] > 127 {
-                sum += x as f32;
-                n += 1.0;
-                row += 1.0;
-            }
-        }
-        wide = wide.max(row);
-    }
-    let x = if n > 0.0 { sum / n / w as f32 } else { body.center_x() };
-    let half = (wide / w as f32 / 2.0).clamp(0.06, 0.3);
-    Rect::from_ltrb((x - half).max(0.0), body.top, (x + half).min(1.0), (low as f32 / h as f32).min(1.0))
 }
 
 /// Only what is different in the picture with closed eyes: so nothing else trembles when they close.
@@ -272,7 +248,7 @@ fn eyelids(open: &Image, shut: &Image) -> Option<(Image, Rect)> {
         }
         step(16.0, 34.0, most)
     };
-    let part = bounds(w, h, |i| diff[i] > 16.0)?;
+    let part = rect(bounds(w, h, |i| diff[i] > 16.0)?);
     let mask = alpha(w, h, near)?;
     // both pictures have the same size, or the eyes would be somewhere else
     let shut = if (shut.width(), shut.height()) == (open.width(), open.height()) { shut.clone() } else { drawn(open.width(), open.height(), |c| { c.draw_image_rect_with_sampling_options(shut, None, Rect::from_iwh(open.width(), open.height()), soft(), &Paint::default()); })? };
@@ -295,8 +271,17 @@ impl Album {
         Self { files, seen: Mutex::default() }
     }
 
-    /// The picture, when it is painted.
-    pub fn get(&self, folder: &str, file: &str) -> Option<Arc<Plate>> {
+    /// The first of these pictures that is painted. One that was shown already comes before all others:
+    /// so nobody looks for the missing ones again and again.
+    pub fn first(&self, folder: &str, files: &[String]) -> Option<Arc<Plate>> {
+        let known = {
+            let all = self.seen.lock().unwrap_or_else(|e| e.into_inner());
+            files.iter().find(|f| all.get(&format!("{folder}/{f}")).is_some_and(|(s, _)| matches!(s.get(), Some(Some(_))))).cloned()
+        };
+        known.iter().chain(files).find_map(|f| self.get(folder, f))
+    }
+
+    fn get(&self, folder: &str, file: &str) -> Option<Arc<Plate>> {
         let name = format!("{folder}/{file}");
         let now = Instant::now();
         let slot = {

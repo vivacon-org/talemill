@@ -173,8 +173,12 @@ pub struct Wanted {
     pub seed: u64,
     /// Pictures (JPEG or PNG) of the people who must look the same, the first one first.
     pub like: Vec<Vec<u8>>,
-    /// For the film: large and clear, and with the figure cut out. Otherwise a sketch is enough.
-    pub fine: bool,
+    /// For the film: as large as this on its long side, clear, and with the figure cut out. 0 = a
+    /// sketch is enough.
+    pub large: u32,
+    /// Only the face of the first picture in "like" is painted again, and the whole picture comes back.
+    /// The second one is white where somebody stands, if that is known.
+    pub face: bool,
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]

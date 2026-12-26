@@ -7,7 +7,7 @@ use leptos::prelude::*;
 use leptos::task::spawn_local;
 use studio_api::Job;
 use studio_api::domain::catalog::Named;
-use studio_api::domain::painting::{orders_of, picture};
+use studio_api::domain::painting::{orders_of, seen};
 use studio_api::domain::script::{Args, Script};
 use studio_api::domain::shots::{Shot, Size, order};
 use studio_api::domain::storyboard::Aspect;
@@ -26,10 +26,17 @@ fn aspect(ed: Ed) -> Aspect {
     if ed.wide.get() { Aspect::Wide } else { Aspect::Tall }
 }
 
+/// The formats of the film: one picture can be for both. The one that is on the screen is always there.
+fn formats(ed: Ed) -> Vec<Aspect> {
+    let (only, on) = (ed.script.with(|s| s.get("formats").to_string()), aspect(ed));
+    let all: Vec<Aspect> = [Aspect::Tall, Aspect::Wide].into_iter().filter(|a| only.is_empty() || only.contains(a.name())).collect();
+    if all.contains(&on) { all } else { vec![on] }
+}
+
 /// Asks for a job that paints: one shot, or all that are missing.
 fn paint(ed: Ed, shot: Option<usize>) {
     ed.playing.set(false);
-    let formats = if untrack(|| ed.wide.get()) { ["wide"] } else { ["tall"] };
+    let formats: Vec<&str> = untrack(|| formats(ed)).into_iter().map(|a| a.name()).collect();
     spawn_local(async move {
         // the newest change may still be on its way
         let r = match ed.store().await {
@@ -48,8 +55,8 @@ pub fn Shots(#[prop(into)] busy: Signal<bool>) -> impl IntoView {
     let ed = expect_context::<Ed>();
     let shots = Memo::new(move |_| ed.plan.with(|p| p.board.shots.clone()));
     let on = Memo::new(move |_| { let t = ed.t.get(); shots.with(|s| s.iter().rposition(|x| x.start <= t + 0.05).unwrap_or(0)) });
-    let there = move |s: &Shot| ed.plan.with(|p| picture(&p.board, s, aspect(ed)).file);
-    let missing = Memo::new(move |_| shots.with(|v| v.iter().filter(|s| { let f = there(s); !ed.painted.with(|p| p.contains(&f)) }).count()));
+    let open = move |s: &Shot| ed.plan.with(|p| ed.painted.with(|there| seen(&p.board, s, aspect(ed), there).is_none()));
+    let missing = Memo::new(move |_| shots.with(|v| v.iter().filter(|s| open(s)).count()));
     // when every picture has its words, the writer is only asked for other ones
     let told = Memo::new(move |_| shots.with(|s| s.iter().all(|s| s.told)));
     let asking = RwSignal::new(false);
@@ -79,7 +86,7 @@ pub fn Shots(#[prop(into)] busy: Signal<bool>) -> impl IntoView {
             <h3>"The painted pictures"</h3>
             <p class="hint">{move || match (shots.with(Vec::len), missing.get()) {
                 (n, 0) => format!("All {n} pictures are painted."),
-                (n, m) => format!("{} of {n} pictures are painted for this format. The others are painted before the video is made; one takes one or two minutes.", n - m),
+                (n, m) => format!("{} of {n} pictures are painted for this format. The others are painted before the video is made; one takes about a minute.", n - m),
             }}</p>
             <div class="adds">
                 <button class="second" disabled=move || busy.get() || missing.get() == 0 on:click=move |_| paint(ed, None)>{move || if missing.get() == 0 { "Nothing to paint".to_string() } else { format!("Paint {} now", if missing.get() == 1 { "it".into() } else { format!("these {}", missing.get()) }) }}</button>
@@ -87,7 +94,7 @@ pub fn Shots(#[prop(into)] busy: Signal<bool>) -> impl IntoView {
             </div>
             <div class="strip">
                 <For each=move || 0..shots.with(Vec::len) key=|i| *i let:i>
-                    <button class="shot" class:on=move || on.get() == i class:open=move || shots.with(|v| v.get(i).is_some_and(|s| { let f = there(s); !ed.painted.with(|p| p.contains(&f)) })) aria-pressed=move || (on.get() == i).to_string() title=move || shots.with(|s| s.get(i).map(|s| s.see.clone()).unwrap_or_default())
+                    <button class="shot" class:on=move || on.get() == i class:open=move || shots.with(|v| v.get(i).is_some_and(open)) aria-pressed=move || (on.get() == i).to_string() title=move || shots.with(|s| s.get(i).map(|s| s.see.clone()).unwrap_or_default())
                         on:click=move |_| { ed.playing.set(false); ed.t.set(shots.with_untracked(|s| s.get(i).map_or(0.0, |s| s.start + (s.end - s.start) * 0.5))); ed.stopped() }>
                         <img src=move || small(i) alt="" /><i>{i + 1}</i>
                     </button>
@@ -109,14 +116,13 @@ fn One(shots: Memo<Vec<Shot>>, on: Memo<usize>, busy: Signal<bool>) -> impl Into
     };
     // a new number makes a new picture of the same words
     let again = move |_| {
-        let (i, ready) = (on.get_untracked(), untrack(|| ed.plan.with(|p| orders_of(&p.board, on.get(), &[aspect(ed)])).iter().all(|o| ed.painted.with(|p| p.contains(&o.file)))));
+        let (i, ready) = (on.get_untracked(), untrack(|| ed.plan.with(|p| ed.painted.with(|there| orders_of(&p.board, on.get(), &[aspect(ed)], there).iter().all(|o| there.contains(&o.file))))));
         if ready {
             put("take", (shot.with_untracked(|s| s.take) + 1).to_string());
         }
         paint(ed, Some(i));
     };
-    let here = move || ed.plan.with(|p| picture(&p.board, &shot.get(), aspect(ed)).file);
-    let ready = move || { let f = here(); ed.painted.with(|p| p.contains(&f)) };
+    let ready = move || ed.plan.with(|p| ed.painted.with(|there| shot.with(|s| seen(&p.board, s, aspect(ed), there).is_some())));
     view! {
         {move || (!shots.with(Vec::is_empty)).then(|| view! {
             <p class="said">{move || format!("\u{201c}{}\u{201d}", shot.with(|s| s.said.clone()))}</p>

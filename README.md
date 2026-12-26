@@ -67,7 +67,7 @@ without a network ([docs/PAINTED.md](docs/PAINTED.md)):
   people who step out of their panel
 
 Get the painter once: `./run.sh setup --painter` (5.4 GB), or *Settings*, *Plug-ins*, *Painter*. It
-needs a Mac with an Apple chip, and time: one or two minutes for every picture. So order such a
+needs a Mac with an Apple chip, and time: about a minute for every picture. So order such a
 video and do something else. The painter makes mistakes, a hand too many for example: under
 *Pictures* every one has its words and a button **Draw again**.
 

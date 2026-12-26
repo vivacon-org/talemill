@@ -1,4 +1,5 @@
 //! Films in a painted style: a painter makes the pictures, the studio moves them.
+use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex};
 use studio_app::Episode;
 use studio_app::production::Watch;
@@ -81,13 +82,13 @@ fn the_pictures_are_painted_once_and_only_what_changed_again() {
         let w = Watcher::default();
         k.studio.produce(&e, &b, TALL, 0.1, &w).unwrap();
         let n = asked(&p);
-        assert_eq!(n, orders(&b, TALL).len(), "{style}");
+        assert_eq!(n, orders(&b, TALL, &BTreeSet::new()).len(), "{style}");
         let seen = w.seen.lock().unwrap().clone();
         assert_eq!((seen[0].as_str(), seen.last().unwrap().as_str()), ("How the rower looks", "tall"), "{style}: {seen:?}");
         assert!(k.has(&e, "rower-tall.mp4") && k.has(&e, "thumbnail-wide.jpg"));
         // whoever is in a picture was shown to the painter
         let portrait = k.read(&e, painted(&k, &e).iter().find(|f| f.contains("/who-")).unwrap()).unwrap();
-        assert!(p.asked.lock().unwrap().iter().any(|w| w.fine && w.like.contains(&portrait)), "{style}");
+        assert!(p.asked.lock().unwrap().iter().any(|w| w.large > 0 && w.like.contains(&portrait)), "{style}");
 
         k.studio.produce(&e, &b, TALL, 0.1, &()).unwrap();
         assert_eq!(asked(&p), n, "{style}: nothing is painted twice");
@@ -117,7 +118,7 @@ fn a_stopped_painting_goes_on_where_it_was() {
     assert!(format!("{x:#}").ends_with("stopped"), "{x:#}");
     assert_eq!((asked(&p), k.has(&e, "rower-tall.mp4")), (3, false));
     k.studio.paint(&b, TALL, &|_, _, _| true).unwrap();
-    assert_eq!(asked(&p), orders(&b, TALL).len());
+    assert_eq!(asked(&p), orders(&b, TALL, &BTreeSet::new()).len());
 }
 
 #[test]

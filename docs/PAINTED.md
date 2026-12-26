@@ -25,8 +25,17 @@ style then says what is missing before any work is done.
    changed is painted again. Pictures that no film needs any more are thrown away at the end.
 5. **Larger, and in layers.** Every picture becomes four times larger with clean lines. A second model
    finds the figure in it. The engine moves the figure and the background apart, as on the glass plates
-   of an old cartoon, and fills the hole behind it. For close-ups in the anime style there is a second
-   picture with closed eyes; only the eyes are taken from it.
+   of an old cartoon, and fills the hole behind it. For close-ups in the anime style the face alone is
+   painted once more with closed eyes (`eyes.rs`).
+
+## One picture for both formats
+
+When a film is made tall **and** wide, every picture of the anime style is painted once, as a square with
+the people in the middle. The tall film sees its middle, the wide one a band across it. The camera
+(`beat` in `crates/paint/src/anime.rs`) looks for the heads: it starts above the hat, it never cuts a
+group in half in the wide film, and in the tall one it goes from one person to the other when they do not
+fit side by side. For one format alone the picture has the shape of the film. What is painted already is
+used first, whatever its shape is, so the films of an older version need nothing new.
 
 The preview works at once: what is not painted yet is drawn by the flat engine, with the small sign
 *not painted yet*.
@@ -61,15 +70,29 @@ Measured on a Mac with M5, with nothing else running:
 
 | | |
 |---|---|
-| Portrait of a person, once for each video | 10 to 20 s |
-| One picture, or the same one with closed eyes | 1.5 to 2 min |
-| Anime film of 40 s, one format: 12 shots, 19 pictures | about 30 min |
-| The same as a comic, for **both** formats: 15 pictures | about 20 min |
+| Portrait of a person, once for each video | 15 to 20 s |
+| A picture with somebody near | 50 s |
+| A picture without people | 30 s |
+| Somebody far away; two people | 65 s; 100 s |
+| Closed eyes | 20 s |
+| Anime film of 40 s, **both** formats: 12 shots, 18 pictures | about 15 min |
+| The same as a comic, both formats: 15 pictures | 13 min |
 | Filming, when everything is painted | 20 s |
 
-The anime film needs other pictures for the wide format, so both formats take twice as long. A comic
-page has the same panels in both. A painting can be stopped at any time; it goes on where it was. The
-page *Pictures* paints single ones, so a change costs two minutes and not thirty.
+The first version needed 30 minutes for one format of this film, and other pictures for the second one: about
+an hour for both. What made it four times faster:
+
+- one picture for both formats instead of two;
+- fewer points (640 x 640; 704 x 704 when faces are far away and small), then made larger. Every portrait
+  that the painter looks at costs time too, so it sees them small;
+- three steps instead of four. Only portraits get four, because every other picture is painted after them;
+- closed eyes: only the face, and not the whole picture again.
+
+**Heat** is the strongest brake. A MacBook Air has no fan: when it is hot, the same picture takes almost
+twice as long. Put it on something hard and cool, and close other programs.
+
+A painting can be stopped at any time; it goes on where it was. The page *Pictures* paints single ones, so
+a change costs a minute.
 
 While it paints, the painter needs about 5 GB of memory; it gives them back after every picture.
 
@@ -78,7 +101,7 @@ While it paints, the painter needs about 5 GB of memory; it gives them back afte
 | Part | What | Licence |
 |---|---|---|
 | Program | stable-diffusion.cpp, C++, runs for one picture and ends | MIT |
-| Picture model | FLUX.2 klein **4B**, 4 steps | Apache 2.0 |
+| Picture model | FLUX.2 klein **4B**, 3 or 4 steps | Apache 2.0 |
 | Reads the words | Qwen3 4B | Apache 2.0 |
 | Larger pictures | Real-ESRGAN, the model for anime | BSD 3-Clause |
 | Finds the figure | anime-seg (ISNet) | Apache 2.0 |

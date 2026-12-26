@@ -33,14 +33,66 @@ impl View {
     }
 }
 
+/// The heads of the people in a shot, from left to right. The mask also has other tall things: a hand
+/// that waves, a lighthouse behind somebody.
+fn people(s: &Shot, p: &Plate) -> Vec<Rect> {
+    let mut all = p.heads.clone();
+    if s.who.len() == 1 && s.size == Size::Wide && all.len() > 1 {
+        // the painter was told where a head belongs
+        let far = |r: &Rect| (r.center_x() - 0.5).hypot(r.top - 0.36);
+        all.sort_by(|a, b| far(a).total_cmp(&far(b)));
+    }
+    all.truncate(s.who.len().max(1));
+    all.sort_by(|a, b| a.left.total_cmp(&b.left));
+    all
+}
+
+/// Where the face is, or all faces together.
+fn seat(s: &Shot, p: &Plate) -> Rect {
+    match people(s, p)[..] {
+        [one] if s.size == Size::Wide && p.heads.len() > 1 => one,
+        _ => p.face,
+    }
+}
+
 /// The part of a shot between two cuts: when, and from where to where the camera goes.
-fn beat(s: &Shot, p: &Plate, words: &[f32], seed: u32, t: f32) -> (f32, f32, View, View) {
-    // a head belongs a little above the middle, because captions are below it
-    let face = |zoom: f32| View { x: p.face.center_x(), y: p.face.center_y() + 0.07 / zoom, zoom };
-    let body = View { x: p.body.center_x(), y: p.body.center_y(), zoom: 1.12 };
-    let v = |x: f32, y: f32, zoom: f32| View { x, y, zoom };
+fn beat(s: &Shot, p: &Plate, (w, h): (f32, f32), words: &[f32], seed: u32, t: f32) -> (f32, f32, View, View) {
     let (someone, turn) = (p.figure.is_some(), seed % 3);
+    // a square picture is for both formats: this film sees only a part of it, around the people
+    let k = (w / p.w).max(h / p.h);
+    let (sx, sy) = (w / p.w / k, h / p.h / k);
+    let (narrow, flat) = (someone && sx < 0.9, someone && sy < 0.9);
+    let (seat, all) = (seat(s, p), people(s, p));
+    let heads = match all[..] {
+        [a, .., b] if s.who.len() > 1 && (narrow || flat) => Some((a, b)),
+        _ => None,
+    };
+    // something else that is as tall as a person belongs to the figure: then only the person counts
+    let alone = seat != p.face;
+    let (top, tall) = if alone { (seat.top, p.body.bottom - seat.top) } else { (p.body.top, p.body.height()) };
+    let middle = heads.map_or(seat.center_x(), |(a, b)| (a.left + b.right) / 2.0);
+    let cx = if heads.is_some() || (alone && narrow) { middle } else if narrow { (p.body.center_x() + middle) / 2.0 } else { 0.5 };
+    // everybody is larger in a flat part already, and a group must stay whole
+    let most = heads.map_or(f32::MAX, |(a, b)| (sx * 0.97 / (b.right - a.left)).max(1.0));
+    let near = |zoom: f32| if flat { 1.0 + (zoom - 1.0) * 0.42 } else { zoom }.min(most);
+    // a flat part begins above the hat; of a large face it shows the eyes and the mouth
+    let high = |zoom: f32| {
+        let over = top - 0.03 + sy / 2.0 / near(zoom);
+        // above somebody with a tower beside them there is room for a part of it
+        let over = if alone { over - sy * 0.16 } else { over };
+        if !flat { 0.5 } else if s.size == Size::Close { over.max(top + tall * 0.40) } else { over }
+    };
+    // a head belongs a little above the middle, because captions are below it
+    let face = |zoom: f32| View { x: middle, y: if flat { high(zoom) } else { seat.center_y() + 0.07 / zoom }, zoom: near(zoom) };
+    let body = View { x: if heads.is_some() || alone { middle } else { p.body.center_x() }, y: if flat { high(1.12) } else { p.body.center_y() }, zoom: near(1.12) };
+    let v = |x: f32, y: f32, zoom: f32| View { x: cx + (x - 0.5) * sx, y: high(zoom) + (y - 0.5) * sy, zoom: near(zoom) };
+    // two people who do not fit side by side: the camera goes from one to the other
+    let group = heads.filter(|(a, b)| narrow && b.right - a.left > sx * 0.94).map(|(a, b)| (a.center_x(), b.center_x()));
     let first = match s.size {
+        _ if let Some((l, r)) = group => {
+            let (l, r) = if turn == 0 { (r, l) } else { (l, r) };
+            (View { x: l, y: 0.5, zoom: 1.04 }, View { x: r, y: 0.5, zoom: 1.08 })
+        }
         Size::Close => (v(0.5, 0.5, 1.02), face(1.10)),
         Size::Medium if someone => (v(0.5, 0.5, 1.03), face(1.14)),
         _ => match turn {
@@ -50,6 +102,11 @@ fn beat(s: &Shot, p: &Plate, words: &[f32], seed: u32, t: f32) -> (f32, f32, Vie
         },
     };
     let second = match s.size {
+        _ if let Some((l, r)) = group => {
+            let one = all[if turn == 0 { all.len() - 1 } else { 0 }];
+            let v = |zoom: f32| View { x: if turn == 0 { r } else { l }, y: one.center_y() + 0.07 / zoom, zoom };
+            (v(1.4), v(1.5))
+        }
         _ if !someone => (v(0.38, 0.55, 1.42), v(0.50, 0.50, 1.50)),
         Size::Close => (face(1.34), face(1.42)),
         Size::Medium => (face(1.55), face(1.66)),
@@ -61,7 +118,7 @@ fn beat(s: &Shot, p: &Plate, words: &[f32], seed: u32, t: f32) -> (f32, f32, Vie
     let cut = words.iter().copied().filter(|w| *w - s.start > 1.3 && s.end - *w > 1.2).min_by(|a, b| (a - middle).abs().total_cmp(&(b - middle).abs()));
     let Some(cut) = cut.filter(|_| long > LONG) else { return (s.start, s.end, first.0, first.1) };
     // sometimes the face comes first, and then everything around it
-    let (one, two) = if s.size == Size::Medium && turn == 1 { ((second.0, second.1), (first.1, first.0)) } else { (first, second) };
+    let (one, two) = if s.size == Size::Medium && turn == 1 && group.is_none() { ((second.0, second.1), (first.1, first.0)) } else { (first, second) };
     if t < cut { (s.start, cut, one.0, one.1) } else { (cut, s.end, two.0, two.1) }
 }
 
@@ -70,10 +127,11 @@ pub fn face(f: &Film, i: usize) -> Option<Rect> {
     let (s, p) = (&f.shots[i], f.plate(i)?);
     p.figure.as_ref()?;
     let seed = hash(&s.see).wrapping_add(i as u32);
-    let r = Rect::from_ltrb(p.face.left * p.w, p.face.top * p.h, p.face.right * p.w, p.face.bottom * p.h);
+    let r = seat(s, &p);
+    let r = Rect::from_ltrb(r.left * p.w, r.top * p.h, r.right * p.w, r.bottom * p.h);
     let mut all = Rect::default();
     for t in [s.start, s.end - 0.02] {
-        let (_, _, a, b) = beat(s, &p, &f.words, seed, t);
+        let (_, _, a, b) = beat(s, &p, f.size(), &f.words, seed, t);
         for v in [a, b] {
             all.join(v.matrix((p.w, p.h), f.size()).map_rect(r).0);
         }
@@ -86,7 +144,7 @@ pub fn draw(g: &Pen, f: &Film, i: usize, t: f32) {
     let (c, s, (w, h)) = (g.c, &f.shots[i], f.size());
     let Some(p) = f.plate(i) else { return f.stand_in(g, i, t, Rect::from_wh(w, h)) };
     let seed = hash(&s.see).wrapping_add(i as u32);
-    let (from, to, a, b) = beat(s, &p, &f.words, seed, t);
+    let (from, to, a, b) = beat(s, &p, (w, h), &f.words, seed, t);
     let (age, k) = (t - from, clamp01((t - from) / (to - from).max(0.1)));
     // it starts at once and never quite stops
     let mut view = a.to(b, lerp(k, out_cubic(k), 0.45));
@@ -162,7 +220,8 @@ pub fn draw(g: &Pen, f: &Film, i: usize, t: f32) {
         air::wind(g, (w, h), seed, t);
     }
     if shock {
-        let at = m.map_point((p.face.center_x() * p.w, p.face.center_y() * p.h));
+        let seat = seat(s, &p);
+        let at = m.map_point((seat.center_x() * p.w, seat.center_y() * p.h));
         air::focus(g, (w, h), (at.x, at.y), seed, t, 0.85 * clamp01((1.5 - age) / 0.5));
         if i == 0 || f.shots[i - 1].act != Act::Shock {
             air::flash(g, (w, h), age);
@@ -208,6 +267,9 @@ pub fn film(g: &Pen, f: &Film, i: usize, t: f32) {
 mod tests {
     use super::*;
 
+    const TALL: (f32, f32) = (1080.0, 1920.0);
+    const WIDE: (f32, f32) = (1920.0, 1080.0);
+
     #[test]
     fn the_picture_always_fills_the_frame() {
         for (x, y, zoom) in [(0.0, 0.0, 1.0), (1.4, 0.5, 1.3), (0.5, -2.0, 0.4), (0.9, 0.9, 2.0)] {
@@ -218,17 +280,105 @@ mod tests {
         }
     }
 
+    /// A square picture with these people (left and right side of a head, 0-1).
+    fn square(heads: &[(f32, f32)]) -> Plate {
+        towers(&heads.iter().map(|(l, r)| (*l, *r, 0.14)).collect::<Vec<_>>())
+    }
+
+    /// The same, and where everybody begins.
+    fn towers(heads: &[(f32, f32, f32)]) -> Plate {
+        let one = |back: u32, front: u32| {
+            let mut s = skia_safe::surfaces::raster_n32_premul((640, 640)).unwrap();
+            s.canvas().clear(skia_safe::Color::from(back));
+            let mut p = Paint::default();
+            p.set_color(skia_safe::Color::from(front));
+            for (l, r, top) in heads {
+                s.canvas().draw_rect(Rect::from_ltrb(l * 640.0, top * 640.0, r * 640.0, 640.0), &p);
+            }
+            s.image_snapshot().encode(None, skia_safe::EncodedImageFormat::PNG, 100).unwrap().as_bytes().to_vec()
+        };
+        Plate::new(&one(0xff808080, 0xffd02020), Some(&one(0xff000000, 0xffffffff)), None).unwrap()
+    }
+
+    /// Where a part of the picture (0-1) is on the screen.
+    fn on(v: View, p: &Plate, frame: (f32, f32), r: Rect) -> Rect {
+        v.matrix((p.w, p.h), frame).map_rect(Rect::from_ltrb(r.left * p.w, r.top * p.h, r.right * p.w, r.bottom * p.h)).0
+    }
+
+    #[test]
+    fn both_formats_find_the_people_in_a_square() {
+        let words = [11.9, 12.8];
+        for size in [Size::Wide, Size::Medium, Size::Close] {
+            let s = Shot { start: 10.0, end: 15.0, size, ..Default::default() };
+            // somebody at the side, too: the tall film goes there
+            for heads in [(0.4, 0.6), (0.14, 0.32), (0.7, 0.9)] {
+                let p = square(&[heads]);
+                for (frame, seed, t) in [TALL, WIDE].into_iter().flat_map(|f| [0, 1, 2].into_iter().flat_map(move |n| [10.5, 14.0].map(|t| (f, n, t)))) {
+                    let (_, _, a, b) = beat(&s, &p, frame, &words, seed, t);
+                    for v in [a, b] {
+                        // the hat may be cut, the face not; of a near one it is lower in the picture
+                        let (top, bottom) = if size == Size::Close { (0.30, 0.56) } else { (0.22, 0.34) };
+                        let r = on(v, &p, frame, Rect::from_ltrb(heads.0 + 0.03, top, heads.1 - 0.03, bottom));
+                        assert!(r.left >= 0.0 && r.right <= frame.0 && r.top >= 0.0 && r.bottom <= frame.1, "{size:?} {heads:?} {frame:?} {seed} {t}: {r:?}");
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_lighthouse_is_nobody() {
+        // somebody left of the middle, and a tower at the right that the mask took with them
+        let p = towers(&[(0.28, 0.38, 0.37), (0.58, 0.72, 0.03)]);
+        let s = Shot { start: 10.0, end: 15.0, size: Size::Wide, who: vec![Default::default()], ..Default::default() };
+        for (frame, seed, t) in [TALL, WIDE].into_iter().flat_map(|f| [0, 1, 2].into_iter().flat_map(move |n| [10.5, 14.0].map(|t| (f, n, t)))) {
+            let (_, _, a, b) = beat(&s, &p, frame, &[11.9, 12.8], seed, t);
+            for v in [a, b] {
+                let r = on(v, &p, frame, Rect::from_ltrb(0.28, 0.40, 0.38, 0.48));
+                assert!(r.left >= 0.0 && r.right <= frame.0 && r.top >= 0.0 && r.bottom <= frame.1, "{frame:?} {seed} {t}: {r:?}");
+            }
+        }
+        // a hand that waves is not one of the two
+        let p = towers(&[(0.2, 0.34, 0.14), (0.5, 0.64, 0.2), (0.7, 0.78, 0.5)]);
+        let two = Shot { who: vec![Default::default(), Default::default()], ..s };
+        assert_eq!((p.heads.len(), people(&two, &p).len()), (3, 2));
+        assert!(people(&two, &p)[1].right < 0.66);
+    }
+
+    #[test]
+    fn the_tall_film_goes_from_one_person_to_the_other() {
+        let p = square(&[(0.1, 0.3), (0.7, 0.9)]);
+        assert_eq!(p.heads.len(), 2);
+        let s = Shot { start: 10.0, end: 15.0, size: Size::Medium, who: vec![Default::default(), Default::default()], ..Default::default() };
+        let words = [11.9, 12.8];
+        let seen = |v: View, frame, n: usize| { let r = on(v, &p, frame, p.heads[n]); r.left >= -1.0 && r.right <= frame.0 + 1.0 };
+        let (_, _, a, b) = beat(&s, &p, TALL, &words, 1, 11.0);
+        assert!(seen(a, TALL, 0) && !seen(a, TALL, 1) && seen(b, TALL, 1), "{a:?} {b:?}");
+        // then nearer to one of them, not to the empty place between them
+        let (_, _, a, _) = beat(&s, &p, TALL, &words, 1, 14.0);
+        assert!(seen(a, TALL, 0) && a.zoom > 1.3, "{a:?}");
+        // the wide film has room for both
+        for t in [11.0, 14.0] {
+            let (_, _, a, b) = beat(&s, &p, WIDE, &words, 1, t);
+            assert!([a, b].iter().all(|v| seen(*v, WIDE, 0) && seen(*v, WIDE, 1)), "{a:?} {b:?}");
+        }
+        // a picture that has the shape of the film is filmed as before
+        let (picture, mask) = crate::plate::tests::example(360, 640);
+        let p = Plate::new(&picture, Some(&mask), None).unwrap();
+        assert_eq!(beat(&s, &p, TALL, &words, 1, 14.0).3, View { x: 0.5, y: 0.5, zoom: 1.03 });
+    }
+
     #[test]
     fn a_long_shot_is_cut_between_two_words() {
         let (picture, mask) = crate::plate::tests::example(360, 640);
         let p = Plate::new(&picture, Some(&mask), None).unwrap();
         let s = Shot { start: 10.0, end: 15.0, size: Size::Medium, ..Default::default() };
         let words = [10.2, 11.9, 12.8, 14.6];
-        let (a, b) = (beat(&s, &p, &words, 0, 11.0), beat(&s, &p, &words, 0, 14.0));
+        let (a, b) = (beat(&s, &p, TALL, &words, 0, 11.0), beat(&s, &p, TALL, &words, 0, 14.0));
         assert_eq!((a.0, a.1, b.0, b.1), (10.0, 12.8, 12.8, 15.0));
         assert!(b.2.zoom > a.3.zoom + 0.2, "the second one is nearer");
         let short = Shot { end: 12.5, ..s };
-        assert_eq!(beat(&short, &p, &words, 0, 12.0).1, 12.5);
+        assert_eq!(beat(&short, &p, TALL, &words, 0, 12.0).1, 12.5);
         // eyes are open most of the time
         let n = (0..1000).filter(|i| shut(*i as f32 / 100.0, 3)).count();
         assert!((30..70).contains(&n), "{n}");

@@ -86,7 +86,7 @@ impl Hub {
                 p.online = true;
             }
             "sdcpp" => {
-                say("FLUX.2 klein, on this computer", "Paints with stable-diffusion.cpp. One picture takes about a minute, and a video of a minute needs about 20 for each format. Free, also to earn money.");
+                say("FLUX.2 klein, on this computer", "Paints with stable-diffusion.cpp. One picture takes about a minute, and a video of a minute needs about 25, for both formats together. Free, also to earn money.");
                 if !painter_sdcpp::Sdcpp::missing(&self.root.join(&c.sdcpp.dir)).is_empty() {
                     p.problem = "The program and its models are not here yet.".into();
                     p.fetch = setup::painter_size(&self.root).map(|gb| format!("Download, {gb:.1} GB")).unwrap_or_default();

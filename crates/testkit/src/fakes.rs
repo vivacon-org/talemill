@@ -180,7 +180,7 @@ impl Painter for FakePainter {
             let rgb = (0..width * height).flat_map(|i| if inside(i % width, i / width) { front } else { back }).collect();
             Image { width, height, rgb }.png()
         };
-        let figure = if w.fine { paint([0; 3], [255; 3])? } else { vec![] };
+        let figure = if w.large > 0 && !w.face { paint([0; 3], [255; 3])? } else { vec![] };
         Ok(Painted { picture: paint([c(0) / 2 + 60, c(1) / 2 + 60, c(2) / 2 + 60], [c(3), 40, 40])?, figure })
     }
 }
