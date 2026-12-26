@@ -47,8 +47,8 @@ fn build(k: &Kit, e: &Episode, scale: f32) -> Storyboard {
 #[test]
 fn an_idea_becomes_files() {
     let k = studio(good());
-    let (file, _) = k.studio.write(IDEA, CHANNEL, None, 3).unwrap();
-    let e = k.studio.open(&file).unwrap();
+    let (slug, _) = k.studio.write(IDEA, "", CHANNEL, 3).unwrap();
+    let e = k.studio.open_video(CHANNEL, &slug).unwrap();
     let b = build(&k, &e, 0.1);
     let slug = &e.slug;
     let mut files = k.files(&format!("output/{CHANNEL}/{slug}"));

@@ -35,7 +35,7 @@ pub fn work(s: &Server, hand: Hand) {
 fn one(s: &Server, d: &Desk, job: &Taken) -> Result<Next> {
     let episode = || {
         let (channel, slug) = job.work.whose();
-        s.studio.open(&s.studio.video_file(channel, slug)?)
+        s.studio.open_video(channel, slug)
     };
     match &job.work {
         Work::Order(o) if o.is_long() => return chapters::write(s, d, o, job.again),

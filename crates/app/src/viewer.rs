@@ -29,8 +29,8 @@ RETELL | the one thing you would tell a friend tomorrow, at most 12 words, or NO
     )
 }
 
-/// Next to the video; a story that changed since then has to be heard again.
-const KEPT: &str = "viewer.json";
+/// A note beside the video; a story that changed since then has to be heard again.
+const KEPT: &str = "viewer";
 
 impl Studio {
     pub fn watch(&self, e: &Episode) -> Result<View> {
@@ -43,14 +43,13 @@ impl Studio {
         let all = heard(&e.script);
         ensure!(!all.is_empty(), "there is nothing to hear yet");
         let v = watch(writer.as_ref(), &all, go_on)?;
-        std::fs::create_dir_all(&e.out)?;
-        std::fs::write(e.out.join(KEPT), serde_json::to_string_pretty(&v)?)?;
+        self.keep_note(e, KEPT, &v)?;
         Ok(v)
     }
 
     /// What the viewer said the last time, if the story is still the same.
     pub fn watched(&self, e: &Episode) -> Option<View> {
-        let v: View = serde_json::from_slice(&std::fs::read(e.out.join(KEPT)).ok()?).ok()?;
+        let v: View = self.note(e, KEPT)?;
         v.felt.iter().map(|f| &f.text).eq(heard(&e.script).iter()).then_some(v)
     }
 }

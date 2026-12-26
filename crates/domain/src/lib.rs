@@ -13,6 +13,7 @@ pub mod improve;
 pub mod kind;
 pub mod ledger;
 pub mod length;
+pub mod library;
 pub mod lint;
 pub mod physics;
 pub mod plan;

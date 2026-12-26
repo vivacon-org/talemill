@@ -102,7 +102,7 @@ impl Studio {
     /// Proposals for the chapters of a long video, different ones first. "not": names that are taken.
     pub fn propose_chapters(&self, idea: &str, channel: &Channel, kind: &Kind, not: &[String]) -> Result<Vec<Subject>> {
         // what this channel told already: the articles and the titles
-        let mut have: Vec<String> = self.videos(&channel.id)?.iter().filter_map(|v| self.read_script(&channel.id, v).ok()).flat_map(|s| s.sources.into_iter().map(|x| x.split('"').nth(1).unwrap_or("").to_string()).chain([s.meta.get("title").cloned().unwrap_or_default()]).collect::<Vec<_>>()).filter(|t| !t.is_empty()).collect();
+        let mut have: Vec<String> = self.scripts(&channel.id).into_iter().flat_map(|(_, s)| s.sources.into_iter().map(|x| x.split('"').nth(1).unwrap_or("").to_string()).chain([s.meta.get("title").cloned().unwrap_or_default()]).collect::<Vec<_>>()).filter(|t| !t.is_empty()).collect();
         have.extend(not.iter().cloned());
         let list = self.chapters(idea, channel, kind, &have)?;
         Ok(if kind.fun() { list } else { apart(list, idea) })
@@ -192,7 +192,7 @@ impl Studio {
         let s = self.stage_as(&kind, &d.text, channel, &hints, &self.pictures_for(&d.text, &say)?)?;
         let slug = self.free_slug(&channel.id, if s.get("title").is_empty() { topic } else { s.get("title") })?;
         self.save_script(&channel.id, &slug, &s)?;
-        to.part(&self.open(&self.video_file(&channel.id, &slug)?)?.script);
+        to.part(&self.open_video(&channel.id, &slug)?.script);
         let who = d.text.lines().find(|l| l.starts_with("who:")).unwrap_or("").to_string();
         Ok((Chapter { slug, title: s.get("title").to_string(), about: s.get("about").to_string(), seconds: estimate(&s), pages: facts.pages.into_iter().map(|p| p.1).collect() }, who, d.warnings))
     }

@@ -1,0 +1,24 @@
+name = "Read at 2:14"
+handle = ""
+show_handle = false
+about = "Text messages that should not have been sent, read aloud."
+tone = "quick, a little absurd, kind to moms"
+topics = [
+    "mom and her phone",
+    "wrong numbers",
+    "group chats",
+    "landlords",
+]
+face = "grandma"
+color = "c9a7eb"
+style = "neon"
+kind = "chat"
+voice = "am_michael"
+speed = 1.12
+music = []
+formats = [
+    "tall",
+    "wide",
+]
+footer = ""
+tags = "funny texts, chat story, mom, comedy, relatable"

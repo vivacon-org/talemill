@@ -1,0 +1,29 @@
+name = "Press Rewind"
+handle = ""
+show_handle = false
+about = "Lists of big mistakes, lost things and lucky accidents, most of them from the 80s and 90s, on a worn video tape."
+tone = "a friend who was there and still laughs about it"
+topics = [
+    "video games",
+    "toys",
+    "gadgets",
+    "ads",
+    "television",
+]
+face = "coder"
+color = "ff4fb0"
+style = "vhs"
+kind = "countdown"
+voice = "am_michael"
+speed = 1.1
+music = [
+    "modern",
+    "sneaky",
+    "funny",
+]
+formats = [
+    "tall",
+    "wide",
+]
+footer = ""
+tags = "80s, 90s, retro, video games, nostalgia, true story"

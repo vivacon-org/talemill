@@ -1,8 +1,8 @@
-//! A script with everything around it: its channel, its look, its shared characters and its
-//! place on the disk.
+//! A script with everything around it: its channel, its look, its shared characters and the
+//! place of its films.
 use crate::Studio;
 use crate::store::fnv;
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, bail};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use studio_domain::channel::Channel;
@@ -12,7 +12,7 @@ use studio_domain::script::{self, Script};
 use studio_domain::storyboard::Storyboard;
 use studio_domain::style::Style;
 
-/// A script with its place on disk.
+/// A script, ready to be made.
 pub struct Episode {
     pub slug: String,
     pub channel: Channel,
@@ -22,18 +22,44 @@ pub struct Episode {
 }
 
 impl Studio {
+    /// A video of a channel.
+    pub fn open_video(&self, channel: &str, slug: &str) -> Result<Episode> {
+        let s = self.read_script(channel, slug).with_context(|| format!("{channel}/{slug}"))?;
+        self.episode(slug, self.channel(channel)?, s)
+    }
+
+    /// What somebody types: "channel/video", or a loose file.
+    pub fn find(&self, name: &str) -> Result<Episode> {
+        let file = Path::new(name);
+        match name.split_once('/') {
+            _ if file.is_file() => self.open(file),
+            Some((c, v)) if !v.contains('/') && !v.ends_with(".vs") => self.open_video(c, v),
+            _ => bail!("'{name}' is neither a video (channel/video) nor a file"),
+        }
+    }
+
+    /// A script that is only a file: an example, a test. It belongs to no channel of the studio, but
+    /// it looks as the channel.toml says that is one folder above it.
     pub fn open(&self, file: &Path) -> Result<Episode> {
-        let src = std::fs::read_to_string(file).with_context(|| file.display().to_string())?;
-        let script = script::parse(&src).with_context(|| file.display().to_string())?;
+        let read = |f: &Path| script::parse(&std::fs::read_to_string(f).with_context(|| f.display().to_string())?).with_context(|| f.display().to_string());
         let slug = file.file_stem().and_then(|s| s.to_str()).unwrap_or("video").to_string();
-        // channels/<channel>/videos/<slug>.vs
-        let channel = file.parent().and_then(Path::parent).and_then(|d| self.read_channel(d).ok()).unwrap_or_default();
-        self.episode(&slug, channel, script)
+        self.complete(&slug, self.near(file), read(file)?, &|name| read(&file.with_file_name(format!("{name}.vs"))))
+    }
+
+    /// The settings that lie one folder above a loose file, or the normal ones.
+    pub fn near(&self, file: &Path) -> Channel {
+        let c = file.parent().and_then(Path::parent).and_then(|d| crate::channels::read_channel(&d.join("channel.toml")).ok()).unwrap_or_default();
+        Channel { id: String::new(), ..self.dressed(c) }
     }
 
     /// Completes a script with what its channel and the packs know.
-    pub fn episode(&self, slug: &str, channel: Channel, mut s: Script) -> Result<Episode> {
-        self.join(&mut s, &channel.id)?;
+    pub fn episode(&self, slug: &str, channel: Channel, s: Script) -> Result<Episode> {
+        let id = channel.id.clone();
+        self.complete(slug, channel, s, &|name| self.read_script(&id, name))
+    }
+
+    fn complete(&self, slug: &str, channel: Channel, mut s: Script, other: &dyn Fn(&str) -> Result<Script>) -> Result<Episode> {
+        join(&mut s, other)?;
         // shared characters; the script's own win
         for (name, def) in self.shared_cast() {
             s.cast.entry(name).or_insert(def);
@@ -47,8 +73,7 @@ impl Studio {
             s.meta.insert("watermark".into(), channel.handle.clone());
         }
         let style = self.style(s.get("style"));
-        let folder = if channel.id.is_empty() { "misc" } else { &channel.id };
-        let out = self.root.join("output").join(folder).join(slug);
+        let out = self.films(if channel.id.is_empty() { "misc" } else { &channel.id }, slug);
         Ok(Episode { slug: slug.into(), channel, style, script: s, out })
     }
 
@@ -83,33 +108,6 @@ impl Studio {
         Storyboard { duration: 9.0, scenes, style: style.clone(), ..Default::default() }
     }
 
-    /// '<< name' puts all scenes of another video of the channel here, with its
-    /// music, sources and characters: that is how a long video is made.
-    fn join(&self, s: &mut Script, channel: &str) -> Result<()> {
-        let mut scenes = vec![];
-        for sc in std::mem::take(&mut s.scenes) {
-            if sc.include.is_empty() {
-                scenes.push(sc);
-                continue;
-            }
-            let name = sc.include.rsplit('/').next().unwrap_or("").trim();
-            let file = self.video_file(channel, name)?;
-            let mut other = script::parse(&std::fs::read_to_string(&file).with_context(|| format!("the video '{name}' that should come here"))?)?;
-            if let Some(first) = other.scenes.first_mut() {
-                first.args.insert("tune".into(), other.meta.get("music").cloned().unwrap_or_default());
-                first.args.insert("chapter".into(), other.meta.get("title").cloned().unwrap_or_default());
-            }
-            s.sources.append(&mut other.sources);
-            for (k, v) in other.cast {
-                s.cast.entry(k).or_insert(v);
-            }
-            scenes.extend(other.scenes.into_iter().filter(|s| s.include.is_empty()));
-        }
-        s.scenes = scenes;
-        s.sources.dedup();
-        Ok(())
-    }
-
     /// The characters of all packs.
     pub fn shared_cast(&self) -> BTreeMap<String, (String, script::Args)> {
         let dirs = std::fs::read_dir(self.root.join("packs")).into_iter().flatten().flatten();
@@ -130,4 +128,30 @@ impl Studio {
         }
         f
     }
+}
+
+/// '<< name' puts all scenes of another video of the channel here, with its music, sources and
+/// characters: that is how a long video is made.
+fn join(s: &mut Script, other: &dyn Fn(&str) -> Result<Script>) -> Result<()> {
+    let mut scenes = vec![];
+    for sc in std::mem::take(&mut s.scenes) {
+        if sc.include.is_empty() {
+            scenes.push(sc);
+            continue;
+        }
+        let name = sc.include.rsplit('/').next().unwrap_or("").trim();
+        let mut other = other(name).with_context(|| format!("the video '{name}' that should come here"))?;
+        if let Some(first) = other.scenes.first_mut() {
+            first.args.insert("tune".into(), other.meta.get("music").cloned().unwrap_or_default());
+            first.args.insert("chapter".into(), other.meta.get("title").cloned().unwrap_or_default());
+        }
+        s.sources.append(&mut other.sources);
+        for (k, v) in other.cast {
+            s.cast.entry(k).or_insert(v);
+        }
+        scenes.extend(other.scenes.into_iter().filter(|s| s.include.is_empty()));
+    }
+    s.scenes = scenes;
+    s.sources.dedup();
+    Ok(())
 }

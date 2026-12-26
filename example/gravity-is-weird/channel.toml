@@ -1,0 +1,29 @@
+name = "Gravity Is Weird"
+handle = ""
+show_handle = false
+about = "Falling, floating and flying, built from toy bricks."
+tone = "an excited friend who asks what if, and then shows it"
+topics = [
+    "gravity",
+    "falling",
+    "space",
+    "air",
+    "light",
+]
+face = "scientist"
+color = "2f7fd6"
+style = "bricks"
+kind = "experiment"
+voice = "am_puck"
+speed = 1.12
+music = [
+    "curious",
+    "modern",
+    "happy",
+]
+formats = [
+    "tall",
+    "wide",
+]
+footer = ""
+tags = "physics, gravity, science, space, explained, animation"

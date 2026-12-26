@@ -19,6 +19,7 @@ check the linked pages before you decide something big. "Opinion" means nobody m
 | A share of the ads | 1,000 subscribers and 4,000 hours watched in 12 months. Hours in the Shorts feed do not count. Or 10 million Shorts views in 90 days | [72851](https://support.google.com/youtube/answer/72851) |
 | Earlier: memberships, Super Thanks, a shop | 500 subscribers, 3 videos in 90 days, and 3,000 hours or 3 million Shorts views | [13429240](https://support.google.com/youtube/answer/13429240) |
 | **New from 1 February 2027** | Shorts earn ad money only while the channel has 10 million qualified Shorts views in the last 90 days | [12504220](https://support.google.com/youtube/answer/12504220) |
+| **New from 1 February 2027, for channels that apply then** | the first line doubles: 1,000 subscribers and **8,000** hours in 365 days, or **20 million** Shorts views in 90 days. The earlier level (memberships, shop) stays | [YouTube's blog](https://blog.youtube/news-and-events/youtube-partner-program-updates-2027-new-opportunities-earn/), [12843009](https://support.google.com/youtube/answer/12843009) |
 
 So for a small channel, Shorts are advertising for the channel, and long videos earn the money.
 
@@ -38,6 +39,8 @@ The studio makes three lengths out of this:
 
 A useful mix for a new channel (opinion): two long videos a week, and three or four short ones that
 are cut from them or lead to them. Before the change of February 2027 this page said "mostly short".
+
+Which subject to begin with, and for which country: [NICHE.md](NICHE.md).
 
 ## Where the viewers are
 

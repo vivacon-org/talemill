@@ -4,7 +4,7 @@ use crate::app::{Page, app, portrait};
 use crate::home::Formats;
 use crate::parts::*;
 use crate::kinds::KindCards;
-use crate::settings::{absent, put_away};
+use crate::settings::{absent, put_away, renew};
 use crate::styles::StyleCards;
 use leptos::prelude::*;
 use leptos::task::spawn_local;
@@ -26,7 +26,12 @@ pub fn Settings(id: Option<String>) -> impl IntoView {
         return absent(app, id);
     }
     app.title(&known.as_ref().map_or("New channel".to_string(), |c| format!("Settings of {}", c.name)));
-    let first = known.unwrap_or_else(|| Channel { name: String::new(), ..Default::default() });
+    let mut ways = app.boot.with_untracked(|b| b.free.clone());
+    if new && ways.is_empty() {
+        return view! { <Empty title="Every way of telling has its channel" text="Two channels that tell in the same way would look alike. Change a channel, or delete one for good in the settings: then its way is free." button="Open the settings" act=Callback::new(move |()| app.go(Page::Space(What::Channels, false))) /> }.into_any();
+    }
+    let first = known.unwrap_or_else(|| Channel { name: String::new(), kind: ways[0].clone(), ..Default::default() });
+    ways.push(first.kind.clone());
     let c = RwSignal::new(first.clone());
     let formats = RwSignal::new(first.formats.clone());
     let start = StoredValue::new(first.clone());
@@ -44,11 +49,8 @@ pub fn Settings(id: Option<String>) -> impl IntoView {
         spawn_local(async move {
             match api::put::<Channel>("/api/channels", &v).await {
                 Ok(c) => {
-                    app.boot.update(|b| {
-                        b.channels.retain(|x| x.id != c.id);
-                        b.channels.push(c.clone());
-                        b.channels.sort_by_key(|c| c.name.to_lowercase());
-                    });
+                    // also the order of the channels and the free ways are different now
+                    renew(app).await;
                     app.say(if new { "Your channel is ready." } else { "Saved." });
                     app.go_now(Page::Home(c.id));
                 }
@@ -81,7 +83,6 @@ pub fn Settings(id: Option<String>) -> impl IntoView {
                     <Area label="What is it about? The writer reads this." value=text(|c| &c.about) set=set(|c| &mut c.about) hint="Short, true and funny stories from history." />
                     <Area label="How does it talk?" value=text(|c| &c.tone) set=set(|c| &mut c.tone) />
                     <Area label="Kinds of stories, one per line. Used to find ideas." rows=4 value=Signal::derive(move || c.with(|c| c.topics.join("\n"))) set=Callback::new(move |v: String| c.update(|c| c.topics = v.lines().map(str::trim).filter(|l| !l.is_empty()).map(str::to_string).collect())) />
-                    <Area label="Topics to click on the first page, one per line" rows=4 value=Signal::derive(move || c.with(|c| c.starters.join("\n"))) set=Callback::new(move |v: String| c.update(|c| c.starters = v.lines().map(str::trim).filter(|l| !l.is_empty()).map(str::to_string).collect())) />
                     <Line label="Handle" value=text(|c| &c.handle) set=set(|c| &mut c.handle) hint="@weirdlittlehistory" />
                     <Switch label="Show the handle in the corner of every video" on=Signal::derive(move || c.with(|c| c.show_handle)) set=Callback::new(move |v| c.update(|c| c.show_handle = v)) />
                     <Area label="Text at the end of every description" value=text(|c| &c.footer) set=set(|c| &mut c.footer) hint="New video every Tuesday." />
@@ -101,8 +102,8 @@ pub fn Settings(id: Option<String>) -> impl IntoView {
                         </label>
                     </div>
                     <h2>"How new videos start"</h2>
-                    <div class="label">"Kind of video"</div>
-                    <KindCards value=Signal::derive(move || c.with(|c| c.kind.clone())) pick=Callback::new(move |k| c.update(|c| c.kind = k)) />
+                    <div class="label">"Way of telling: every way has one channel, so only the free ones are here"</div>
+                    <KindCards only=ways value=Signal::derive(move || c.with(|c| c.kind.clone())) pick=Callback::new(move |k| c.update(|c| c.kind = k)) />
                     <div class="label">"Style"</div>
                     <StyleCards value=Signal::derive(move || c.with(|c| c.style.clone())) pick=Callback::new(move |s| c.update(|c| c.style = s)) />
                     <div class="label">"Other looks: they take turns with the style above, so that the videos do not look alike"</div>

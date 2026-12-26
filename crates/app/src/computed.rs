@@ -11,10 +11,8 @@ impl Studio {
         let teller = self.teller.as_ref().context("the physics engine is not built in")?;
         // no sentence twice in one channel
         let mut used = vec![];
-        for slug in self.videos(&channel.id).unwrap_or_default() {
-            if let Ok(s) = self.read_script(&channel.id, &slug)
-                && self.kind(s.get("kind")).computed()
-            {
+        for (_, s) in self.scripts(&channel.id) {
+            if self.kind(s.get("kind")).computed() {
                 used.push(s.narration());
             }
         }

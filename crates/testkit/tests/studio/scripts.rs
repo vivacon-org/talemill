@@ -7,11 +7,11 @@ use studio_domain::lint::Level;
 use studio_domain::review::plain;
 use studio_domain::script::{Script, parse, print};
 use studio_domain::storyboard::Aspect;
-use studio_testkit::{Kit, case, list, project};
+use studio_testkit::{CHANNEL, Kit, case, list, project};
 
-/// channels/*/videos/*.vs and tests/scripts/*.vs
-fn all_scripts(root: &std::path::Path) -> Vec<PathBuf> {
-    let channels = list(&root.join("channels")).into_iter().map(|c| c.join("videos"));
+/// example/*/videos/*.vs and tests/scripts/*.vs
+fn all_scripts() -> Vec<PathBuf> {
+    let channels = list(&project().join("example")).into_iter().map(|c| c.join("videos"));
     let v: Vec<PathBuf> = channels.chain([project().join("tests/scripts")]).flat_map(|d| list(&d)).filter(|f| f.extension().is_some_and(|e| e == "vs")).collect();
     assert!(v.len() > 5, "the scripts are gone");
     v
@@ -28,7 +28,7 @@ fn bare(mut s: Script) -> Script {
 
 #[test]
 fn every_script_survives_printing_and_reading() {
-    let bad: Vec<String> = all_scripts(&project())
+    let bad: Vec<String> = all_scripts()
         .into_iter()
         .filter_map(|f| {
             let s = match parse(&std::fs::read_to_string(&f).unwrap()) {
@@ -50,8 +50,7 @@ fn every_script_survives_printing_and_reading() {
 #[test]
 fn no_script_has_an_error() {
     let k = Kit::new().unwrap();
-    k.bring_channels().unwrap();
-    let bad: Vec<String> = all_scripts(&k.studio.root)
+    let bad: Vec<String> = all_scripts()
         .into_iter()
         .flat_map(|f| {
             let name = f.file_stem().unwrap().to_string_lossy().to_string();
@@ -67,8 +66,7 @@ fn no_script_has_an_error() {
 #[test]
 fn the_captions_of_every_script_are_in_order() {
     let k = Kit::new().unwrap();
-    k.bring_channels().unwrap();
-    let bad: Vec<String> = all_scripts(&k.studio.root)
+    let bad: Vec<String> = all_scripts()
         .iter()
         .flat_map(|f| {
             let e = k.studio.open(f).unwrap();
@@ -131,10 +129,9 @@ fn every_kind_can_stage_its_own_example() {
 #[test]
 fn a_correction_keeps_its_promises() {
     let k = Kit::new().unwrap();
-    k.bring_channels().unwrap();
     let both = [Aspect::Tall, Aspect::Wide];
     let (mut better, mut bad) = (0, vec![]);
-    for f in all_scripts(&k.studio.root) {
+    for f in all_scripts() {
         let name = f.file_stem().unwrap().to_string_lossy().to_string();
         let e = k.studio.open(&f).unwrap();
         // the very long ones need minutes; what holds for a short one holds for them
@@ -164,26 +161,25 @@ fn a_correction_keeps_its_promises() {
 #[test]
 fn a_correction_can_be_stopped() {
     let k = Kit::new().unwrap();
-    k.bring_channels().unwrap();
-    // any script will do: the user may have deleted this channel
-    let all = all_scripts(&k.studio.root);
-    let f = all.iter().find(|f| f.ends_with("how-a-cat-lands.vs")).or(all.first()).unwrap();
-    let x = k.studio.polish_file(f, &[Aspect::Tall], &|_| false).err().unwrap();
+    let (from, f) = (project().join("tests/scripts/zoo.vs"), k.studio.root.join("zoo.vs"));
+    std::fs::copy(&from, &f).unwrap();
+    let x = k.studio.polish_file(&f, &[Aspect::Tall], &|_| false).err().unwrap();
     assert!(x.to_string().contains("stopped"));
-    assert_eq!(std::fs::read(f).unwrap(), std::fs::read(project().join("channels").join(f.strip_prefix(k.studio.root.join("channels")).unwrap())).unwrap(), "a stop leaves the script as it was");
+    assert_eq!(std::fs::read(&f).unwrap(), std::fs::read(from).unwrap(), "a stop leaves the script as it was");
 }
 
 /// The physics engine tells its own stories: from an idea to a script without any writer.
 #[test]
 fn an_experiment_needs_no_writer() {
     let k = Kit::new().unwrap();
-    let write = |idea: &str| k.studio.write(idea, "test", Some("experiment"), 1);
+    k.studio.save_channel(studio_domain::channel::Channel { kind: "experiment".into(), ..k.channel().unwrap() }).unwrap();
+    let write = |idea: &str| k.studio.write(idea, "", CHANNEL, 1);
     let (f, _) = write("Drop a piano from the Eiffel Tower on Mars").unwrap();
-    let s = k.studio.open(&f).unwrap().script;
+    let s = k.studio.open_video(CHANNEL, &f).unwrap().script;
     assert!(s.scenes.iter().any(|x| x.bg == "sim") && s.sources.len() >= 2, "{}", print(&s));
     // the same idea again is told in other words
     let (f, _) = write("Drop a piano from the Eiffel Tower on Mars").unwrap();
-    let t = k.studio.open(&f).unwrap().script;
+    let t = k.studio.open_video(CHANNEL, &f).unwrap().script;
     assert_ne!(s.narration(), t.narration());
     // what it cannot work out it says, and offers what it can
     let no = write("why do cats purr").unwrap_err().to_string();

@@ -1,8 +1,10 @@
-//! The memory of the studio in one file on this computer. SQLite is a part of the program: no
-//! server, no address, no password.
+//! The database of the studio in one file. SQLite is a part of the program: no server, no address,
+//! no password. library.rs has what people make, this file the jobs and the posts.
 //!
 //! Every method is one or two statements without a dialogue between them, because Cloudflare D1
 //! takes statements only in one packet. A plug-in for D1 can take over the SQL as it is.
+mod library;
+
 use anyhow::{Context, Result, bail, ensure};
 use rusqlite::{Connection, OptionalExtension, Row, params};
 use serde_json::{Value, json};
@@ -13,13 +15,16 @@ use studio_domain::ledger::{Job, Kept, Mark, Numbers, Post, STOPPED, Snapshot, S
 use studio_domain::ports::Ledger;
 
 /// The tables, step by step. A file that was used once is never changed; a new one is added.
-const MIGRATIONS: [(&str, &str); 1] = [("0001_start.sql", include_str!("../../../migrations/0001_start.sql"))];
+const MIGRATIONS: [(&str, &str); 2] = [("0001_start.sql", include_str!("../../../migrations/0001_start.sql")), ("0002_library.sql", include_str!("../../../migrations/0002_library.sql"))];
 
 /// Which of them were done. The table is the one of Cloudflare's own tools, so they go on from here.
 const DONE: &str = "CREATE TABLE IF NOT EXISTS d1_migrations (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE, applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL)";
 
 /// So many jobs that are over are still shown.
 const SHOWN: u32 = 40;
+
+/// So many copies of the last days are kept.
+const COPIES: usize = 14;
 
 pub struct Sqlite {
     db: Mutex<Connection>,
@@ -40,6 +45,27 @@ impl Sqlite {
             Ok(db)
         };
         Ok(Self { db: Mutex::new(ready().with_context(|| file.display().to_string())?) })
+    }
+
+    /// A copy of today in this folder, unless there is one. It is the only thing that brings back
+    /// what somebody deleted by mistake, because there are no files beside the database.
+    pub fn copy_of_today(&self, dir: &Path) -> Result<()> {
+        std::fs::create_dir_all(dir)?;
+        let db = self.db();
+        let day: String = db.query_row("SELECT date('now', 'localtime')", [], |r| r.get(0))?;
+        let (copy, part) = (dir.join(format!("studio-{day}.db")), dir.join("part.db"));
+        if copy.exists() {
+            return Ok(());
+        }
+        let _ = std::fs::remove_file(&part);
+        db.execute("VACUUM INTO ?1", [part.to_str().context("the name of the folder")?])?;
+        std::fs::rename(&part, &copy)?;
+        let mut all: Vec<_> = std::fs::read_dir(dir)?.flatten().map(|f| f.path()).filter(|f| f.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with("studio-") && n.ends_with(".db"))).collect();
+        all.sort();
+        for old in all.iter().rev().skip(COPIES) {
+            std::fs::remove_file(old)?;
+        }
+        Ok(())
     }
 
     fn db(&self) -> MutexGuard<'_, Connection> {
@@ -377,6 +403,24 @@ mod tests {
         let rows = |table: &str| l.db().query_row(&format!("SELECT count(*) FROM {table}"), [], |r| r.get::<_, i64>(0)).unwrap();
         assert_eq!([rows("posts"), rows("numbers"), rows("jobs"), rows("job_steps")], [1, 0, 1, 1]);
         assert_eq!(l.posted("other").unwrap(), ["v"]);
+    }
+
+    #[test]
+    fn there_is_a_copy_of_every_day_but_not_for_ever() {
+        let r = Room::new("copies");
+        let (l, dir) = (r.open(), r.0.join("copies"));
+        std::fs::create_dir_all(&dir).unwrap();
+        for n in 1..=20 {
+            std::fs::write(dir.join(format!("studio-2020-01-{n:02}.db")), "old").unwrap();
+        }
+        std::fs::write(dir.join("mine.db"), "not ours").unwrap();
+        l.add_post(&at("")).unwrap();
+        l.copy_of_today(&dir).unwrap();
+        l.copy_of_today(&dir).unwrap();
+        let mut all: Vec<String> = std::fs::read_dir(&dir).unwrap().map(|f| f.unwrap().file_name().into_string().unwrap()).collect();
+        all.sort();
+        assert_eq!((all.len(), all[0].as_str(), all[1].as_str()), (COPIES + 1, "mine.db", "studio-2020-01-08.db"));
+        assert_eq!(Sqlite::open(&dir.join(&all[COPIES])).unwrap().posted("c").unwrap(), ["v"]);
     }
 
     #[test]

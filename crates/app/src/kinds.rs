@@ -1,25 +1,28 @@
 //! Kinds of video (packs/kinds/*.toml), real pictures, and the payment rules.
-use crate::channels::save;
 use crate::{Episode, Studio};
 use anyhow::{Context, Result, ensure};
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use studio_domain::channel::Channel;
 use studio_domain::compile::{LineTiming, compile};
 use studio_domain::earning::{Note, Other, earning};
 use studio_domain::kind::Kind;
+use studio_domain::library::records;
 use studio_domain::play::{Shown, wanted_pictures};
 use studio_domain::ports::Picture;
 use studio_domain::storyboard::Storyboard;
 use studio_domain::variety::{Print, beside};
 use studio_domain::style::Style;
 
+/// The ways of telling that come with the studio, in the order of the page. Each has one channel.
+pub const WAYS: [&str; 11] = ["story", "how-it-works", "experiment", "versus", "talk", "chat", "then-now", "you-are-there", "countdown", "quiz", "photos"];
+
 impl Studio {
     /// All kinds of video, the ones that come with the studio first.
     pub fn kinds(&self) -> Vec<Kind> {
         let files = std::fs::read_dir(self.root.join("packs/kinds")).into_iter().flatten().flatten().map(|f| f.path());
         let mut v: Vec<Kind> = files.filter(|f| f.extension().is_some_and(|e| e == "toml")).filter_map(|f| read(&f).map_err(|e| eprintln!("{e:#}")).ok()).collect();
-        const ORDER: [&str; 11] = ["story", "how-it-works", "experiment", "versus", "talk", "chat", "then-now", "you-are-there", "countdown", "quiz", "photos"];
-        v.sort_by_key(|k| (ORDER.iter().position(|o| *o == k.id).unwrap_or(ORDER.len()), k.name.to_lowercase()));
+        v.sort_by_key(|k| (WAYS.iter().position(|o| *o == k.id).unwrap_or(WAYS.len()), k.name.to_lowercase()));
         v
     }
     /// The kind with this name, or a told story.
@@ -29,7 +32,7 @@ impl Studio {
         file(id).or_else(|_| file("story")).unwrap_or_default()
     }
 
-    /// Where real pictures are kept: the picture, and a note with its licence.
+    /// Where real pictures are kept. The database knows who made them and why they are free.
     pub fn picture_dir(&self) -> PathBuf {
         self.root.join("pictures")
     }
@@ -64,12 +67,15 @@ impl Studio {
         let file = format!("{}.{kind}", crate::channels::safe(name)?);
         std::fs::create_dir_all(self.picture_dir())?;
         std::fs::write(self.picture_dir().join(&file), bytes)?;
-        save(&self.picture_dir().join(format!("{file}.json")), &serde_json::to_string_pretty(p)?)?;
+        self.library.keep(records::PICTURES, &file, &serde_json::to_string(p)?)?;
         Ok(file)
     }
+    fn picture_notes(&self) -> BTreeMap<String, Picture> {
+        let all = self.library.records(records::PICTURES).unwrap_or_else(|e| { eprintln!("{e:#}"); vec![] });
+        all.into_iter().filter_map(|(file, text)| Some((file, serde_json::from_str(&text).ok()?))).collect()
+    }
     pub fn picture_note(&self, file: &str) -> Option<Picture> {
-        let ok = file.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '.')) && !file.contains("..");
-        serde_json::from_slice(&std::fs::read(self.picture_dir().join(format!("{}.json", ok.then_some(file)?))).ok()?).ok()
+        self.picture_notes().remove(file)
     }
 
     /// Finds a free picture for every scene of an outline that asks for one.
@@ -121,7 +127,8 @@ impl Studio {
         let files = std::fs::read_dir(self.picture_dir()).into_iter().flatten().flatten();
         let mut v: Vec<(std::time::SystemTime, String)> = files.filter_map(|f| Some((f.metadata().ok()?.modified().ok()?, f.file_name().into_string().ok()?))).filter(|f| f.1.ends_with(".jpg") || f.1.ends_with(".png")).collect();
         v.sort_by(|a, b| b.cmp(a));
-        v.into_iter().map(|(_, f)| (self.picture_note(&f).unwrap_or_default(), f)).map(|(p, f)| (f, p)).collect()
+        let mut about = self.picture_notes();
+        v.into_iter().map(|(_, f)| (about.remove(&f).unwrap_or_default(), f)).map(|(p, f)| (f, p)).collect()
     }
 
     /// One moment that shows what a kind of video looks like, made from its example.
@@ -152,8 +159,7 @@ impl Studio {
     /// What the payment rules of the platforms say about this video.
     pub fn earning(&self, e: &Episode, seconds: f32) -> Vec<Note> {
         let mut others = vec![];
-        for slug in self.videos(&e.channel.id).unwrap_or_default().into_iter().filter(|s| *s != e.slug) {
-            let Ok(s) = self.read_script(&e.channel.id, &slug) else { continue };
+        for (_, s) in self.scripts(&e.channel.id).into_iter().filter(|s| s.0 != e.slug) {
             // a long video that shows other videos repeats them on purpose
             if s.scenes.iter().any(|x| !x.include.is_empty()) {
                 continue;

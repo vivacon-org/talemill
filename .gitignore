@@ -9,10 +9,8 @@ crates/ui/dist/
 models/
 output/
 pictures/
-channels/*/.trash/
-channels/*/ideas.json
 
-# What the studio remembers: jobs, posts, numbers. Back it up yourself
+# The database: everything that people decide. Back it up yourself
 data/
 
 # Heavy files: sound, films, pictures, models

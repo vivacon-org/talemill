@@ -1,10 +1,12 @@
-//! Channels, their videos and the styles, as folders and small text files:
-//!   channels/<id>/channel.toml   channels/<id>/videos/<slug>.vs
-//!   packs/styles/<id>.toml
+//! Channels, their videos and the looks. Channels and videos are in the database, which everybody
+//! shares; the looks that come with the studio are small text files: packs/styles/<id>.toml
 use crate::Studio;
-use anyhow::{Context, Result, bail};
+use crate::kinds::WAYS;
+use crate::topics::STUDIO;
+use anyhow::{Context, Result, bail, ensure};
 use std::path::{Path, PathBuf};
 use studio_domain::channel::Channel;
+use studio_domain::library::{OTHERS, Topic, Written, records};
 use studio_domain::script::{self, Script};
 use studio_domain::style::Style;
 
@@ -34,111 +36,187 @@ pub fn save(file: &Path, text: &str) -> Result<()> {
 }
 
 impl Studio {
-    fn channel_dir(&self, id: &str) -> Result<PathBuf> {
-        Ok(self.root.join("channels").join(safe(id)?))
-    }
-    pub(crate) fn read_channel(&self, dir: &Path) -> Result<Channel> {
-        let mut c: Channel = toml::from_str(&std::fs::read_to_string(dir.join("channel.toml"))?).with_context(|| dir.join("channel.toml").display().to_string())?;
-        c.id = dir.file_name().and_then(|n| n.to_str()).unwrap_or("").to_string();
-        // a style that was deleted for good
-        let there = |s: &str| self.root.join("packs/styles").join(format!("{s}.toml")).exists();
+    /// A style that was deleted for good is not the look of a channel any more.
+    pub(crate) fn dressed(&self, mut c: Channel) -> Channel {
+        let there = |s: &str| self.has_style(s);
         c.keep_looks(there);
         if !there(&c.style) {
             c.style = Style::default().id;
         }
-        Ok(c)
+        c
     }
     pub fn channel(&self, id: &str) -> Result<Channel> {
-        self.read_channel(&self.channel_dir(id)?)
+        let all = self.library.channels()?;
+        let c = all.into_iter().find(|c| c.id == id).with_context(|| format!("there is no channel '{id}'"))?;
+        Ok(self.dressed(c))
     }
+    /// One for each way of telling, in the order of the ways.
     pub fn channels(&self) -> Vec<Channel> {
-        let dirs = std::fs::read_dir(self.root.join("channels")).into_iter().flatten().flatten();
-        let mut v: Vec<Channel> = dirs.filter_map(|d| self.read_channel(&d.path()).ok()).collect();
-        v.sort_by(|a, b| (a.name.to_lowercase(), &a.id).cmp(&(b.name.to_lowercase(), &b.id)));
-        v
+        let mut v = self.library.channels().unwrap_or_else(|e| { eprintln!("{e:#}"); vec![] });
+        v.sort_by_key(|c| (WAYS.iter().position(|w| *w == c.kind).unwrap_or(WAYS.len()), c.name.to_lowercase()));
+        v.into_iter().map(|c| self.dressed(c)).collect()
     }
     /// Saves a channel; a new one gets its id from its name.
     pub fn save_channel(&self, mut c: Channel) -> Result<Channel> {
-        if c.name.trim().is_empty() {
-            bail!("a channel needs a name");
+        ensure!(!c.name.trim().is_empty(), "a channel needs a name");
+        let kind = self.kind(&c.kind);
+        c.kind = kind.id;
+        let all = self.library.channels()?;
+        if let Some(o) = all.iter().find(|o| o.kind == c.kind && o.id != c.id) {
+            bail!("every way of telling has one channel, and \"{}\" has \"{}\" already: change that one, or choose another way", kind.name, o.name);
         }
         if c.id.is_empty() {
             let base = slug(&c.name, 4);
             // pages of the studio have these addresses
-            let taken = |i: &String| ["new", "settings", "plug-ins"].contains(&i.as_str()) || self.root.join("channels").join(i).exists();
+            let taken = |i: &String| ["new", "settings", "plug-ins", "history"].contains(&i.as_str()) || all.iter().any(|o| o.id == *i);
             c.id = (1..).map(|n| if n == 1 { base.clone() } else { format!("{base}-{n}") }).find(|i| !taken(i)).unwrap_or(base);
         }
-        let dir = self.channel_dir(&c.id)?;
-        std::fs::create_dir_all(dir.join("videos"))?;
-        save(&dir.join("channel.toml"), &toml::to_string_pretty(&Channel { id: String::new(), ..c.clone() })?)?;
+        safe(&c.id)?;
+        self.library.save_channel(&c)?;
+        // whoever has a new channel wants something to begin with
+        if !all.iter().any(|o| o.id == c.id) {
+            let first: Vec<Topic> = kind.topics.iter().map(|t| Topic { kind: c.kind.clone(), topic: t.clone(), origin: STUDIO.into(), ..Default::default() }).collect();
+            self.library.add_topics(&first)?;
+        }
         Ok(c)
     }
 
-    pub fn video_file(&self, channel: &str, slug: &str) -> Result<PathBuf> {
-        Ok(self.channel_dir(channel)?.join("videos").join(format!("{}.vs", safe(slug)?)))
-    }
     /// The videos of a channel, the one changed last first.
     pub fn videos(&self, channel: &str) -> Result<Vec<String>> {
-        let dir = self.channel_dir(channel)?.join("videos");
-        let mut v: Vec<(std::time::SystemTime, String)> = std::fs::read_dir(dir)
-            .into_iter()
-            .flatten()
-            .flatten()
-            .filter(|f| f.path().extension().is_some_and(|e| e == "vs"))
-            .filter_map(|f| Some((f.metadata().ok()?.modified().ok()?, f.path().file_stem()?.to_str()?.to_string())))
-            .collect();
-        v.sort_by(|a, b| b.cmp(a));
-        Ok(v.into_iter().map(|x| x.1).collect())
+        Ok(self.library.videos(channel)?.into_iter().map(|w| w.slug).collect())
+    }
+    /// The same with their scripts, as far as they can be read.
+    pub fn scripts(&self, channel: &str) -> Vec<(String, Script)> {
+        let all = self.library.videos(channel).unwrap_or_else(|e| { eprintln!("{e:#}"); vec![] });
+        all.into_iter().filter_map(|w| Some((w.slug, script::parse(&w.script).ok()?))).collect()
+    }
+    pub fn has_video(&self, channel: &str, slug: &str) -> Result<bool> {
+        Ok(self.library.video(safe(channel)?, safe(slug)?)?.is_some())
+    }
+    /// A video as it is written down, with its version.
+    pub fn written(&self, channel: &str, slug: &str) -> Result<Written> {
+        self.library.video(safe(channel)?, safe(slug)?)?.with_context(|| format!("there is no video '{slug}'"))
     }
     pub fn read_script(&self, channel: &str, slug: &str) -> Result<Script> {
-        script::parse(&std::fs::read_to_string(self.video_file(channel, slug)?).with_context(|| format!("there is no video '{slug}'"))?)
+        script::parse(&self.written(channel, slug)?.script)
     }
-    pub fn save_script(&self, channel: &str, slug: &str, s: &Script) -> Result<()> {
-        // the page saves when it opens, to get the plan: a file that says the same already stays
+    /// Answers the version that is saved now.
+    pub fn save_script(&self, channel: &str, slug: &str, s: &Script) -> Result<u64> {
+        self.save_script_after(channel, slug, s, None)
+    }
+    /// "seen" is the version that was changed: what somebody else saved since then is not lost.
+    pub fn save_script_after(&self, channel: &str, slug: &str, s: &Script, seen: Option<u64>) -> Result<u64> {
+        // the page saves when it opens, to get the plan: a script that says the same already stays
         // as somebody wrote it
-        if self.read_script(channel, slug).is_ok_and(|old| old == *s) {
-            return Ok(());
+        if let Some(w) = self.library.video(safe(channel)?, safe(slug)?)?
+            && script::parse(&w.script).is_ok_and(|old| old == *s)
+        {
+            return Ok(w.version);
         }
-        save(&self.video_file(channel, slug)?, &script::print(s))
+        let w = Written { channel: channel.into(), slug: slug.into(), title: s.get("title").into(), script: script::print(s), ..Default::default() };
+        self.library.save_video(&w, seen)?.context(OTHERS)
     }
-    /// A file name no video of the channel has yet.
+    /// A name no video of the channel has yet.
     pub fn free_slug(&self, channel: &str, title: &str) -> Result<String> {
-        let base = slug(title, 5);
-        for n in 1.. {
-            let s = if n == 1 { base.clone() } else { format!("{base}-{n}") };
-            if !self.video_file(channel, &s)?.exists() {
-                return Ok(s);
-            }
+        let (base, have) = (slug(title, 5), self.videos(channel)?);
+        Ok((1..).map(|n| if n == 1 { base.clone() } else { format!("{base}-{n}") }).find(|s| !have.contains(s)).unwrap_or(base))
+    }
+    /// To the channel of another way of telling, with everything that belongs to it. It looks and
+    /// sounds as before.
+    pub fn move_video(&self, channel: &str, slug: &str, to: &str) -> Result<()> {
+        let (from, new) = (self.channel(channel)?, self.channel(to)?);
+        let (old_films, films) = (self.films(channel, slug), self.films(to, slug));
+        ensure!(!self.has_video(to, slug)?, "'{to}' has a video with this name already");
+        let before = self.fingerprint(&self.open_video(channel, slug)?);
+        let mut s = pinned(self.read_script(channel, slug)?, &from);
+        // a script that says nothing is a told story
+        if new.kind == "story" { s.meta.remove("kind") } else { s.meta.insert("kind".into(), new.kind) };
+        self.save_script(channel, slug, &s)?;
+        ensure!(self.library.move_video(channel, slug, to)?, "there is no video '{slug}'");
+        if old_films.exists() && !films.exists() {
+            std::fs::create_dir_all(films.parent().context("the folder of the films")?)?;
+            std::fs::rename(old_films, films)?;
         }
-        Ok(base)
+        // the films show the same as before, so they are not old now
+        let e = self.open_video(to, slug)?;
+        if let Some(mut made) = self.note::<serde_json::Value>(&e, "made")
+            && made["key"] == before
+        {
+            made["key"] = self.fingerprint(&e).into();
+            self.keep_note(&e, "made", &made)?;
+        }
+        Ok(())
+    }
+    /// Where the films of a video are. They are too big for the database.
+    pub fn films(&self, channel: &str, slug: &str) -> PathBuf {
+        self.root.join("output").join(channel).join(slug)
     }
 
+    fn style_file(&self, id: &str) -> PathBuf {
+        self.root.join("packs/styles").join(format!("{id}.toml"))
+    }
+    /// The looks that somebody made on the page.
+    fn own_styles(&self) -> Vec<Style> {
+        let all = self.library.records(records::STYLES).unwrap_or_else(|e| { eprintln!("{e:#}"); vec![] });
+        all.into_iter().filter_map(|(id, text)| Some(Style { id, ..serde_json::from_str(&text).ok()? })).collect()
+    }
+    fn has_style(&self, id: &str) -> bool {
+        safe(id).is_ok() && (self.style_file(id).exists() || self.own_styles().iter().any(|s| s.id == id))
+    }
     /// All styles; the ones that come with the studio first.
     pub fn styles(&self) -> Vec<Style> {
         let files = std::fs::read_dir(self.root.join("packs/styles")).into_iter().flatten().flatten().map(|f| f.path());
-        let mut v: Vec<Style> = files.filter(|f| f.extension().is_some_and(|e| e == "toml")).filter_map(|f| self.read_style(&f).map_err(|e| eprintln!("{e:#}")).ok()).collect();
+        let mut v: Vec<Style> = files.filter(|f| f.extension().is_some_and(|e| e == "toml")).filter_map(|f| read_style(&f).map_err(|e| eprintln!("{e:#}")).ok()).collect();
+        v.extend(self.own_styles());
         const ORDER: [&str; 18] = [
             "sticker", "toy3d", "doodle", "modern", "comic", "chalk", "film", "blueprint", "pixel", "clay", "papercut", "watercolour", "whiteboard", "neon", "noir", "shadow", "engraving", "documentary",
         ];
         v.sort_by_key(|s| (ORDER.iter().position(|o| *o == s.id).unwrap_or(ORDER.len()), s.name.to_lowercase()));
         v
     }
-    fn read_style(&self, f: &Path) -> Result<Style> {
-        let mut s: Style = toml::from_str(&std::fs::read_to_string(f)?).with_context(|| f.display().to_string())?;
-        s.id = f.file_stem().and_then(|n| n.to_str()).unwrap_or("").to_string();
-        Ok(s)
-    }
     /// The style with this name, or the normal one.
     pub fn style(&self, id: &str) -> Style {
-        safe(id).ok().and_then(|id| self.read_style(&self.root.join("packs/styles").join(format!("{id}.toml"))).ok()).unwrap_or_default()
+        if safe(id).is_err() {
+            return Style::default();
+        }
+        read_style(&self.style_file(id)).ok().or_else(|| self.own_styles().into_iter().find(|s| s.id == id)).unwrap_or_default()
     }
     /// Saves a style of the user; the ones that come with the studio stay as they are.
     pub fn save_style(&self, mut s: Style) -> Result<Style> {
         if !s.id.starts_with("my-") {
             let base = format!("my-{}", slug(&s.name, 3));
-            s.id = (1..).map(|n| if n == 1 { base.clone() } else { format!("{base}-{n}") }).find(|i| !self.root.join("packs/styles").join(format!("{i}.toml")).exists()).unwrap_or(base);
+            s.id = (1..).map(|n| if n == 1 { base.clone() } else { format!("{base}-{n}") }).find(|i| !self.has_style(i)).unwrap_or(base);
         }
-        save(&self.root.join("packs/styles").join(format!("{}.toml", safe(&s.id)?)), &toml::to_string_pretty(&s)?)?;
+        self.library.keep(records::STYLES, safe(&s.id)?, &serde_json::to_string(&s)?)?;
         Ok(s)
     }
+    /// One that came with the studio is a file, one of the page is in the database.
+    pub(crate) fn delete_style(&self, id: &str) -> Result<()> {
+        let f = self.style_file(safe(id)?);
+        if f.exists() {
+            std::fs::remove_file(f)?;
+        }
+        self.library.forget(records::STYLES, id)
+    }
+}
+
+/// The script with everything it had from its channel, so that it looks and sounds the same elsewhere.
+pub(crate) fn pinned(mut s: Script, c: &Channel) -> Script {
+    for (k, v) in [("voice", c.voice.clone()), ("speed", c.speed.to_string()), ("style", c.style.clone())] {
+        if s.get(k).is_empty() {
+            s.meta.insert(k.into(), v);
+        }
+    }
+    s
+}
+
+/// The settings of a channel that somebody wrote as a file: example/<channel>/channel.toml
+pub(crate) fn read_channel(f: &Path) -> Result<Channel> {
+    toml::from_str(&std::fs::read_to_string(f)?).with_context(|| f.display().to_string())
+}
+
+fn read_style(f: &Path) -> Result<Style> {
+    let mut s: Style = toml::from_str(&std::fs::read_to_string(f)?).with_context(|| f.display().to_string())?;
+    s.id = f.file_stem().and_then(|n| n.to_str()).unwrap_or("").to_string();
+    Ok(s)
 }

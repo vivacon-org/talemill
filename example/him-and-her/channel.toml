@@ -1,0 +1,25 @@
+name = "Same House"
+handle = ""
+show_handle = false
+about = "Two people, one house, the same small task done in two ways. Kind jokes for couples."
+tone = "warm and dry; both sides lose equally often"
+topics = [
+    "packing",
+    "shopping",
+    "being sick",
+    "getting ready",
+    "the thermostat",
+]
+face = "mia"
+color = "f2a7b8"
+style = "clay"
+kind = "versus"
+voice = "bm_fable"
+speed = 1.12
+music = []
+formats = [
+    "tall",
+    "wide",
+]
+footer = ""
+tags = "couples, him and her, funny, relationship humor, relatable"

@@ -1,7 +1,10 @@
-//! studio.toml: which plug-in does which job, and how.
+//! studio.toml: which plug-in does which job, and how. What somebody chooses on the page Plug-ins
+//! is in the database, for everybody, and wins over the file.
 use anyhow::{Context, Result};
 use serde::Deserialize;
 use std::path::Path;
+use studio_domain::library::records;
+use studio_domain::ports::Library;
 
 #[derive(Deserialize, Clone, Default)]
 #[serde(default, deny_unknown_fields)]
@@ -32,7 +35,7 @@ pub struct Plugins {
     pub facts: String,
     pub pictures: String,
     pub encoder: String,
-    /// Remembers jobs, posts and numbers.
+    /// The database.
     pub ledger: String,
 }
 
@@ -152,14 +155,23 @@ pub fn read(root: &Path) -> Result<Config> {
     })
 }
 
-/// Changes one line of studio.toml; everything else in it stays as it is.
-pub fn note(root: &Path, section: &str, name: &str, value: &str) -> Result<()> {
-    let file = root.join("studio.toml");
-    let old = std::fs::read_to_string(&file).unwrap_or_default();
-    let new = changed(&old, section, name, value)?;
-    let part = file.with_extension("toml.part");
-    std::fs::write(&part, new)?;
-    Ok(std::fs::rename(part, file)?)
+/// The file, and over it what was chosen on the page.
+pub fn chosen(root: &Path, db: &dyn Library) -> Result<Config> {
+    let mut text = std::fs::read_to_string(root.join("studio.toml")).unwrap_or_default();
+    for (name, value) in db.records(records::SETTINGS)? {
+        let new = name.split_once('.').and_then(|(section, name)| changed(&text, section, name, &serde_json::from_str::<String>(&value).ok()?).ok());
+        // a choice of another version of the studio must not keep this one closed
+        match new.filter(|t| toml::from_str::<Config>(t).is_ok()) {
+            Some(t) => text = t,
+            None => eprintln!("The choice '{name}' in the database is not known here"),
+        }
+    }
+    toml::from_str(&text).context("studio.toml")
+}
+
+/// Remembers a choice of the page.
+pub fn note(db: &dyn Library, section: &str, name: &str, value: &str) -> Result<()> {
+    db.keep(records::SETTINGS, &format!("{section}.{name}"), &serde_json::to_string(value)?)
 }
 
 /// studio.toml with one value changed; comments and order stay.
@@ -191,6 +203,18 @@ mod tests {
         assert!(new.starts_with("# which does what") && new.trim_end().ends_with("[claude]\nmodel = \"opus\""), "{new}");
         let c: Config = toml::from_str(&new).unwrap();
         assert_eq!((c.plugins.writer.as_str(), c.claude.model.as_str(), c.video.fps), ("claude", "opus", 30));
+    }
+
+    #[test]
+    fn a_choice_of_the_page_wins_over_the_file() {
+        let (db, nowhere) = (ledger_sqlite::Sqlite::open(Path::new(":memory:")).unwrap(), Path::new("/nowhere"));
+        assert_eq!(chosen(nowhere, &db).unwrap().plugins.writer, "ollama");
+        note(&db, "plugins", "writer", "claude").unwrap();
+        note(&db, "claude", "model", "opus").unwrap();
+        // from a studio of tomorrow
+        note(&db, "plugins", "camera", "new").unwrap();
+        let c = chosen(nowhere, &db).unwrap();
+        assert_eq!((c.plugins.writer.as_str(), c.claude.model.as_str(), c.plugins.facts.as_str()), ("claude", "opus", "wikipedia"));
     }
 
     #[test]

@@ -1,12 +1,11 @@
 //! What makes a video slow?
 use anyhow::Result;
-use std::path::Path;
 use std::time::Instant;
 use studio_app::Studio;
 use studio_domain::storyboard::Aspect;
 
-pub fn speed(s: &Studio, script: &Path) -> Result<()> {
-        let b = s.plan(&s.open(script)?)?;
+pub fn speed(s: &Studio, script: &str) -> Result<()> {
+        let b = s.plan(&s.find(script)?)?;
     let t = Instant::now();
     let n = s.film_maker().draw_only(&b, Aspect::Tall, 20.0)?;
     println!("{n} frames in {:.1}s = {:.0} frames/s", t.elapsed().as_secs_f32(), n as f32 / t.elapsed().as_secs_f32());
@@ -14,8 +13,8 @@ pub fn speed(s: &Studio, script: &Path) -> Result<()> {
 }
 
 /// Every step of making a video, one after the other, so that the times do not mix.
-pub fn profile(s: &Studio, script: &Path, secs: f32) -> Result<()> {
-    let mut e = s.open(script)?;
+pub fn profile(s: &Studio, script: &str, secs: f32) -> Result<()> {
+    let mut e = s.find(script)?;
     let room = std::env::temp_dir().join(format!("video-studio-profile-{}", std::process::id()));
     std::fs::create_dir_all(&room)?;
     e.out = room.clone();
@@ -66,6 +65,6 @@ pub fn profile(s: &Studio, script: &Path, secs: f32) -> Result<()> {
     // the listener works while the films are drawn
     let films = 2.0 * get("drawing + file, tall") * up;
     println!("\nA whole new video, tall and wide, without the writer: about {:.0} s", get("voice") + get("storyboard") + get("sound mix") + films.max(get("listening to it")));
-    println!("How long the writer took for a video: output/<channel>/<video>/writer.json. To compare writers: studio bench");
+    println!("How long the writer took for a video: the note \"writer\" of the video in the database. To compare writers: studio bench");
     Ok(())
 }

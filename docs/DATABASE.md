@@ -1,21 +1,42 @@
-# What the studio remembers
+# The database
 
-Stories, channels, looks and films are files: they can be read, compared and put into git. The
-database holds only what no file tells, in one file, `data/studio.db` (SQLite; there is no server
-and no address). It is **not in git and cannot be made again**: copy it to keep it safe, when the
-studio is closed or with `sqlite3 data/studio.db "VACUUM INTO 'copy.db'"`.
+One place holds everything that somebody decided: `data/studio.db` (SQLite, one file, no
+server). Channels, topics and scripts used to be files; since 26 December 2026 they are here, so
+that everybody in the team works with the same ones. Films, voices and pictures are never in it:
+they are files, and the films can be made again.
+
+It is **not in git**. `data/backups/` gets a copy on every day on which the studio is used, and
+keeps 14. Copy one to another disk from time to time.
 
 | Table | One row is | Good to know |
 |---|---|---|
-| `jobs` | one piece of work | `work` is the order as JSON, enough to do it again; `hidden` = taken off the page |
-| `job_steps` | one step of a job | how far it is, and what takes how long |
-| `posts` | one video at one place | keeps what the video was like on that day, because its file may change |
-| `numbers` | one post on one day | totals, not what was new that day; NULL = not known |
+| `channels` | a channel | `kind` is its way of telling and can be there only once: one channel for each way |
+| `topics` | something to make a video about | with its `spirit` (how it should feel), `origin` (who brought it), `country` (for whom), `state` (open, made, dropped). `script`: it was a video once, and its words were kept |
+| `videos` | a video as text ([script format](SCRIPT-FORMAT.md)) | `version` goes up with every change; `removed_at` = in the trash |
+| `subtitles` | one video in one language | |
+| `notes` | what the studio found out about a video | quality, warnings, what a first viewer said |
+| `past_channels` | a channel that was removed | its settings and why, no films |
+| `records` | a small thing: own looks, licences of pictures, choices on *Plug-ins*, the archive | a name and a value as JSON. **Never a key**: keys stay on each computer, in `~/.config/video-studio/keys.toml` |
+| `deeds` | who did what on a page | the page *History* |
+| `jobs`, `job_steps` | one piece of work, and its steps | `work` is the order as JSON, enough to do it again |
+| `posts`, `numbers` | one video at one place; one post on one day | totals, not what was new that day; NULL = not known |
 | `results` | a view: every post with its newest numbers | `days` = how long it had been online by then |
 
-A video in the trash takes its posts off the page, but not out of the database; when the video
-comes back, they do too. A channel in the archive keeps everything here. When it is deleted for
-good, its posts with their numbers and its jobs are deleted with it.
+## Working on it together
+
+**Today:** one computer runs the studio and has the file, everybody else opens its page (README,
+*Working as a team*). Do not put the file on a shared drive and open it from two computers:
+SQLite can break there.
+
+When two people change the same video, the page sends the version it knows. If the database has a
+newer one, nothing is saved and the person is asked which one should stay. Every change of a page
+passes `crates/web/src/history.rs`, which writes the line for *History*; a test fails when a new
+address has no words there.
+
+**Text files in and out:** `studio export <folder>` writes everything that people decided as text,
+`studio import <folder>` reads it. The form is that of [example/](../example/README.md). What is in
+the database already stays: importing twice changes nothing. A folder whose way of telling has a
+channel already becomes topics, with the scripts of its videos.
 
 Which look works? Compare posts of the same age:
 
@@ -23,6 +44,15 @@ Which look works? Compare posts of the same age:
 SELECT style, count(*) AS posts, avg(views) AS views, avg(kept) AS watched
 FROM results WHERE days BETWEEN 5 AND 10 GROUP BY style ORDER BY views DESC;
 ```
+
+## When something is removed
+
+| What | What is left |
+|---|---|
+| a video in the trash | everything; its films wait in `output/.trash/` |
+| a channel in the archive | everything |
+| a channel deleted for good | its settings in `past_channels`, its topics, the script of every video as a topic. Films, subtitles, posts and numbers are gone |
+| a topic taken off the list | the topic, as "dropped", so that nobody finds it again |
 
 ## When the studio is closed during a job
 
@@ -33,27 +63,29 @@ FROM results WHERE days BETWEEN 5 AND 10 GROUP BY style ORDER BY views DESC;
   ready are videos in the list, and all of them again would double them.
 - After three tries it stops, because perhaps the job breaks the studio.
 
-Only one studio in a folder has this list (`data/open.lock`). A second one at another address
-works too, but its jobs are forgotten. Commands like `studio build` do not open the database.
+Only one studio in a folder does the jobs (`data/open.lock`). A second one at another address
+and the commands work with the same database, but the jobs of a second one are forgotten.
 
 ## Changing the tables
 
-Never change a file in `migrations/` that was used. Add `0002_name.sql` and one line to
+Never change a file in `migrations/` that was used. Add `0003_name.sql` and one line to
 `MIGRATIONS` in `plugins/ledger-sqlite/src/lib.rs`. Before the studio applies it, it copies the
-old file to `data/studio.before-0002.db`.
+old file to `data/studio.before-0003.db`.
 
 ## Moving to Cloudflare D1
 
-D1 is SQLite at Cloudflare. The tables, and one example of each kind of statement in the plug-in,
-were tried with D1 on this computer (Wrangler 4.177, `--local`); nothing was tried at Cloudflare
-itself. The rules at the top of `0001_start.sql` keep it possible. What is left to do:
+This is how a team without a common computer could share it. D1 is SQLite at Cloudflare; it needs
+an account. The rules at the top of `0001_start.sql` keep it possible. The tables and statements of
+`0001` were tried with D1 on this computer (Wrangler 4.177, `--local`); those of `0002` follow the
+same rules but were **not** tried, and nothing was tried at Cloudflare itself. What is left to do:
 
 1. Create the database and run `wrangler d1 migrations apply <name> --remote` in this folder. The
    list of what was applied has the same name and form there (`d1_migrations`).
-2. Copy the rows of `jobs`, `job_steps`, `posts`, `numbers`, in this order, as `INSERT` lines made with
-   `quote(column)`, then `wrangler d1 execute <name> --remote --file`. Not with `.dump`: it writes line
-   breaks with `unistr()`, which D1 refuses. (Tried with real rows.)
-3. Write `plugins/ledger-d1`: the same trait `Ledger`, the same SQL, sent over HTTPS. Statements that
-   belong together go into one batch, because D1 has no `BEGIN`. It should send the changes of
-   jobs from a thread of its own: the list of jobs waits for the ledger.
-4. If two computers share it, `jobs` needs a column for the computer, or both do the same work.
+2. Copy the rows, parents before children (`channels`, `videos`, `subtitles`, `notes`, `topics`,
+   `past_channels`, `records`, `deeds`, `jobs`, `job_steps`, `posts`, `numbers`), as `INSERT` lines
+   made with `quote(column)`, then `wrangler d1 execute <name> --remote --file`. Not with `.dump`:
+   it writes line breaks with `unistr()`, which D1 refuses.
+3. Write `plugins/ledger-d1`: the same traits `Library` and `Ledger`, the same SQL, sent over HTTPS.
+   Statements that belong together go into one batch, because D1 has no `BEGIN`.
+4. If two computers do jobs, `jobs` needs a column for the computer, or both do the same work. The
+   films need a common place too.

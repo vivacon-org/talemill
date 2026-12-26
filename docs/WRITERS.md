@@ -153,7 +153,7 @@ Nobody who speaks these languages as a first language has read them yet.
 
 ```sh
 studio bench "Dancing plague of 1518" --with ollama:studio-writer --with claude:sonnet
-studio profile channels/weird-history/videos/emu-war.vs
+studio profile weird-history/emu-war
 ```
 
 The stories and all numbers are saved in `output/bench/`. Read the stories: the table cannot

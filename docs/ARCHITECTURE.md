@@ -28,10 +28,10 @@ the browser, so the editor changes a script with the same code that reads it.
 | `net` | the way to the internet for all plug-ins that ask a website: IPv4 first |
 | `audio` | makes all sound effects, cleans the voice, ducks the music, hits -14 LUFS |
 | `api` | what browser and server tell each other |
-| `web` | axum server: `guard` (who may ask), `routes`, `jobs/` (two hands: one writes, one draws, so a new idea does not wait for a long video; `queue`, `desk` = what the page sees, `order` and `chapters` = writing, `make` = drawing), `shelf` (worked-out storyboards), `pictures` |
+| `web` | axum server: `guard` (who may ask), `history` (who did what), `routes`, `jobs/` (two hands: one writes, one draws, so a new idea does not wait for a long video; `queue`, `desk` = what the page sees, `order` and `chapters` = writing, `make` = drawing), `shelf` (worked-out storyboards), `pictures` |
 | `cli` | `args` (what can be typed), `commands/` (one function each), `settings` (studio.toml), `plugins` (builds the studio), `hub` (exchanges plug-ins while it runs), `catalog` (describes and tests them) |
 | `ui` | Leptos pages; own workspace, because it is built for WebAssembly by `trunk` |
-| `plugins/*` | the ports: `Voice`, `Listener`, `Writer`, `FactSource`, `PictureSource`, `Ledger` (jobs, posts and numbers, [database](DATABASE.md)); FFmpeg does three small ones: `Encoder` (films), `ImageFiles` (pictures), `Meter` (measures a film). Music has two: `SoundMixer` and `SoundLibrary` |
+| `plugins/*` | the ports: `Voice`, `Listener`, `Writer`, `FactSource`, `PictureSource`, `Library` and `Ledger` (the [database](DATABASE.md): channels, topics, scripts and choices; jobs, posts and numbers), both in `ledger-sqlite`; FFmpeg does three small ones: `Encoder` (films), `ImageFiles` (pictures), `Meter` (measures a film). Music has two: `SoundMixer` and `SoundLibrary` |
 | `testkit` | stand-ins for all plug-ins and the checks behind `studio test` ([testing](TESTING.md)) |
 
 Two plug-ins wrap others: `source-review` adds the essays of The Public Domain Review to
@@ -56,6 +56,9 @@ whole studio, so it can be read, tested and exchanged alone:
 | `inspector` | measures and judges a finished film | artist, meter, listener |
 | `production` | all files of a video; what can run side by side does | the parts above |
 | `posts` | where a video was posted, what it was like then, its numbers | ledger |
+| `channels`, `topics`, `notes` | what the team shares: channels and scripts, topics with their spirit, what was found out about a video | library |
+| `archive`, `trash` | putting away, bringing back, deleting for good | library, ledger |
+| `folders` | the database from and to text files ([example/](../example/README.md)) | library |
 
 Who follows the work implements a small trait: `Audience` hears how a story grows, `Watch`
 how far the films are. The page, the terminal and the tests each bring their own.
@@ -206,11 +209,12 @@ own* in the studio. Every field is explained in `crates/domain/src/style.rs`.
 `documentary` have their own way of drawing people, places and light (`crates/art/src/anime`),
 `3d` is another engine, everything else shares the flat drawings.
 
-## Add a kind of video
+## Add a way of telling
 
 A file in `packs/kinds/`: what the writer must do, an example, topics, and `play`, one of
 the ways of staging in `crates/domain/src/play.rs` (`story`, `versus`, `talk`, `chat`,
-`quiz`, `photos`).
+`quiz`, `photos`). Add its name to `WAYS` in `crates/app/src/kinds.rs`, which is the order on the
+left side. Then *New channel* appears: every way has exactly one channel.
 
 ## Add art without code
 

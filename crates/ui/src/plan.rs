@@ -28,7 +28,7 @@ fn Add(hint: &'static str, add: Callback<String>) -> impl IntoView {
 }
 
 #[component]
-pub fn PlanBox(channel: String, kind: RwSignal<String>, idea: RwSignal<String>, wish: RwSignal<Wish>, #[prop(into)] fun: Signal<bool>) -> impl IntoView {
+pub fn PlanBox(channel: String, idea: RwSignal<String>, wish: RwSignal<Wish>, #[prop(into)] fun: Signal<bool>) -> impl IntoView {
     let app = app();
     let id = StoredValue::new(channel);
     let sheet = RwSignal::new(Sheet::default());
@@ -37,7 +37,7 @@ pub fn PlanBox(channel: String, kind: RwSignal<String>, idea: RwSignal<String>, 
     let thinking = RwSignal::new(false);
     // the idea these facts belong to
     let about = RwSignal::new(String::new());
-    let order = move || Order { channel: id.get_value(), kind: kind.get_untracked(), idea: idea.get_untracked(), wish: wish.get_untracked(), ..Default::default() };
+    let order = move || Order { channel: id.get_value(), idea: idea.get_untracked(), wish: wish.get_untracked(), ..Default::default() };
     let look = move || {
         let o = order();
         about.set(o.idea.clone());
@@ -164,7 +164,7 @@ struct Choice {
 
 /// Planning a long video: which stories are in it, and in which order.
 #[component]
-pub fn ChapterBox(channel: String, kind: RwSignal<String>, idea: RwSignal<String>, wish: RwSignal<Wish>, #[prop(into)] fun: Signal<bool>) -> impl IntoView {
+pub fn ChapterBox(channel: String, idea: RwSignal<String>, wish: RwSignal<Wish>, #[prop(into)] fun: Signal<bool>) -> impl IntoView {
     let app = app();
     let id = StoredValue::new(channel);
     let list = RwSignal::new(Vec::<Choice>::new());
@@ -182,7 +182,7 @@ pub fn ChapterBox(channel: String, kind: RwSignal<String>, idea: RwSignal<String
     let look = move || {
         // everything on the list is taken, ticked or not
         let points = list.with_untracked(|l| l.iter().map(line).collect());
-        let o = Order { channel: id.get_value(), kind: kind.get_untracked(), idea: idea.get_untracked(), length: "long".into(), wish: Wish { points, ..Default::default() }, ..Default::default() };
+        let o = Order { channel: id.get_value(), idea: idea.get_untracked(), length: "long".into(), wish: Wish { points, ..Default::default() }, ..Default::default() };
         if o.idea.trim().is_empty() {
             return;
         }

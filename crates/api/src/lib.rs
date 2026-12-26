@@ -3,12 +3,13 @@
 use serde::{Deserialize, Serialize};
 pub use studio_domain as domain;
 pub use studio_domain::archive::{Archive, Item, What};
-use studio_domain::channel::{Channel, Idea};
+use studio_domain::channel::Channel;
 use studio_domain::earning::Note;
 use studio_domain::kind::Kind;
 use studio_domain::plan::Wish;
 use studio_domain::ports::{Choice, Picture};
 pub use studio_domain::ledger::{Job, Mark, NewPost, Numbers, Post, Step};
+pub use studio_domain::library::{Deed, Past, State, Topic};
 pub use studio_domain::ports::{Field, Part, Plug};
 use studio_domain::script::Script;
 use studio_domain::storyboard::Storyboard;
@@ -23,8 +24,11 @@ pub struct Boot {
     pub styles: Vec<Style>,
     #[serde(default)]
     pub archive: Archive,
-    /// Kinds of video: told story, side by side, conversation...
+    /// Ways of telling: told story, side by side, conversation... Each has one channel.
     pub kinds: Vec<Kind>,
+    /// The ways that have no channel yet.
+    #[serde(default)]
+    pub free: Vec<String>,
     pub voices: Vec<Choice>,
     pub tunes: Vec<Choice>,
     pub sounds: Vec<String>,
@@ -68,6 +72,9 @@ pub struct Video {
     pub script: Option<Script>,
     /// Things a person should check, from the writer.
     pub warnings: Vec<String>,
+    /// Who saves says which version they changed, so that nobody writes over somebody else.
+    #[serde(default)]
+    pub version: u64,
 }
 
 /// What the user asks for on the first page.
@@ -79,10 +86,11 @@ pub struct Order {
     pub idea: String,
     /// The user's own words; empty = let the writer write.
     pub text: String,
+    /// The topic of the list that it is about, and how it should feel; 0 and "" = none.
+    pub topic: u64,
+    pub spirit: String,
     /// What the user decided while planning.
     pub wish: Wish,
-    /// The kind of video; empty = the one of the channel.
-    pub kind: String,
     pub style: String,
     pub voice: String,
     pub music: String,
@@ -116,6 +124,9 @@ pub struct Plan {
     pub stale: bool,
     /// For every scene of the script: how many scenes and words it brings.
     pub parts: Vec<(usize, usize)>,
+    /// The version of the script that is saved now.
+    #[serde(default)]
+    pub version: u64,
 }
 
 /// One line of the quality check.
@@ -204,5 +215,3 @@ pub struct NewLine {
 pub struct Choose {
     pub value: String,
 }
-
-pub type Ideas = Vec<Idea>;

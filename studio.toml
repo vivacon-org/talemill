@@ -1,5 +1,6 @@
 # Which plug-in does which job. Change a line, nothing else needs to change.
-# "Settings", "Plug-ins" in the studio changes this file too.
+# What somebody chooses under "Settings", "Plug-ins" is kept in the database, for the whole team,
+# and wins over this file.
 # To add one: docs/ARCHITECTURE.md, "Add a plug-in".
 [plugins]
 voice = "kokoro"      # text to speech
@@ -9,7 +10,7 @@ translator = "same"   # subtitles in other languages: "same" as the writer, or o
 facts = "all"   # where "studio write" looks things up; "none" to switch off
 pictures = "commons"  # real pictures without copyright, from Wikimedia Commons; "none" to switch off
 encoder = "ffmpeg"
-ledger = "sqlite"     # remembers jobs, posts and their numbers; "none" to switch off
+ledger = "sqlite"     # the database: channels, topics, videos, jobs, posts (docs/DATABASE.md)
 standin = "ollama"
 
 [video]
@@ -40,7 +41,7 @@ model = ""
 model = "gemini-3.6-flash"
 
 [sqlite]
-file = "data/studio.db"   # one file, not in git: copy it to keep it safe
+file = "data/studio.db"   # one file, not in git; a copy for each day is in data/backups
 
 # Services with a key: [gemini], [groq], [openrouter], [anthropic], each with a line
 # model = "...". Keys never go in here: put them in under "Settings", "Plug-ins", or into the

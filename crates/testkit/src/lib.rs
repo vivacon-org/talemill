@@ -1,6 +1,6 @@
 //! A studio made of fakes. It proves with code what an AI would only guess: no model, no
 //! network, no tokens, and always the same answer. Real are the art engine, the sound mixer,
-//! the packs and every rule between them.
+//! the database, the packs and every rule between them.
 pub mod case;
 pub mod fakes;
 pub mod picture;
@@ -38,7 +38,7 @@ pub struct Kit {
     pub encoder: FakeEncoder,
     pub listener: Arc<FakeListener>,
     // after the studio: the last one takes the folder away
-    common: Arc<Common>,
+    _common: Arc<Common>,
 }
 
 impl Kit {
@@ -52,7 +52,7 @@ impl Kit {
     pub fn at(project: &Path, writer: Option<ScriptedWriter>) -> Result<Self> {
         static COUNT: AtomicUsize = AtomicUsize::new(0);
         let common = Common::get(project)?;
-        // its own folder, so that no test writes into channels/, output/ or .cache/ of the project
+        // its own folder, so that no test writes into output/ or .cache/ of the project
         let root = common.dir.join(format!("studio-{}", COUNT.fetch_add(1, Relaxed)));
         copy(&project.join("packs"), &root.join("packs"))?;
         link(&project.join("assets"), &root.join("assets"))?;
@@ -61,6 +61,8 @@ impl Kit {
         let slot = || writer.clone().map(|w| Slot::from(w as Arc<dyn studio_domain::ports::Writer>)).unwrap_or_default();
         let (encoder, listener) = (FakeEncoder::default(), Arc::new(FakeListener::default()));
         let mixer = Arc::new(studio_audio::Mixer::load(&root.join("assets"))?);
+        // the real database, in memory: every studio has its own
+        let db = Arc::new(ledger_sqlite::Sqlite::open(Path::new(":memory:"))?);
         let studio = Studio {
             fps: 10,
             voice: Box::new(FakeVoice),
@@ -78,35 +80,22 @@ impl Kit {
             plugs: Box::new(FakePlugs::default()),
             clock: Default::default(),
             teller: Some(Arc::new(studio_sim::Lab)),
-            ledger: None,
+            library: db.clone(),
+            ledger: Some(db),
             root,
         };
-        std::fs::create_dir_all(studio.root.join("channels").join(CHANNEL).join("videos"))?;
         studio.save_channel(Channel { id: CHANNEL.into(), name: "Test".into(), ..Default::default() })?;
-        Ok(Self { studio, writer, encoder, listener, common })
+        Ok(Self { studio, writer, encoder, listener, _common: common })
     }
 
     pub fn channel(&self) -> Result<Channel> {
         self.studio.channel(CHANNEL)
     }
 
-    /// The channels of the project with their videos, as copies.
-    pub fn bring_channels(&self) -> Result<()> {
-        for c in list(&self.common.project.join("channels")).into_iter().filter(|c| c.join("channel.toml").exists()) {
-            let to = self.studio.root.join("channels").join(c.file_name().unwrap_or_default());
-            std::fs::create_dir_all(to.join("videos"))?;
-            std::fs::copy(c.join("channel.toml"), to.join("channel.toml"))?;
-            for v in list(&c.join("videos")).into_iter().filter(|v| v.extension().is_some_and(|e| e == "vs")) {
-                std::fs::copy(&v, to.join("videos").join(v.file_name().unwrap_or_default()))?;
-            }
-        }
-        Ok(())
-    }
-
     /// A script as a video of the test channel.
     pub fn open(&self, slug: &str, text: &str) -> Result<Episode> {
         self.studio.save_script(CHANNEL, slug, &script::parse(text)?)?;
-        self.studio.open(&self.studio.video_file(CHANNEL, slug)?)
+        self.studio.open_video(CHANNEL, slug)
     }
 
     /// The same art engine, but it has drawn nothing yet.

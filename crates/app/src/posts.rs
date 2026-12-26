@@ -18,7 +18,7 @@ pub struct Film {
 
 impl Studio {
     fn book(&self) -> Result<&dyn Ledger> {
-        self.ledger.as_deref().context("nobody remembers this: write ledger = \"sqlite\" into studio.toml and start the studio again")
+        self.ledger.as_deref().context("this studio has no database for posts")
     }
 
     pub fn posts(&self, channel: &str, slug: &str) -> Result<Vec<Post>> {

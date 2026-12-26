@@ -182,7 +182,7 @@ pub async fn photo(State(s): Srv_, Path(file): Path<String>, Query(q): Query<Sho
 
 /// The thumbnail of a video, small, for the list. Kept on disk.
 pub async fn poster(State(s): Srv_, Path((channel, slug)): Path<(String, String)>, Query(q): Query<Shot>) -> Answer<impl IntoResponse> {
-    let (key, b) = slow(&s, move |s| s.shelf.plan(&s.studio, &s.studio.open(&s.studio.video_file(&channel, &slug)?)?)).await?;
+    let (key, b) = slow(&s, move |s| s.shelf.plan(&s.studio, &s.studio.open_video(&channel, &slug)?)).await?;
     let dir = s.studio.root.join(".cache/posters");
     let file = dir.join(format!("{key}-{}-{}.jpg", if q.a == "wide" { "wide" } else { "tall" }, q.w.clamp(60, 1920)));
     if let Ok(j) = std::fs::read(&file) {

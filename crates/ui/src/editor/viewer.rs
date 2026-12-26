@@ -20,7 +20,7 @@ pub fn Viewer() -> impl IntoView {
         busy.set(true);
         spawn_local(async move {
             // the newest change may still be on its way
-            let r = match api::put::<studio_api::Plan>(&ed.url(""), &ed.script.get_untracked()).await {
+            let r = match ed.store().await {
                 Ok(_) => api::post::<View>(&ed.url("/viewer"), &()).await,
                 Err(e) => Err(e),
             };

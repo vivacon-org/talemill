@@ -247,8 +247,11 @@ fn Restage() -> impl IntoView {
         busy.set(true);
         spawn_local(async move {
             // what was typed last must be saved first
-            let _ = api::put::<studio_api::Plan>(&ed.url(""), &ed.script.get_untracked()).await;
-            match api::post::<Script>(&ed.url("/restage"), &()).await {
+            let r = match ed.store().await {
+                Ok(_) => api::post::<Script>(&ed.url("/restage"), &()).await,
+                Err(e) => Err(e),
+            };
+            match r {
                 Ok(s) => {
                     ed.replace(s);
                     ed.app.say("New pictures are chosen. Undo brings the old ones back.");
@@ -288,7 +291,7 @@ fn Raw() -> impl IntoView {
     Effect::new(move |_| if open.get() { text.set(ed.script.with(studio_api::domain::script::print)) });
     let save = move |_| {
         spawn_local(async move {
-            match api::put_text::<Script>(&ed.url("/text"), &text.get_untracked()).await {
+            match api::put_text::<Script>(&ed.text_url(), &text.get_untracked()).await {
                 Ok(s) => {
                     ed.replace(s);
                     ed.app.say("Saved.");

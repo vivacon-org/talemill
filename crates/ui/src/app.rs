@@ -2,6 +2,7 @@
 use crate::api;
 use crate::channel::Settings;
 use crate::editor::Editor;
+use crate::history::History;
 use crate::home::Home;
 use crate::parts::{Dialog, Empty};
 use crate::plugs::PlugIns;
@@ -33,6 +34,8 @@ pub enum Page {
     /// The settings of the studio: channels or styles; those in use or the archive.
     Space(What, bool),
     Plugs,
+    /// Who did what, or the channels that were removed.
+    History(bool),
     Video(String, String, Step),
 }
 
@@ -42,6 +45,8 @@ impl Page {
         match p.as_slice() {
             ["new"] => Page::New,
             ["plug-ins"] => Page::Plugs,
+            ["history"] => Page::History(false),
+            ["history", "removed"] => Page::History(true),
             ["settings"] | ["settings", "channels"] => Page::Space(What::Channels, false),
             ["settings", "channels", "archive"] => Page::Space(What::Channels, true),
             ["settings", "styles"] => Page::Space(What::Styles, false),
@@ -59,6 +64,7 @@ impl Page {
             Page::Start => "#/".into(),
             Page::New => "#/new".into(),
             Page::Plugs => "#/plug-ins".into(),
+            Page::History(gone) => if *gone { "#/history/removed" } else { "#/history" }.into(),
             Page::Space(what, away) => format!("#/settings/{}{}", if *what == What::Channels { "channels" } else { "styles" }, if *away { "/archive" } else { "" }),
             Page::Home(c) => format!("#/{c}"),
             Page::Settings(c) => format!("#/{c}/settings"),
@@ -324,7 +330,7 @@ pub fn Shell() -> impl IntoView {
         }
     };
     let here = move |on: bool| on.then_some("page");
-    let setting = move || matches!(app.page.get(), Page::Plugs | Page::Space(..));
+    let setting = move || matches!(app.page.get(), Page::Plugs | Page::Space(..) | Page::History(_));
     view! {
         <div class="shell" style=("--c", move || color.get()) style=("--on", move || letters_on(&color.get()))>
             <button class="skip second" on:click=skip>"Skip the channels"</button>
@@ -334,20 +340,25 @@ pub fn Shell() -> impl IntoView {
                         let id = StoredValue::new(c.id.clone());
                         let working = move || app.jobs.with(|j| j.iter().any(|j| !j.over && j.channel == id.get_value()));
                         let on = move || current.with(|x| x.as_deref() == Some(&id.get_value()));
+                        let way = b.kinds.iter().find(|k| k.id == c.kind).map(|k| k.name.clone()).unwrap_or_default();
                         view! {
-                            <a class="face" class:on=on aria-current=move || here(on()) title=c.name.clone() style=format!("--c:#{}", c.color) href=Page::Home(c.id.clone()).write()>
+                            <a class="face" class:on=on aria-current=move || here(on()) title=format!("{}: {}", c.name, way) style=format!("--c:#{}", c.color) href=Page::Home(c.id.clone()).write()>
                                 <span class="pic"><img src=portrait(&c.face, "", &c.style, 160) alt="" /></span>
                                 <span class="name">{c.name.clone()}</span>
+                                <span class="way">{way.clone()}</span>
                                 <i class="busy" class:hidden=move || !working() title="Making a video"></i>
                             </a>
                         }
                     }).collect_view())}
                 </div>
                 <div class="fixed">
-                    <a class="face new" class:on=move || app.page.get() == Page::New aria-current=move || here(app.page.get() == Page::New) title="New channel" href=Page::New.write()>
-                        <span class="pic">"+"</span>
-                        <span class="name">"New channel"</span>
-                    </a>
+                    // every way of telling has one channel
+                    {move || app.boot.with(|b| !b.free.is_empty()).then(|| view! {
+                        <a class="face new" class:on=move || app.page.get() == Page::New aria-current=move || here(app.page.get() == Page::New) title="New channel" href=Page::New.write()>
+                            <span class="pic">"+"</span>
+                            <span class="name">"New channel"</span>
+                        </a>
+                    })}
                     <a class="face new" class:on=setting aria-current=move || here(setting()) title="Settings: channels, styles and plug-ins" href=Page::Space(What::Channels, false).write()>
                         <span class="pic">"\u{2699}\u{fe0e}"</span>
                         <span class="name">"Settings"</span>
@@ -361,6 +372,7 @@ pub fn Shell() -> impl IntoView {
                     let place = Memo::new(move |_| match app.page.get() {
                         Page::Video(c, v, _) => Page::Video(c, v, Step::Story),
                         Page::Space(what, _) => Page::Space(what, false),
+                        Page::History(_) => Page::History(false),
                         p => p,
                     });
                     view! {
@@ -368,6 +380,7 @@ pub fn Shell() -> impl IntoView {
                             Page::Start => ().into_any(),
                             Page::New => view! { <Settings id=None /> }.into_any(),
                             Page::Plugs => view! { <PlugIns /> }.into_any(),
+                            Page::History(_) => view! { <History /> }.into_any(),
                             Page::Space(what, _) => view! { <Space what=what /> }.into_any(),
                             Page::Settings(c) => view! { <Settings id=Some(c) /> }.into_any(),
                             Page::Home(c) => view! { <Home id=c /> }.into_any(),

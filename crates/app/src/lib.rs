@@ -15,6 +15,7 @@ mod editor;
 pub mod episode;
 pub mod faults;
 pub mod film;
+pub mod folders;
 mod hints;
 mod ideas;
 pub mod inspector;
@@ -23,6 +24,7 @@ pub mod lessons;
 pub mod long;
 mod memory;
 pub mod narrator;
+mod notes;
 pub mod polish;
 pub mod posts;
 pub mod production;
@@ -35,6 +37,7 @@ mod staging;
 mod store;
 pub mod story;
 pub mod subtitles;
+pub mod topics;
 mod trash;
 pub mod viewer;
 mod wording;
@@ -79,7 +82,9 @@ pub struct Studio {
     /// Shows and changes the plug-ins above.
     pub plugs: Box<dyn Plugs>,
     pub clock: Arc<clock::Clock>,
-    /// Remembers jobs, posts and numbers. Only the open studio needs it, no command does.
+    /// Channels, topics, videos, subtitles and choices: what everybody shares.
+    pub library: Arc<dyn Library>,
+    /// Remembers jobs, posts and numbers.
     pub ledger: Option<Arc<dyn Ledger>>,
 }
 

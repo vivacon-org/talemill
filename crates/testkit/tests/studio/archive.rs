@@ -21,7 +21,7 @@ fn script(style: &str) -> studio_domain::script::Script {
 fn nothing_is_lost_in_the_archive_until_it_is_deleted_for_good() {
     let k = Kit::new().unwrap();
     let s = &k.studio;
-    let other = s.save_channel(Channel { name: "Other".into(), ..Default::default() }).unwrap().id;
+    let other = s.save_channel(Channel { name: "Other".into(), kind: "quiz".into(), ..Default::default() }).unwrap().id;
     let films = s.root.join("output").join(CHANNEL).join("one");
     for c in [CHANNEL, &other] {
         s.save_script(c, "one", &script("")).unwrap();
@@ -33,7 +33,7 @@ fn nothing_is_lost_in_the_archive_until_it_is_deleted_for_good() {
     s.put_away(What::Channels, CHANNEL, DAY).unwrap();
     let item = |id: &str| s.items(What::Channels).into_iter().find(|i| i.id == id);
     let away = item(CHANNEL).unwrap();
-    assert_eq!((away.since.as_str(), away.videos, away.bytes > 5000), (DAY, 1, true));
+    assert_eq!((away.since.as_str(), away.videos, away.bytes == 5000), (DAY, 1, true));
     assert_eq!(item(&other).unwrap().since, "");
     assert!(films.join("one-tall.mp4").exists() && s.read_script(CHANNEL, "one").is_ok());
 
@@ -42,9 +42,20 @@ fn nothing_is_lost_in_the_archive_until_it_is_deleted_for_good() {
     assert!(s.delete_for_good(What::Channels, CHANNEL).is_err());
     s.put_away(What::Channels, CHANNEL, DAY).unwrap();
     s.delete_for_good(What::Channels, CHANNEL).unwrap();
-    assert!(!s.root.join("channels").join(CHANNEL).exists() && !films.exists() && item(CHANNEL).is_none());
+    assert!(!films.exists() && item(CHANNEL).is_none() && s.read_script(CHANNEL, "one").is_err());
     assert!(s.read_script(&other, "one").is_ok());
     assert_eq!(s.archive(), Default::default());
+
+    // no films, but enough to do it again: what it was like, and its story as a topic
+    let past = s.past_channels().unwrap();
+    assert_eq!((past.len(), past[0].channel.name.as_str(), past[0].videos), (1, "Test", 1));
+    let t = s.topics("story").unwrap().remove(0);
+    assert_eq!((t.topic.as_str(), t.origin.as_str(), t.spirit.contains("deadpan")), ("One", "Test", true));
+    assert!(s.tell_again(t.id).unwrap_err().to_string().contains("no channel"));
+    let new = s.save_channel(Channel { name: "Next".into(), ..Default::default() }).unwrap().id;
+    let (c, v) = s.tell_again(t.id).unwrap();
+    assert_eq!((c.as_str(), v.as_str(), s.read_script(&c, &v).unwrap().narration().as_str()), (new.as_str(), "one", "Hello there."));
+    assert!(s.topics("story").unwrap().iter().all(|t| t.origin != "Test"), "it is told now");
 }
 
 #[test]
@@ -56,10 +67,6 @@ fn only_what_exists_goes_into_the_archive() {
         assert!(s.put_away(what, id, day).is_err(), "{id}");
         assert!(s.delete_for_good(what, id).is_err(), "{id}");
     }
-    assert!(!s.root.join("archive.toml").exists());
-    // a file that somebody broke by hand is not overwritten
-    std::fs::write(s.root.join("archive.toml"), "styles = 7").unwrap();
-    assert!(s.put_away(What::Styles, "red", DAY).is_err());
     assert_eq!(s.archive(), Default::default());
 }
 
@@ -80,7 +87,7 @@ fn a_style_in_the_archive_takes_no_turn_but_older_videos_keep_it() {
     assert_eq!(next(), "blue", "the only look that is left");
     let i = red().unwrap();
     assert_eq!((i.since.as_str(), i.videos, i.used_by.len()), (DAY, 1, 0));
-    let look = || s.open(&s.video_file(CHANNEL, "one").unwrap()).unwrap().style.id;
+    let look = || s.open_video(CHANNEL, "one").unwrap().style.id;
     assert_eq!(look(), "red");
 
     // with every look in the archive the channel stays as it is, and the archive says so
@@ -99,6 +106,22 @@ fn a_style_in_the_archive_takes_no_turn_but_older_videos_keep_it() {
 #[test]
 fn no_channel_gets_the_address_of_a_page() {
     let k = Kit::new().unwrap();
-    let id = |name: &str| k.studio.save_channel(Channel { name: name.into(), ..Default::default() }).unwrap().id;
-    assert_eq!([id("Settings"), id("New")], ["settings-2", "new-2"]);
+    let id = |name: &str, kind: &str| k.studio.save_channel(Channel { name: name.into(), kind: kind.into(), ..Default::default() }).unwrap().id;
+    assert_eq!([id("Settings", "quiz"), id("New", "chat")], ["settings-2", "new-2"]);
+}
+
+#[test]
+fn every_way_of_telling_has_one_channel() {
+    let k = Kit::new().unwrap();
+    let s = &k.studio;
+    let new = |name: &str, kind: &str| s.save_channel(Channel { name: name.into(), kind: kind.into(), ..Default::default() });
+    let no = new("Second", "story").unwrap_err().to_string();
+    assert!(no.contains("Told story") && no.contains("\"Test\""), "{no}");
+    // a way that nobody knows is a told story, so it is taken too
+    assert!(new("Third", "opera").is_err());
+    new("Riddles", "quiz").unwrap();
+    assert!(s.save_channel(Channel { kind: "quiz".into(), ..k.channel().unwrap() }).is_err());
+    // in the order of the ways, not of the names
+    new("A chat", "chat").unwrap();
+    assert_eq!(s.channels().into_iter().map(|c| c.name).collect::<Vec<_>>(), ["Test", "A chat", "Riddles"]);
 }

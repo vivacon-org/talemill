@@ -1,0 +1,24 @@
+name = "Most People Say B"
+handle = ""
+show_handle = false
+about = "Five questions, three seconds each, and a surprising reason after every answer."
+tone = "a cheerful quiz host who enjoys wrong answers a little too much"
+topics = [
+    "animals",
+    "space",
+    "food",
+    "geography",
+]
+face = "theo"
+color = "ffd166"
+style = "comic"
+kind = "quiz"
+voice = "bm_george"
+speed = 1.12
+music = []
+formats = [
+    "tall",
+    "wide",
+]
+footer = ""
+tags = "quiz, trivia, facts, general knowledge, test"

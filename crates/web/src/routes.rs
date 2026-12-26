@@ -1,5 +1,6 @@
 //! The addresses of the web app.
-use crate::jobs::{Work, formats, made};
+use crate::history::{self, Tell, tell};
+use crate::jobs::{IMPROVED, WARNINGS, Work, formats, made};
 use crate::shelf::prune;
 use crate::{Server, guard, pictures};
 use anyhow::{Context, bail, ensure};
@@ -8,7 +9,7 @@ use axum::extract::{DefaultBodyLimit, Path, Query, Request, State};
 use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::{delete, get, post, put};
-use axum::{Json, Router, middleware};
+use axum::{Extension, Json, Router, middleware};
 use serde::Deserialize;
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -17,7 +18,8 @@ use studio_api::*;
 use studio_app::Episode;
 use studio_app::kinds::credit;
 use studio_app::posts::Film;
-use studio_domain::channel::{Channel, Idea};
+use studio_domain::channel::Channel;
+use studio_domain::library::OTHERS;
 use studio_domain::lint::Level;
 use studio_domain::plan::{Sheet, Thoughts};
 use studio_domain::play;
@@ -26,6 +28,7 @@ use studio_domain::script::{self, Script};
 use studio_domain::stage;
 use studio_domain::storyboard::Storyboard;
 use studio_app::subtitles::known;
+use studio_app::topics::in_spirit;
 use studio_domain::style::Style;
 use studio_domain::subtitle;
 use studio_domain::variety::Variety;
@@ -36,6 +39,8 @@ use tower_http::set_header::SetResponseHeaderLayer;
 
 pub type Srv = Arc<Server>;
 pub type Answer<T> = Result<T, Fail>;
+/// The answer to a change, with what the history shall say.
+type Told<T> = Answer<(Extension<Tell>, Json<T>)>;
 
 /// An error the page shows to the user, in plain words.
 pub struct Fail(StatusCode, String);
@@ -47,7 +52,8 @@ impl Fail {
 }
 impl<E: Into<anyhow::Error>> From<E> for Fail {
     fn from(e: E) -> Self {
-        Self(StatusCode::BAD_REQUEST, format!("{:#}", e.into()))
+        let text = format!("{:#}", e.into());
+        Self(if text == OTHERS { StatusCode::CONFLICT } else { StatusCode::BAD_REQUEST }, text)
     }
 }
 impl IntoResponse for Fail {
@@ -80,12 +86,17 @@ pub fn router(s: Srv) -> Router {
         .route("/api/plan/chapters", post(plan_chapters))
         .route("/api/channels", put(save_channel))
         .route("/api/channels/{c}/videos", get(videos))
-        .route("/api/channels/{c}/ideas", get(ideas).post(new_ideas))
+        .route("/api/channels/{c}/topics", get(topics).post(find_topics).put(add_topic))
+        .route("/api/topics/{id}", delete(drop_topic).post(want_topic))
+        .route("/api/topics/{id}/again", post(tell_again))
+        .route("/api/history", get(deeds))
+        .route("/api/past", get(past))
         .route("/api/channels/{c}/variety", get(variety))
         .route("/api/videos/{c}/{v}", get(video).put(save_video).delete(remove_video))
         .route("/api/trash/{c}/{name}", post(bring_back))
         .route("/api/archive/{what}", get(items))
         .route("/api/archive/{what}/{id}", put(put_away).delete(delete_for_good))
+        .route("/api/videos/{c}/{v}/plan", get(plan_video))
         .route("/api/videos/{c}/{v}/make", post(make))
         .route("/api/videos/{c}/{v}/subtitles", get(languages))
         .route("/api/videos/{c}/{v}/subtitles/{lang}", post(translate).put(correct).delete(remove_language))
@@ -122,6 +133,7 @@ pub fn router(s: Srv) -> Router {
         .route("/", get(index))
         .route("/index.html", get(index))
         .fallback_service(ServeDir::new(ui).fallback(get(index).with_state(s.clone())))
+        .layer(middleware::from_fn_with_state(s.clone(), history::remember))
         .layer(middleware::from_fn_with_state(s.clone(), guard::guard))
         .layer(header(header::X_CONTENT_TYPE_OPTIONS, "nosniff"))
         .layer(header(header::REFERRER_POLICY, "same-origin"))
@@ -149,10 +161,12 @@ async fn boot(State(s): State<Srv>) -> Answer<Json<Boot>> {
         let st = &s.studio;
         let archive = st.archive();
         let (kinds, _) = st.artist.vocabulary();
+        let all = st.channels();
         let special = |k: &str| matches!(k, "person" | "crowd") || studio_domain::catalog::ANIMALS.iter().any(|a| a.0 == k) || studio_domain::catalog::CARDS.iter().any(|c| c.0 == k) || studio_domain::catalog::EFFECTS.iter().any(|c| c.0 == k) || k == "tag";
         let (icons, things): (Vec<String>, Vec<String>) = kinds.into_iter().filter(|k| !special(k)).partition(|k| k.starts_with("icon:"));
         Ok(Boot {
-            channels: st.channels().into_iter().filter(|c| !archive.has(What::Channels, &c.id)).collect(),
+            free: st.kinds().into_iter().map(|k| k.id).filter(|k| !all.iter().any(|c| c.kind == *k)).collect(),
+            channels: all.into_iter().filter(|c| !archive.has(What::Channels, &c.id)).collect(),
             archive,
             // what this computer cannot draw is not offered
             styles: st.styles().into_iter().filter(|s| st.artist.ready(s).is_ok()).collect(),
@@ -205,22 +219,21 @@ async fn jobs(State(s): State<Srv>, Query(q): Query<Seen>) -> Json<(u64, Vec<Job
     Json((now, s.jobs.all()))
 }
 
-async fn stop_job(State(s): State<Srv>, Path(id): Path<u64>) {
+async fn stop_job(State(s): State<Srv>, Path(id): Path<u64>) -> Extension<Tell> {
+    let job = s.jobs.all().into_iter().find(|j| j.id == id);
     s.jobs.stop(id);
+    job.map_or(Extension(Tell { nothing: true, ..Default::default() }), |j| tell(&j.channel, &j.title))
 }
 
-async fn order(State(s): State<Srv>, Json(mut o): Json<Order>) -> Answer<Json<Job>> {
+async fn order(State(s): State<Srv>, Json(mut o): Json<Order>) -> Told<Job> {
     let job = slow(&s, move |s| {
         o.idea = o.idea.trim().to_string();
         ensure!(!o.idea.is_empty() || !o.text.trim().is_empty(), "write your idea first");
-        ensure!(o.idea.len() < 2000 && o.text.len() < 60_000, "this is too long for one video");
+        ensure!(o.idea.len() < 2000 && o.spirit.len() < 2000 && o.text.len() < 60_000, "this is too long for one video");
         let channel = s.studio.channel(&o.channel)?;
-        if o.kind.is_empty() {
-            o.kind.clone_from(&channel.kind);
-        }
         // better now than after the story is written
         s.studio.artist.ready(&s.studio.style(if o.style.is_empty() { &channel.style } else { &o.style }))?;
-        let kind = s.studio.kind(&o.kind);
+        let kind = s.studio.kind(&channel.kind);
         (o.fun, o.computed) = (kind.fun(), kind.computed());
         if o.computed && o.text.trim().is_empty() {
             // it has one length; and what it cannot work out it says at once, not in the queue
@@ -230,18 +243,18 @@ async fn order(State(s): State<Srv>, Json(mut o): Json<Order>) -> Answer<Json<Jo
         let name = if o.idea.is_empty() { o.text.trim().chars().take(60).collect::<String>() } else { o.idea.clone() };
         // two orders at the same moment must not get the same name
         let base = s.studio.free_slug(&o.channel, &name)?;
-        o.slug = (1..).map(|n| if n == 1 { base.clone() } else { format!("{base}-{n}") }).find(|x| !s.jobs.busy(&o.channel, x) && s.studio.video_file(&o.channel, x).is_ok_and(|f| !f.exists())).context("name")?;
+        o.slug = (1..).map(|n| if n == 1 { base.clone() } else { format!("{base}-{n}") }).find(|x| !s.jobs.busy(&o.channel, x) && s.studio.has_video(&o.channel, x).is_ok_and(|there| !there)).context("name")?;
         Ok(s.jobs.add(Work::Order(o), &name))
     });
-    Ok(Json(job.await?))
+    let job = job.await?;
+    Ok((tell(&job.channel, &job.title), Json(job)))
 }
 
 /// Planning: what is known about the idea.
 async fn plan_facts(State(s): State<Srv>, Json(o): Json<Order>) -> Answer<Json<Sheet>> {
     let v = slow(&s, move |s| {
         ensure!((1..2000).contains(&o.idea.trim().len()), "write your idea first");
-        let kind = if o.kind.is_empty() { s.studio.channel(&o.channel)?.kind } else { o.kind };
-        s.studio.look_up(o.idea.trim(), &s.studio.kind(&kind))
+        s.studio.look_up(o.idea.trim(), &s.studio.kind(&s.studio.channel(&o.channel)?.kind))
     });
     Ok(Json(v.await?))
 }
@@ -250,8 +263,8 @@ async fn plan_facts(State(s): State<Srv>, Json(o): Json<Order>) -> Answer<Json<S
 async fn plan_think(State(s): State<Srv>, Json(o): Json<Order>) -> Answer<Json<Thoughts>> {
     let v = slow(&s, move |s| {
         ensure!((1..2000).contains(&o.idea.trim().len()), "write your idea first");
-        let channel = s.studio.channel(&o.channel)?;
-        let kind = s.studio.kind(if o.kind.is_empty() { &channel.kind } else { &o.kind });
+        let channel = in_spirit(s.studio.channel(&o.channel)?, &o.spirit);
+        let kind = s.studio.kind(&channel.kind);
         s.studio.think(o.idea.trim(), &channel, &kind, &o.wish)
     });
     Ok(Json(v.await?))
@@ -261,29 +274,28 @@ async fn plan_think(State(s): State<Srv>, Json(o): Json<Order>) -> Answer<Json<T
 async fn plan_chapters(State(s): State<Srv>, Json(o): Json<Order>) -> Answer<Json<Vec<(String, String)>>> {
     let v = slow(&s, move |s| {
         ensure!((1..2000).contains(&o.idea.trim().len()), "write your idea first");
-        let channel = s.studio.channel(&o.channel)?;
-        let kind = s.studio.kind(if o.kind.is_empty() { &channel.kind } else { &o.kind });
+        let channel = in_spirit(s.studio.channel(&o.channel)?, &o.spirit);
+        let kind = s.studio.kind(&channel.kind);
         let taken: Vec<String> = o.wish.points.iter().map(|p| studio_app::long::subject(p).0).collect();
         s.studio.propose_chapters(o.idea.trim(), &channel, &kind, &taken)
     });
     Ok(Json(v.await?))
 }
 
-async fn save_channel(State(s): State<Srv>, Json(c): Json<Channel>) -> Answer<Json<Channel>> {
-    Ok(Json(slow(&s, move |s| s.studio.save_channel(c)).await?))
+async fn save_channel(State(s): State<Srv>, Json(c): Json<Channel>) -> Told<Channel> {
+    let c = slow(&s, move |s| s.studio.save_channel(c)).await?;
+    Ok((tell(&c.id, &c.name), Json(c)))
 }
 
 fn open(s: &Server, c: &str, v: &str) -> anyhow::Result<Episode> {
-    let f = s.studio.video_file(c, v)?;
-    ensure!(f.exists(), "this video does not exist, or not any more");
-    // the page shows what is wrong, not where the folders of this computer are
-    s.studio.open(&f).map_err(|e| anyhow::anyhow!("{}", format!("{e:#}").replace(&f.display().to_string(), &format!("{v}.vs"))))
+    ensure!(s.studio.has_video(c, v)?, "this video does not exist, or not any more");
+    s.studio.open_video(c, v)
 }
 
 fn card(s: &Server, c: &str, v: &str, posted: &BTreeSet<String>) -> anyhow::Result<Card> {
     let e = open(s, c, v)?;
     let key = s.studio.fingerprint(&e);
-    let made = made(&e);
+    let made = made(&s.studio, &e);
     let sc = &e.script;
     let ready: Vec<String> = ["tall", "wide"].iter().filter(|a| e.out.join(format!("{}-{a}.mp4", e.slug)).exists()).map(|a| a.to_string()).collect();
     let words = sc.narration().split_whitespace().count();
@@ -316,50 +328,71 @@ async fn variety(State(s): State<Srv>, Path(c): Path<String>) -> Answer<Json<Var
     Ok(Json(slow(&s, move |s| Ok(s.studio.variety(&s.studio.channel(&c)?))).await?))
 }
 
-fn ideas_file(s: &Server, c: &str) -> anyhow::Result<std::path::PathBuf> {
-    s.studio.channel(c)?;
-    Ok(s.studio.root.join("channels").join(c).join("ideas.json"))
+/// What the next videos of a channel could be about: the topics for its way of telling.
+async fn topics(State(s): State<Srv>, Path(c): Path<String>) -> Answer<Json<Vec<Topic>>> {
+    Ok(Json(slow(&s, move |s| s.studio.topics(&s.studio.channel(&c)?.kind)).await?))
 }
 
-async fn ideas(State(s): State<Srv>, Path(c): Path<String>) -> Answer<Json<Vec<Idea>>> {
-    let v = slow(&s, move |s| Ok(std::fs::read(ideas_file(s, &c)?).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()));
-    Ok(Json(v.await?))
+async fn find_topics(State(s): State<Srv>, Path(c): Path<String>) -> Answer<Json<Vec<Topic>>> {
+    Ok(Json(slow(&s, move |s| s.studio.find_topics(&s.studio.channel(&c)?)).await?))
 }
 
-#[derive(Deserialize)]
-struct ForKind {
-    #[serde(default)]
-    kind: String,
-}
-
-async fn new_ideas(State(s): State<Srv>, Path(c): Path<String>, Query(q): Query<ForKind>) -> Answer<Json<Vec<Idea>>> {
-    let v = slow(&s, move |s| {
-        let f = ideas_file(s, &c)?;
-        let (have, used) = s.studio.told(&c);
-        let old: Vec<Idea> = std::fs::read(&f).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
-        let all: Vec<String> = have.into_iter().chain(old.into_iter().map(|i| i.topic)).collect();
+async fn add_topic(State(s): State<Srv>, Path(c): Path<String>, Json(t): Json<Topic>) -> Told<Vec<Topic>> {
+    let said = tell(&c, &t.topic);
+    let all = slow(&s, move |s| {
         let channel = s.studio.channel(&c)?;
-        let kind = s.studio.kind(if q.kind.is_empty() { &channel.kind } else { &q.kind });
-        let v = s.studio.ideas(&channel, &kind, &all, &used)?;
-        std::fs::write(f, serde_json::to_vec_pretty(&v)?)?;
-        Ok(v)
+        s.studio.add_topic(&channel, t)?;
+        s.studio.topics(&channel.kind)
     });
-    Ok(Json(v.await?))
+    Ok((said, Json(all.await?)))
+}
+
+async fn drop_topic(State(s): State<Srv>, Path(id): Path<u64>) -> Told<()> {
+    let name = slow(&s, move |s| {
+        let t = s.studio.library.topic(id)?.context("this topic does not exist any more")?;
+        s.studio.drop_topic(id).map(|()| t.topic)
+    });
+    Ok((tell("", &name.await?), Json(())))
+}
+
+/// The way back for a topic that was dropped.
+async fn want_topic(State(s): State<Srv>, Path(id): Path<u64>) -> Told<()> {
+    let name = slow(&s, move |s| {
+        s.studio.want_topic(id)?;
+        Ok(s.studio.library.topic(id)?.context("this topic does not exist any more")?.topic)
+    });
+    Ok((tell("", &name.await?), Json(())))
+}
+
+/// A video of a channel that is gone comes back, from its script.
+async fn tell_again(State(s): State<Srv>, Path(id): Path<u64>) -> Told<(String, String)> {
+    let (c, v) = slow(&s, move |s| s.studio.tell_again(id)).await?;
+    Ok((tell(&c, &v), Json((c, v))))
+}
+
+/// What everybody did last.
+async fn deeds(State(s): State<Srv>) -> Answer<Json<Vec<Deed>>> {
+    Ok(Json(slow(&s, |s| s.studio.library.deeds(200)).await?))
+}
+
+/// The channels that were removed.
+async fn past(State(s): State<Srv>) -> Answer<Json<Vec<Past>>> {
+    Ok(Json(slow(&s, |s| s.studio.past_channels()).await?))
 }
 
 async fn video(State(s): State<Srv>, Path((c, v)): Path<(String, String)>) -> Answer<Json<Video>> {
     let v = slow(&s, move |s| {
-        if s.jobs.busy(&c, &v) && !s.studio.video_file(&c, &v)?.exists() {
-            return Ok(Video { card: Card { slug: v.clone(), title: v.replace('-', " "), ..Default::default() }, script: None, warnings: vec![] });
+        if s.jobs.busy(&c, &v) && !s.studio.has_video(&c, &v)? {
+            return Ok(Video { card: Card { slug: v.clone(), title: v.replace('-', " "), ..Default::default() }, script: None, warnings: vec![], version: 0 });
         }
         let e = open(s, &c, &v)?;
-        let warnings = std::fs::read(e.out.join("warnings.json")).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
-        Ok(Video { card: card(s, &c, &v, &s.studio.posted(&c))?, script: Some(s.studio.read_script(&c, &v)?), warnings })
+        let w = s.studio.written(&c, &v)?;
+        Ok(Video { card: card(s, &c, &v, &s.studio.posted(&c))?, script: Some(script::parse(&w.script)?), warnings: s.studio.note(&e, WARNINGS).unwrap_or_default(), version: w.version })
     });
     Ok(Json(v.await?))
 }
 
-fn plan(s: &Server, c: &str, v: &str, script: Script) -> anyhow::Result<Plan> {
+fn plan(s: &Server, c: &str, v: &str, script: Script, version: u64) -> anyhow::Result<Plan> {
     // how many words and scenes every scene of the script brings
     let mut parts = vec![];
     for sc in &script.scenes {
@@ -375,18 +408,38 @@ fn plan(s: &Server, c: &str, v: &str, script: Script) -> anyhow::Result<Plan> {
     ensure!(!e.script.scenes.is_empty(), "a video needs at least one scene");
     let mistakes = s.studio.lint(&e).into_iter().filter(|f| f.level == Level::Error).map(|f| f.message).collect();
     let (key, board) = s.shelf.plan(&s.studio, &e)?;
-    let stale = made(&e).is_none_or(|m| m.key != key);
-    Ok(Plan { key, board: (*board).clone(), mistakes, stale, parts })
+    let stale = made(&s.studio, &e).is_none_or(|m| m.key != key);
+    Ok(Plan { key, board: (*board).clone(), mistakes, stale, parts, version })
 }
 
-/// Saves the script and works out every moment of it.
-async fn save_video(State(s): State<Srv>, Path((c, v)): Path<(String, String)>, Json(script): Json<Script>) -> Answer<Json<Plan>> {
-    let p = slow(&s, move |s| {
-        ensure!(s.studio.video_file(&c, &v)?.exists(), "this video does not exist any more");
+#[derive(Deserialize)]
+struct After {
+    /// The version that was changed; without it the change is saved in any case.
+    version: Option<u64>,
+}
+
+/// Saves the script and answers with its new version. When somebody else was quicker it does not
+/// save, and says so. The plan is asked for afterwards: it can take long, and a change must be
+/// safe at once.
+async fn save_video(State(s): State<Srv>, Path((c, v)): Path<(String, String)>, Query(q): Query<After>, Json(script): Json<Script>) -> Told<u64> {
+    let (now, same) = slow(&s, move |s| {
+        ensure!(s.studio.has_video(&c, &v)?, "this video does not exist any more");
         // only what can be read back may be saved
         script::parse(&script::print(&script)).context("this change does not work")?;
-        s.studio.save_script(&c, &v, &script)?;
-        plan(s, &c, &v, script)
+        let before = s.studio.written(&c, &v)?.version;
+        let now = s.studio.save_script_after(&c, &v, &script, q.version)?;
+        Ok((now, now == before))
+    })
+    .await?;
+    // the page sends it again to be sure, also when nothing is new
+    Ok((Extension(Tell { nothing: same, ..Default::default() }), Json(now)))
+}
+
+/// Works out every moment of the script as it is saved now.
+async fn plan_video(State(s): State<Srv>, Path((c, v)): Path<(String, String)>) -> Answer<Json<Plan>> {
+    let p = slow(&s, move |s| {
+        let w = s.studio.written(&c, &v)?;
+        plan(s, &c, &v, script::parse(&w.script)?, w.version)
     });
     Ok(Json(p.await?))
 }
@@ -412,7 +465,7 @@ async fn posts(State(s): State<Srv>, Path((c, v)): Path<(String, String)>) -> An
 async fn add_post(State(s): State<Srv>, Path((c, v)): Path<(String, String)>, Json(n): Json<NewPost>) -> Answer<Json<Vec<Post>>> {
     let all = slow(&s, move |s| {
         let e = open(s, &c, &v)?;
-        let m = made(&e);
+        let m = made(&s.studio, &e);
         let film = Film {
             seconds: s.shelf.plan(&s.studio, &e).ok().map(|p| p.1.duration),
             score: m.as_ref().map(|m| m.check.score),
@@ -440,8 +493,8 @@ async fn copy_video(State(s): State<Srv>, Path((c, v)): Path<(String, String)>) 
         sc.meta.remove("posted");
         let slug = s.studio.free_slug(&c, &format!("{v} copy"))?;
         s.studio.save_script(&c, &slug, &sc)?;
-        for (l, f) in s.studio.track_files(&c, &v) {
-            std::fs::copy(&f, f.with_file_name(format!("{slug}.{}.toml", l.code)))?;
+        for (_, t, at) in s.studio.tracks_of(&c, &v) {
+            s.studio.library.save_track(&c, &slug, &t, at)?;
         }
         Ok(slug)
     });
@@ -454,7 +507,9 @@ fn all_languages(s: &Server, c: &str, v: &str) -> anyhow::Result<Vec<Subtitles>>
     let e = open(s, c, v)?;
     let (_, b) = s.shelf.plan(st, &e)?;
     let said = subtitle::spoken(&b);
-    let when = |f: &std::path::Path| f.metadata().and_then(|m| m.modified()).ok();
+    // when a film was made, in seconds since 1970 as in the database
+    let when = |f: &std::path::Path| f.metadata().and_then(|m| m.modified()).ok()?.duration_since(std::time::UNIX_EPOCH).ok().map(|d| d.as_secs());
+    let (written, tracks) = (st.written(c, v)?.changed_at, st.tracks_of(c, v));
     let mut out = vec![];
     for l in st.languages_of(&e) {
         let t = st.track(&e, l)?;
@@ -465,7 +520,7 @@ fn all_languages(s: &Server, c: &str, v: &str) -> anyhow::Result<Vec<Subtitles>>
         let head = [("title", &t.title), ("about", &t.about)].into_iter().filter(|(k, _)| !e.script.get(k).is_empty());
         let lines: Vec<SubLine> = head.map(|(k, p)| line(k, e.script.get(k), Some(p), 0.0, 0.0)).chain(said.iter().map(|x| line("", &x.text, t.of(&x.text), x.start, x.end - x.start))).collect();
         let film = when(&e.out.join(format!("{v}-tall-{}.mp4", l.code)));
-        let changed = st.track_files(c, v).iter().filter(|f| f.0.code == l.code).filter_map(|f| when(&f.1)).chain(when(&st.video_file(c, v)?)).max();
+        let changed = tracks.iter().filter(|t| t.0.code == l.code).map(|t| t.2).chain([written]).max();
         out.push(Subtitles { code: l.code.into(), open: lines.iter().filter(|x| x.to.is_empty()).count(), lines, video: film.is_some(), old: film < changed });
     }
     Ok(out)
@@ -522,7 +577,8 @@ async fn make_words(State(s): State<Srv>, Path((c, v, lang)): Path<(String, Stri
 /// Chooses all pictures again, for the words as they are now.
 async fn restage(State(s): State<Srv>, Path((c, v)): Path<(String, String)>) -> Answer<Json<Script>> {
     let sc = slow(&s, move |s| {
-        let old = s.studio.read_script(&c, &v)?;
+        let was = s.studio.written(&c, &v)?;
+        let old = script::parse(&was.script)?;
         let (channel, kind) = (s.studio.channel(&c)?, s.studio.kind(old.get("kind")));
         let new = match kind.play.as_str() {
             "versus" | "talk" | "chat" => s.studio.stage_as(&kind, &play::again(&old, &s.studio.shared_cast()), &channel, &[], &[])?,
@@ -536,7 +592,7 @@ async fn restage(State(s): State<Srv>, Path((c, v)): Path<(String, String)>) -> 
             }
         };
         let new = stage::put_back(old, new).context("the pictures could not be chosen again")?;
-        s.studio.save_script(&c, &v, &new)?;
+        s.studio.save_script_after(&c, &v, &new, Some(was.version))?;
         Ok(new)
     });
     Ok(Json(sc.await?))
@@ -555,13 +611,14 @@ async fn make(State(s): State<Srv>, Path((c, v)): Path<(String, String)>, Json(n
 
 /// The script as text, for people who like to write it.
 async fn text(State(s): State<Srv>, Path((c, v)): Path<(String, String)>) -> Answer<String> {
-    Ok(std::fs::read_to_string(s.studio.video_file(&c, &v)?)?)
+    slow(&s, move |s| Ok(s.studio.written(&c, &v)?.script)).await
 }
 
-async fn save_text(State(s): State<Srv>, Path((c, v)): Path<(String, String)>, body: String) -> Answer<Json<Script>> {
+async fn save_text(State(s): State<Srv>, Path((c, v)): Path<(String, String)>, Query(q): Query<After>, body: String) -> Answer<Json<Script>> {
     let sc = slow(&s, move |s| {
         let sc = script::parse(&body)?;
-        s.studio.save_script(&c, &v, &sc)?;
+        ensure!(s.studio.has_video(&c, &v)?, "this video does not exist any more");
+        s.studio.save_script_after(&c, &v, &sc, q.version)?;
         Ok(sc)
     });
     Ok(Json(sc.await?))
@@ -584,9 +641,9 @@ async fn check(State(s): State<Srv>, Path((c, v)): Path<(String, String)>) -> An
         }
     })
     .await?;
-    let improved: Vec<String> = std::fs::read(e.out.join(crate::jobs::IMPROVED)).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+    let improved: Vec<String> = s.studio.note(&e, IMPROVED).unwrap_or_default();
     let heard = first_viewer(&s, &e, &b);
-    if let Some(mut m) = made(&e).filter(|m| m.key == key) {
+    if let Some(mut m) = made(&s.studio, &e).filter(|m| m.key == key) {
         m.check.findings.extend(heard);
         return Ok(Json(Check { earning, improved, ..m.check }));
     }
@@ -661,8 +718,9 @@ async fn photos(State(s): State<Srv>, Query(q): Query<Find>) -> Answer<Json<Vec<
     Ok(Json(v.await?))
 }
 
-async fn take_photo(State(s): State<Srv>, Json(p): Json<Picture>) -> Answer<Json<Kept>> {
-    Ok(Json(slow(&s, move |s| Ok(Kept { file: s.studio.take_picture(&p)?, credit: credit(&p), about: p })).await?))
+async fn take_photo(State(s): State<Srv>, Json(p): Json<Picture>) -> Told<Kept> {
+    let k = slow(&s, move |s| Ok(Kept { file: s.studio.take_picture(&p)?, credit: credit(&p), about: p })).await?;
+    Ok((tell("", &k.about.title), Json(k)))
 }
 
 #[derive(Deserialize)]
@@ -674,7 +732,7 @@ struct Own {
 }
 
 /// A picture of the user.
-async fn own_photo(State(s): State<Srv>, Query(o): Query<Own>, body: Bytes) -> Answer<Json<Kept>> {
+async fn own_photo(State(s): State<Srv>, Query(o): Query<Own>, body: Bytes) -> Told<Kept> {
     let k = slow(&s, move |s| {
         let base = o.name.rsplit_once('.').map_or(o.name.as_str(), |x| x.0);
         let about = Picture { id: o.name.clone(), title: base.into(), author: o.author.trim().chars().take(80).collect(), ..Default::default() };
@@ -682,7 +740,8 @@ async fn own_photo(State(s): State<Srv>, Query(o): Query<Own>, body: Bytes) -> A
         let file = s.studio.keep_picture(&format!("own-{}-{:x}", studio_app::channels::slug(base, 5), now), &body, &about)?;
         Ok(Kept { file, credit: credit(&about), about })
     });
-    Ok(Json(k.await?))
+    let k = k.await?;
+    Ok((tell("", &k.about.title), Json(k)))
 }
 
 #[derive(Deserialize)]
@@ -744,8 +803,9 @@ async fn rewrite(State(s): State<Srv>, Json(r): Json<Rewrite>) -> Answer<Json<Ve
     Ok(Json(slow(&s, move |s| s.studio.rewrite(&r.sentence, &r.how, &r.around)).await?))
 }
 
-async fn save_style(State(s): State<Srv>, Json(style): Json<Style>) -> Answer<Json<Style>> {
-    Ok(Json(slow(&s, move |s| s.studio.save_style(style)).await?))
+async fn save_style(State(s): State<Srv>, Json(style): Json<Style>) -> Told<Style> {
+    let new = slow(&s, move |s| s.studio.save_style(style)).await?;
+    Ok((tell("", &new.name), Json(new)))
 }
 
 /// All channels or all styles, for the settings.
@@ -754,8 +814,9 @@ async fn items(State(s): State<Srv>, Path(what): Path<What>) -> Answer<Json<Vec<
 }
 
 /// The day it goes into the archive; "" takes it out.
-async fn put_away(State(s): State<Srv>, Path((what, id)): Path<(What, String)>, Json(day): Json<String>) -> Answer<Json<Vec<Item>>> {
-    Ok(Json(slow(&s, move |s| s.studio.put_away(what, &id, &day).map(|()| s.studio.items(what))).await?))
+async fn put_away(State(s): State<Srv>, Path((what, id)): Path<(What, String)>, Json(day): Json<String>) -> Told<Vec<Item>> {
+    let said = Tell { what: if day.is_empty() { "took out of the archive" } else { "" }, ..Default::default() };
+    Ok((Extension(said), Json(slow(&s, move |s| s.studio.put_away(what, &id, &day).map(|()| s.studio.items(what))).await?)))
 }
 
 async fn delete_for_good(State(s): State<Srv>, Path((what, id)): Path<(What, String)>) -> Answer<Json<Vec<Item>>> {

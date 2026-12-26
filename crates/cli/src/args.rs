@@ -1,4 +1,5 @@
-//! What can be typed after "studio".
+//! What can be typed after "studio". A script is a video of the studio, as "channel/video", or a
+//! loose file.
 use clap::{Parser, Subcommand};
 use std::path::PathBuf;
 
@@ -28,16 +29,16 @@ pub enum Cmd {
     },
     /// Write a script about a topic with the local AI model and Wikipedia
     Write {
+        /// A topic of the list, or a new one
         topic: String,
-        /// Folder in channels/
         #[arg(long)]
         channel: String,
+        /// How it should feel; a topic of the list brings its own
+        #[arg(long, default_value = "")]
+        spirit: String,
         /// How many times the model may correct itself
         #[arg(long, default_value_t = 3)]
         rounds: usize,
-        /// Another kind of video than the channel makes (packs/kinds)
-        #[arg(long)]
-        kind: Option<String>,
     },
     /// Turn plain narration (.txt) into a staged script (.vs) next to it, without AI
     Stage {
@@ -47,17 +48,17 @@ pub enum Cmd {
         kind: String,
     },
     /// Check scripts for mistakes, without making anything
-    Lint { scripts: Vec<PathBuf> },
+    Lint { scripts: Vec<String> },
     /// Correct the plan of scripts with code, without AI: more life, words that cover no face
     Improve {
-        scripts: Vec<PathBuf>,
+        scripts: Vec<String>,
         /// Only say what would change
         #[arg(long)]
         look: bool,
     },
     /// Make the finished videos: sound, picture, captions, thumbnails, report
     Build {
-        scripts: Vec<PathBuf>,
+        scripts: Vec<String>,
         /// Only 9:16
         #[arg(long)]
         tall: bool,
@@ -69,10 +70,10 @@ pub enum Cmd {
         draft: bool,
     },
     /// Only captions, thumbnails and upload text, without the video
-    Package { scripts: Vec<PathBuf> },
+    Package { scripts: Vec<String> },
     /// Translate the subtitles and make the files for YouTube
     Subtitles {
-        scripts: Vec<PathBuf>,
+        scripts: Vec<String>,
         /// Languages: es,pt,hi,id,vi,de,fr,ja,ko,ar,ru,zh,it,tr,pl,nl,uk,th
         #[arg(long, value_delimiter = ',', required = true)]
         to: Vec<String>,
@@ -82,7 +83,7 @@ pub enum Cmd {
     },
     /// One picture with frames of the video side by side
     Sheet {
-        script: PathBuf,
+        script: String,
         #[arg(long)]
         wide: bool,
         /// Seconds between frames
@@ -106,10 +107,10 @@ pub enum Cmd {
         out: PathBuf,
     },
     /// Time the drawing alone, without encoding
-    Speed { script: PathBuf },
+    Speed { script: String },
     /// What makes a video slow? Times every step of a script, nothing is kept
     Profile {
-        script: PathBuf,
+        script: String,
         /// Seconds of the video to draw
         #[arg(long, default_value_t = 10.0)]
         secs: f32,
@@ -129,25 +130,50 @@ pub enum Cmd {
     },
     /// Measure finished videos again
     Check {
-        scripts: Vec<PathBuf>,
+        scripts: Vec<String>,
         /// Before rendering: script, pace and picture only, and only the findings
         #[arg(long)]
         fast: bool,
     },
     /// Does a channel look like a factory? What comes again and again in its last videos
     Variety {
-        /// Folder in channels/; all of them without it
+        /// All of them without it
         channel: Option<String>,
     },
-    /// What the next video could be about: strange true things that people collected
-    Ideas {
-        /// Folder in channels/
+    /// Look for new topics, strange true things that people collected, and put them on the list
+    Ideas { channel: String },
+    /// The channels, one for each way of telling, and those that were removed
+    Channels,
+    /// What the next videos could be about, and in which spirit
+    Topics {
+        /// All of them without it
+        channel: Option<String>,
+    },
+    /// Make a video of a removed channel again, from its script: the number in "topics"
+    Again { topic: u64 },
+    /// Bring folders with text files into the database: example/ shows how they look
+    Import {
+        #[arg(required = true)]
+        folders: Vec<PathBuf>,
+    },
+    /// Write everything that is text into a new folder: channels, topics, scripts, subtitles
+    Export { folder: PathBuf },
+    /// Give a video to the channel of another way of telling
+    Move {
+        /// channel/video
+        video: String,
+        to: String,
+    },
+    /// End a channel: its films go, its topics and scripts stay on the list
+    Retire {
         channel: String,
+        #[arg(long, default_value = "")]
+        why: String,
     },
     /// Is it boring? Somebody who does not know the story hears it and says where they would leave
     Watch {
         #[arg(required = true)]
-        scripts: Vec<PathBuf>,
+        scripts: Vec<String>,
         /// Test the viewer instead: hides dull sentences in these stories and looks whether they are found
         #[arg(long)]
         prove: bool,

@@ -8,10 +8,10 @@ use studio_domain::script::print;
 use studio_testkit::writer::{ScriptedWriter, ask};
 use studio_testkit::{CHANNEL, Kit};
 
-/// Idea -> script file, as 'studio write' does it. Answers the text of the script.
+/// Idea -> script, as 'studio write' does it. Answers the text of the script.
 fn write(k: &Kit) -> anyhow::Result<(String, Vec<String>)> {
-    let (file, warnings) = k.studio.write(IDEA, CHANNEL, None, 3)?;
-    Ok((std::fs::read_to_string(file)?, warnings))
+    let (slug, warnings) = k.studio.write(IDEA, "", CHANNEL, 3)?;
+    Ok((k.studio.written(CHANNEL, &slug)?.script, warnings))
 }
 
 fn asked(k: &Kit, words: &str) -> usize {
@@ -46,16 +46,17 @@ fn a_good_answer_goes_through_in_one_round() {
 }
 
 #[test]
-fn saving_without_a_change_leaves_the_file_alone() {
+fn saving_without_a_change_leaves_the_script_alone() {
     let k = studio(good());
     write(&k).unwrap();
-    let (slug, file) = ("war-australia-lost-birds", k.studio.video_file(CHANNEL, "war-australia-lost-birds").unwrap());
+    let slug = "war-australia-lost-birds";
     // the same script, but not the way the studio would print it
-    let mine = std::fs::read_to_string(&file).unwrap() + "\n\n";
-    std::fs::write(&file, &mine).unwrap();
+    let was = k.studio.written(CHANNEL, slug).unwrap();
+    let mine = was.script.clone() + "\n\n";
+    k.studio.library.save_video(&studio_domain::library::Written { script: mine.clone(), ..was }, None).unwrap();
     let mut s = k.studio.read_script(CHANNEL, slug).unwrap();
     k.studio.save_script(CHANNEL, slug, &s).unwrap();
-    assert_eq!(std::fs::read_to_string(&file).unwrap(), mine);
+    assert_eq!(k.studio.written(CHANNEL, slug).unwrap().script, mine);
     s.meta.insert("title".into(), "Another title".into());
     k.studio.save_script(CHANNEL, slug, &s).unwrap();
     assert_eq!(k.studio.read_script(CHANNEL, slug).unwrap().get("title"), "Another title");
@@ -70,7 +71,7 @@ fn a_first_viewer_says_where_it_is_boring() {
     };
     let k = studio(good().on_question(ask::VIEW, feel));
     write(&k).unwrap();
-    let e = k.studio.open(&k.studio.video_file(CHANNEL, "war-australia-lost-birds").unwrap()).unwrap();
+    let e = k.studio.open_video(CHANNEL, "war-australia-lost-birds").unwrap();
     assert_eq!(k.studio.watched(&e), None, "nobody has heard it yet");
     let v = k.studio.watch(&e).unwrap();
     assert_eq!((v.dull(), v.leave.as_ref().map(|l| l.0), v.retell.as_str()), (vec![(3, 5)], Some(4), "Birds won a war."));
@@ -78,7 +79,7 @@ fn a_first_viewer_says_where_it_is_boring() {
     assert!(!q.contains(&e.script.get("title").to_string()), "the viewer must not know what it is about: {q}");
     // kept, until the words change
     assert_eq!(k.studio.watched(&e), Some(v));
-    let mut other = k.studio.open(&k.studio.video_file(CHANNEL, "war-australia-lost-birds").unwrap()).unwrap();
+    let mut other = k.studio.open_video(CHANNEL, "war-australia-lost-birds").unwrap();
     other.script.scenes[0].lines[0].words[0].text = "Suddenly".into();
     assert_eq!(k.studio.watched(&other), None);
 }
@@ -213,7 +214,7 @@ fn a_bad_answer_gives_a_clear_message_and_no_half_script() {
         let k = studio(w);
         let e = write(&k).map(|x| x.0).expect_err(what);
         assert!(format!("{e:#}").contains(message), "{what}: {e:#}");
-        assert_eq!(k.files("channels"), ["test/channel.toml"], "{what} left something behind");
+        assert!(k.studio.videos(CHANNEL).unwrap().is_empty(), "{what} left something behind");
     }
 }
 

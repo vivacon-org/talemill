@@ -1,5 +1,6 @@
 //! A video that was thrown away comes back as it was.
 use studio_domain::catalog::name_of;
+use studio_domain::subtitle::Track;
 use studio_testkit::{CHANNEL, Kit};
 
 #[test]
@@ -8,13 +9,11 @@ fn a_video_comes_back_from_the_trash_with_everything() {
     let s = &k.studio;
     let script = studio_domain::script::parse("title: Gone\n---\n== paper\nHello there.\n").unwrap();
     s.save_script(CHANNEL, "gone", &script).unwrap();
-    let (subs, films) = (s.root.join("channels").join(CHANNEL).join("subtitles"), s.root.join("output").join(CHANNEL).join("gone"));
-    for d in [&subs, &films] {
-        std::fs::create_dir_all(d).unwrap();
-    }
-    std::fs::write(subs.join("gone.vi.toml"), "language = \"vi\"\n").unwrap();
+    let films = s.films(CHANNEL, "gone");
+    std::fs::create_dir_all(&films).unwrap();
     std::fs::write(films.join("gone-tall.mp4"), "film").unwrap();
-    let there = || [s.video_file(CHANNEL, "gone").unwrap().exists(), subs.join("gone.vi.toml").exists(), films.join("gone-tall.mp4").exists()];
+    s.library.save_track(CHANNEL, "gone", &Track { language: "vi".into(), ..Default::default() }, 0).unwrap();
+    let there = || [s.has_video(CHANNEL, "gone").unwrap(), !s.tracks_of(CHANNEL, "gone").is_empty(), films.join("gone-tall.mp4").exists()];
 
     let name = s.throw_away(CHANNEL, "gone").unwrap();
     assert_eq!(there(), [false; 3]);
@@ -23,7 +22,7 @@ fn a_video_comes_back_from_the_trash_with_everything() {
     // a new video with this name is never overwritten
     s.save_script(CHANNEL, "gone", &script).unwrap();
     assert!(s.bring_back(CHANNEL, &name).unwrap_err().to_string().contains("same name"));
-    std::fs::remove_file(s.video_file(CHANNEL, "gone").unwrap()).unwrap();
+    s.library.trash_video(CHANNEL, "gone", 1).unwrap();
 
     assert_eq!(s.bring_back(CHANNEL, &name).unwrap(), "gone");
     assert_eq!(there(), [true; 3]);

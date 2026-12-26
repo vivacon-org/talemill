@@ -1,0 +1,25 @@
+name = "Then vs Now"
+handle = ""
+show_handle = false
+about = "The same everyday moment, a hundred years apart."
+tone = "curious, dry, respectful to people who worked hard"
+topics = [
+    "kitchen",
+    "school",
+    "travel",
+    "jobs that are gone",
+    "medicine",
+]
+face = "grandpa"
+color = "f4c095"
+style = "papercut"
+kind = "then-now"
+voice = "am_michael"
+speed = 1.12
+music = []
+formats = [
+    "tall",
+    "wide",
+]
+footer = ""
+tags = "history, then and now, comparison, facts, everyday life"

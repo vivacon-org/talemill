@@ -2,18 +2,22 @@
 //! writes the sentences. Facts, checks and all the staging are plain code.
 use crate::Studio;
 use crate::draft::{Brief, Draft, SYSTEM};
+use crate::topics::in_spirit;
 use anyhow::{Context, Result, bail};
-use std::path::PathBuf;
 use studio_domain::improve::Record;
 use studio_domain::plan::Wish;
 use studio_domain::stage::unsupported;
 use studio_domain::storyboard::Aspect;
 
 impl Studio {
-    /// Topic -> script file in a channel, all in one go.
-    pub fn write(&self, topic: &str, channel: &str, kind: Option<&str>, rounds: usize) -> Result<(PathBuf, Vec<String>)> {
+    /// Topic -> script in a channel, all in one go. Answers the name of the video and what a person
+    /// should look at. "spirit": how this one should feel.
+    pub fn write(&self, topic: &str, spirit: &str, channel: &str, rounds: usize) -> Result<(String, Vec<String>)> {
         let c = self.channel(channel)?;
-        let kind = self.kind(kind.unwrap_or(&c.kind));
+        let kind = self.kind(&c.kind);
+        // a topic of the list brings its own spirit
+        let known = self.topics(&kind.id)?.into_iter().find(|t| t.topic.eq_ignore_ascii_case(topic.trim())).unwrap_or_default();
+        let c = in_spirit(c, if spirit.is_empty() { &known.spirit } else { spirit });
         let say = |s: &str| {
             eprintln!("{s}");
             true
@@ -30,12 +34,12 @@ impl Studio {
         let s = self.stage_as(&kind, &d.text, &c, &hints, &pictures)?;
         let slug = self.free_slug(channel, topic)?;
         self.save_script(channel, &slug, &s)?;
-        let file = self.video_file(channel, &slug)?;
-        let p = self.polish_file(&file, &[Aspect::Tall, Aspect::Wide], &say)?;
+        self.topic_told(known.id, channel, &slug)?;
+        let p = self.polish_video(channel, &slug, &[Aspect::Tall, Aspect::Wide], &say)?;
         for t in d.records.iter().map(Record::text).chain([p.text()]) {
             eprintln!("{t}");
         }
-        Ok((file, d.warnings))
+        Ok((slug, d.warnings))
     }
 
     /// Changes one sentence as asked: "funnier", "shorter", "simpler"...

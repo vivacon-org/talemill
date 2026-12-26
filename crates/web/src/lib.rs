@@ -2,6 +2,7 @@
 //! crates/ui, answers their questions with the use cases of studio-app, and
 //! makes videos one after the other in the background.
 mod guard;
+mod history;
 mod jobs;
 mod pictures;
 mod routes;

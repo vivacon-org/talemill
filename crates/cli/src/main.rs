@@ -34,14 +34,16 @@ fn root() -> Result<PathBuf> {
 }
 
 fn studio() -> Result<Studio> {
-    plugins::studio(&root()?)
+    let s = plugins::studio(&root()?)?;
+    channel::begin(&s)?;
+    Ok(s)
 }
 
 fn main() -> Result<()> {
     match Cli::parse().cmd {
-        Cmd::Serve { listen, open } => studio_web::serve(plugins::open_studio(&root()?)?, studio_web::Options { listen, open, password: std::env::var("STUDIO_PASSWORD").ok() }),
+        Cmd::Serve { listen, open } => studio_web::serve(studio()?, studio_web::Options { listen, open, password: std::env::var("STUDIO_PASSWORD").ok() }),
         Cmd::Setup { no_writer } => setup::run(&root()?, !no_writer),
-        Cmd::Write { topic, channel, rounds, kind } => story::write(&studio()?, &topic, &channel, rounds, kind.as_deref()),
+        Cmd::Write { topic, spirit, channel, rounds } => story::write(&studio()?, &topic, &spirit, &channel, rounds),
         Cmd::Stage { texts, kind } => story::stage(&studio()?, texts, &kind),
         Cmd::Bench { topic, writers, channel, out } => story::bench(&studio()?, topic, &writers, &channel, &out),
         Cmd::Lint { scripts } => plan::lint(&studio()?, scripts),
@@ -64,6 +66,14 @@ fn main() -> Result<()> {
         Cmd::Watch { scripts, prove: false } => watch::watch(&studio()?, scripts),
         Cmd::Variety { channel } => channel::variety(&studio()?, channel.as_deref()),
         Cmd::Ideas { channel } => channel::ideas(&studio()?, &channel),
+        Cmd::Channels => channel::channels(&studio()?),
+        Cmd::Topics { channel } => channel::topics(&studio()?, channel.as_deref()),
+        Cmd::Again { topic } => channel::again(&studio()?, topic),
+        // without the examples: whoever brings channels wants those
+        Cmd::Import { folders } => channel::import(&plugins::studio(&root()?)?, &folders),
+        Cmd::Export { folder } => channel::export(&studio()?, &folder),
+        Cmd::Move { video, to } => channel::give(&studio()?, &video, &to),
+        Cmd::Retire { channel, why } => channel::retire(&studio()?, &channel, &why),
         Cmd::Vocab { filter } => vocab::list(&root()?, filter.as_deref()),
         Cmd::Test { only, accept } => {
             if !proof::run(&root()?, &only.join(" "), accept)? {

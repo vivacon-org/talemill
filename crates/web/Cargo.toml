@@ -18,6 +18,7 @@ tower = { version = "0.5", features = ["util"] }
 tower-http = { version = "0.6", features = ["fs", "set-header"] }
 base64 = "0.22"
 getrandom = "0.3"
+percent-encoding = "2"
 
 [dev-dependencies]
 ledger-sqlite = { path = "../../plugins/ledger-sqlite" }

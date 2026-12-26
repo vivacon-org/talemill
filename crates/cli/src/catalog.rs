@@ -125,7 +125,7 @@ impl Hub {
             part("listener", "Listener", "Hears the finished voice for the quality check.", &p.listener, true, &["whisper"]),
             part("voice", "Voice", "Speaks the story.", &p.voice, false, &["kokoro"]),
             part("encoder", "Video files", "Makes the files for YouTube, TikTok and Reels.", &p.encoder, false, &["ffmpeg"]),
-            part("ledger", "Memory", "Remembers the jobs, where you posted a video, and its numbers.", &p.ledger, false, &["sqlite"]),
+            part("ledger", "Database", "Keeps everything that you and your team make: channels, topics, stories, subtitles, posts and numbers.", &p.ledger, false, &["sqlite"]),
         ]
     }
 

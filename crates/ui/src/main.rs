@@ -4,6 +4,7 @@ mod api;
 mod app;
 mod channel;
 mod editor;
+mod history;
 mod home;
 mod kinds;
 mod parts;
@@ -11,6 +12,7 @@ mod plan;
 mod plugs;
 mod settings;
 mod styles;
+mod topics;
 mod variety;
 
 fn main() {

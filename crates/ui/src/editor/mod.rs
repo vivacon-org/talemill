@@ -1,5 +1,5 @@
-//! The editor of one video: the script is the only truth. Every change goes to
-//! the server, which saves it and answers with the exact time of every word.
+//! The editor of one video: the script is the only truth. Every change goes to the server, which
+//! saves it in the database; then it is asked for the exact time of every word.
 mod finish;
 mod languages;
 mod look;
@@ -41,18 +41,30 @@ pub struct Ed {
     /// The thing the user chose.
     pub thing: RwSignal<Option<String>>,
     pub saving: RwSignal<bool>,
+    /// The change is saved, but the preview does not show it yet.
+    planning: RwSignal<bool>,
     /// The last change did not reach the studio.
     failed: RwSignal<bool>,
     pub warnings: RwSignal<Vec<String>>,
     past: RwSignal<Vec<Script>>,
     future: RwSignal<Vec<Script>>,
     turn: StoredValue<u32>,
+    /// The version of the script that this page knows; None = save it in any case.
+    version: StoredValue<Option<u64>>,
+    /// A change is on its way to the studio.
+    sending: StoredValue<bool>,
+    /// Somebody else changed this video, and the user has not said yet what to do about it.
+    clash: RwSignal<bool>,
 }
 
 impl Ed {
     /// The address of this video on the server.
     pub fn url(self, rest: &str) -> String {
         format!("/api/videos/{}/{}{rest}", self.channel.get_value(), self.slug.get_value())
+    }
+    /// The same for the script as text, with the version that this page knows.
+    pub fn text_url(self) -> String {
+        self.url(&format!("/text{}", self.version.get_value().map_or(String::new(), |v| format!("?version={v}"))))
     }
     pub fn style(self) -> String {
         self.plan.with(|p| p.board.style.id.clone())
@@ -122,6 +134,50 @@ impl Ed {
         self.save();
     }
 
+    /// Sends the script as it is now. One after the other: the next one must know the version that
+    /// the last one made. Only then can the studio tell that somebody else was quicker.
+    pub async fn store(self) -> api::Res<()> {
+        while self.sending.try_get_value() == Some(true) {
+            gloo_timers::future::TimeoutFuture::new(40).await;
+        }
+        let Some(seen) = self.version.try_get_value() else { return Err("This page was closed.".into()) };
+        self.sending.set_value(true);
+        let url = self.url(&seen.map_or(String::new(), |v| format!("?version={v}")));
+        let r = api::put::<u64>(&url, &self.script.get_untracked()).await;
+        self.sending.try_set_value(false);
+        match &r {
+            Ok(v) => drop(self.version.try_set_value(Some(*v))),
+            Err(e) if api::others(e) => drop(self.clash.try_set(true)),
+            Err(_) => {}
+        }
+        r.map(|_| ())
+    }
+
+    /// Everything on this page is in the studio.
+    fn saved(self) -> bool {
+        !self.saving.get_untracked() && !self.failed.get_untracked()
+    }
+
+    /// Reads the video again: a job or somebody else changed it. "Undo" brings back what was here.
+    fn renew(self) {
+        spawn_local(async move {
+            let Ok(v) = api::get::<Video>(&self.url("")).await else { return };
+            // something was typed in the meantime: when it is saved, the studio finds out
+            if self.turn.try_get_value().is_none() || !self.saved() && !self.clash.get_untracked() {
+                return;
+            }
+            self.clash.set(false);
+            self.warnings.set(v.warnings);
+            if let Some(s) = v.script.filter(|_| self.version.get_value() != Some(v.version)) {
+                self.version.set_value(Some(v.version));
+                self.past.update(|p| p.push(self.script.get_untracked()));
+                self.future.update(Vec::clear);
+                self.script.set(s);
+            }
+            self.save();
+        });
+    }
+
     /// Saves a moment later; when more changes come, only the last one is sent.
     pub fn save(self) {
         self.turn.update_value(|t| *t += 1);
@@ -132,13 +188,26 @@ impl Ed {
             if self.turn.try_get_value() != Some(turn) {
                 return;
             }
-            let r = api::put::<Plan>(&self.url(""), &self.script.get_untracked()).await;
+            let r = self.store().await;
             if self.turn.try_get_value() != Some(turn) {
                 return;
             }
             self.saving.set(false);
             let again = self.failed.get_untracked();
             self.failed.set(r.is_err());
+            // the change is safe; now the studio works out every moment of it
+            let r = match r {
+                Ok(()) => {
+                    self.planning.set(true);
+                    let r = api::get::<Plan>(&self.url("/plan")).await;
+                    if self.turn.try_get_value() != Some(turn) {
+                        return;
+                    }
+                    self.planning.set(false);
+                    r
+                }
+                Err(e) => Err(e),
+            };
             match r {
                 Ok(p) => {
                     self.plan.set(p);
@@ -149,8 +218,8 @@ impl Ed {
                 }
                 Err(e) => {
                     let gone = e == api::GONE;
-                    // once is enough; the sign at the top stays
-                    if !(gone && again) {
+                    // once is enough; the sign at the top stays, and so does the question
+                    if !(gone && again) && !api::others(&e) {
                         self.app.oops(e);
                     }
                     if gone {
@@ -266,11 +335,15 @@ pub fn Editor(channel: String, slug: String) -> impl IntoView {
         here: RwSignal::new(Moment::Start),
         thing: RwSignal::new(None),
         saving: RwSignal::new(false),
+        planning: RwSignal::new(false),
         failed: RwSignal::new(false),
         warnings: RwSignal::default(),
         past: RwSignal::default(),
         future: RwSignal::default(),
         turn: StoredValue::new(0),
+        version: StoredValue::new(None),
+        sending: StoredValue::new(false),
+        clash: RwSignal::new(false),
     };
     provide_context(ed);
     let ready = RwSignal::new(false);
@@ -286,6 +359,7 @@ pub fn Editor(channel: String, slug: String) -> impl IntoView {
                     ed.warnings.set(v.warnings);
                     if let Some(s) = v.script {
                         ed.wide.set(s.get("formats") == "wide");
+                        ed.version.set_value(Some(v.version));
                         ed.script.set(s);
                         ed.save();
                         ready.set(true);
@@ -302,12 +376,12 @@ pub fn Editor(channel: String, slug: String) -> impl IntoView {
     let written = Memo::new(move |_| job.with(|j| j.as_ref().map(|j| (j.id, j.over, j.steps.iter().filter(|s| s.mark == studio_api::Mark::Done).count()))));
     Effect::new(move |_| {
         // read it: a memo that nobody ever read never tells of a change
-        written.track();
+        let _ = written.get();
         if !ready.get_untracked() {
             load();
-        } else if job.with_untracked(|j| j.as_ref().is_some_and(|j| j.over)) {
-            // the finished video belongs to the script as it was saved
-            ed.save();
+        } else if ed.saved() {
+            // the job corrects the script, and the finished video belongs to it
+            ed.renew();
         }
     });
     let keys = window_event_listener(leptos::ev::keydown, move |e| {
@@ -338,6 +412,17 @@ pub fn Editor(channel: String, slug: String) -> impl IntoView {
     on_cleanup(move || {
         keys.remove();
         leaving.remove();
+        // who leaves right after a change must not lose it. A change that is on its way is our
+        // own, so nobody has to ask which version it was
+        if ed.saving.try_get_untracked() == Some(true) {
+            let seen = ed.version.get_value().filter(|_| !ed.sending.get_value());
+            let (url, script) = (ed.url(&seen.map_or(String::new(), |v| format!("?version={v}"))), ed.script.get_untracked());
+            spawn_local(async move {
+                if let Err(e) = api::put::<u64>(&url, &script).await {
+                    app.oops(format!("Your last change was not saved. {e}"));
+                }
+            });
+        }
     });
     // the studio is back: what it missed is sent again
     Effect::new(move |before: Option<u32>| {
@@ -373,12 +458,19 @@ pub fn Editor(channel: String, slug: String) -> impl IntoView {
                 {move || if ed.failed.get() && !ed.saving.get() {
                     view! { <button class="saved bad" title="The last change is only on this page" on:click=move |_| ed.save()>"Not saved. Try again"</button> }.into_any()
                 } else {
-                    view! { <span class="saved" class:busy=move || ed.saving.get()>{move || if ed.saving.get() { "Saving\u{2026}" } else { "Saved" }}</span> }.into_any()
+                    view! { <span class="saved" class:busy=move || ed.saving.get() || ed.planning.get() title=move || if ed.planning.get() { "Your change is saved. The preview is on its way" } else { "" }>{move || if ed.saving.get() { "Saving\u{2026}" } else if ed.planning.get() { "Preview\u{2026}" } else { "Saved" }}</span> }.into_any()
                 }}
                 <button class="round" title="Undo (\u{2318}Z)" disabled=move || ed.past.with(Vec::is_empty) on:click=move |_| ed.undo()>"\u{21ba}"</button>
                 <button class="round" title="Redo (\u{21e7}\u{2318}Z)" disabled=move || ed.future.with(Vec::is_empty) on:click=move |_| ed.redo()>"\u{21bb}"</button>
             </header>
             {move || running.get().map(|j| view! { <Making job=j ready=ready /> })}
+            {move || ed.clash.get().then(|| view! {
+                <div class="clash" role="alert">
+                    <p><b>"Somebody else changed this video."</b>" Your last change is only on this page. Which version should stay?"</p>
+                    <button class="second" on:click=move |_| ed.renew()>"Show me the other one"</button>
+                    <button class="second" on:click=move |_| { ed.clash.set(false); ed.version.set_value(None); ed.save() }>"Keep mine"</button>
+                </div>
+            })}
             {move || if ready.get() {
                 view! {
                     <div class="desk" class:widescreen=move || ed.wide.get()>

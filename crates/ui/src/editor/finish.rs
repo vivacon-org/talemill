@@ -49,7 +49,7 @@ pub fn Finish(job: Memo<Option<Job>>) -> impl IntoView {
         spawn_local(async move {
             let f = formats.get_untracked();
             // the newest change may still be on its way
-            let r = match api::put::<studio_api::Plan>(&ed.url(""), &ed.script.get_untracked()).await {
+            let r = match ed.store().await {
                 Ok(_) => api::post::<Job>(&ed.url("/make"), &f).await,
                 Err(e) => Err(e),
             };

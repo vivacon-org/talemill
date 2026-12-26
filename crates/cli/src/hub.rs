@@ -11,10 +11,12 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Instant;
 use studio_app::clock::{Clock, Timed};
 use studio_app::slot::Slot;
-use studio_domain::ports::{Choice, FactSource, Listener, Part, PictureSource, Plugs, Writer};
+use studio_domain::ports::{Choice, FactSource, Library, Listener, Part, PictureSource, Plugs, Writer};
 
 pub struct Hub {
     pub root: PathBuf,
+    /// What is chosen on the page is kept here.
+    db: Arc<dyn Library>,
     pub config: Mutex<Config>,
     pub clock: Arc<Clock>,
     pub listener: Slot<dyn Listener>,
@@ -38,9 +40,10 @@ pub fn variable(id: &str) -> &'static str {
 
 impl Hub {
     /// With the plug-ins that the settings name.
-    pub fn new(root: &Path, c: &Config) -> Result<Self> {
+    pub fn new(root: &Path, c: &Config, db: Arc<dyn Library>) -> Result<Self> {
         let hub = Self {
             root: root.to_path_buf(),
+            db,
             config: Mutex::new(c.clone()),
             clock: Arc::default(),
             listener: Slot::default(),
@@ -121,7 +124,7 @@ impl Hub {
     }
 
     fn note(&self, section: &str, name: &str, value: &str) -> Result<()> {
-        settings::note(&self.root, section, name, value)
+        settings::note(self.db.as_ref(), section, name, value)
     }
 }
 

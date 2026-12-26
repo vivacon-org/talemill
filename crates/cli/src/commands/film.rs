@@ -1,7 +1,6 @@
 //! Commands that make the files of a video, or measure them.
 use anyhow::Result;
-use std::path::PathBuf;
-use std::time::Instant;
+use std::time::{Duration, Instant, UNIX_EPOCH};
 use studio_app::Studio;
 use studio_app::production::Watch;
 use studio_domain::script::Script;
@@ -29,10 +28,10 @@ impl Watch for Steps {
     }
 }
 
-pub fn build(s: &Studio, scripts: Vec<PathBuf>, tall: bool, wide: bool, draft: bool) -> Result<()> {
+pub fn build(s: &Studio, scripts: Vec<String>, tall: bool, wide: bool, draft: bool) -> Result<()> {
     for f in scripts {
         let t = Instant::now();
-        let e = s.open(&f)?;
+        let e = s.find(&f)?;
         println!("{}", e.slug);
         let b = s.plan(&e)?;
         let formats = formats(tall, wide, &e.script);
@@ -42,22 +41,22 @@ pub fn build(s: &Studio, scripts: Vec<PathBuf>, tall: bool, wide: bool, draft: b
             println!("         {} score {:.0} -> {}", a.name(), r.score(), e.out.join(format!("{}-{}.mp4", e.slug, a.name())).display());
         }
         if !draft {
-            studio_web::note_made(&e, s.fingerprint(&e), &reports)?;
+            studio_web::note_made(s, &e, s.fingerprint(&e), &reports)?;
         }
     }
     Ok(())
 }
 
-pub fn package(s: &Studio, scripts: Vec<PathBuf>) -> Result<()> {
+pub fn package(s: &Studio, scripts: Vec<String>) -> Result<()> {
         for f in scripts {
-        let e = s.open(&f)?;
+        let e = s.find(&f)?;
         s.package(&e, &s.plan(&e)?)?;
         println!("{}", e.out.display());
     }
     Ok(())
 }
 
-pub fn subtitles(s: &Studio, scripts: Vec<PathBuf>, to: &[String], video: bool) -> Result<()> {
+pub fn subtitles(s: &Studio, scripts: Vec<String>, to: &[String], video: bool) -> Result<()> {
     let say = |t: &str| {
         if !t.is_empty() {
             eprintln!("  {t}");
@@ -65,7 +64,7 @@ pub fn subtitles(s: &Studio, scripts: Vec<PathBuf>, to: &[String], video: bool) 
         true
     };
     for f in scripts {
-        let e = s.open(&f)?;
+        let e = s.find(&f)?;
         let b = s.plan(&e)?;
         for code in to {
             let lang = studio_app::subtitles::known(code)?;
@@ -87,11 +86,11 @@ pub fn subtitles(s: &Studio, scripts: Vec<PathBuf>, to: &[String], video: bool) 
 }
 
 /// Measures finished films again.
-pub fn check(s: &Studio, scripts: Vec<PathBuf>) -> Result<()> {
+pub fn check(s: &Studio, scripts: Vec<String>) -> Result<()> {
     for f in scripts {
-        let e = s.open(&f)?;
+        let e = s.find(&f)?;
         let b = s.plan(&e)?;
-        let written = f.metadata()?.modified()?;
+        let written = if e.channel.id.is_empty() { std::fs::metadata(&f)?.modified()? } else { UNIX_EPOCH + Duration::from_secs(s.written(&e.channel.id, &e.slug)?.changed_at) };
         let (mut reports, mut old) = (vec![], false);
         for a in [Aspect::Tall, Aspect::Wide] {
             if let Ok(film) = e.out.join(format!("{}-{}.mp4", e.slug, a.name())).metadata() {
@@ -103,7 +102,7 @@ pub fn check(s: &Studio, scripts: Vec<PathBuf>) -> Result<()> {
         }
         // the script changed after the drawing: the video stays marked as old
         if !reports.is_empty() && !old {
-            studio_web::note_made(&e, s.fingerprint(&e), &reports)?;
+            studio_web::note_made(s, &e, s.fingerprint(&e), &reports)?;
         }
     }
     Ok(())

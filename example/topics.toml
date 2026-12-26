@@ -1,0 +1,211 @@
+# What the next videos could be about, and in which spirit. "kind" is the way of telling
+# (packs/kinds): the channel that tells in this way shows the topic. The database has the real list.
+# These come from the research of December 2026 (docs/NICHE.md): strange mail, for the USA.
+
+[[topic]]
+kind = "story"
+topic = "Vernal, Utah"
+hook = "A man mailed an entire bank, brick by brick"
+spirit = "Cheeky loophole; the post office changes the rules too late. Check the number of bricks with a second source"
+origin = "research"
+country = "US"
+
+[[topic]]
+kind = "story"
+topic = "Henry Box Brown"
+hook = "He shipped himself to freedom in a wooden box"
+spirit = "Pure courage, told seriously, no jokes about him; 27 hours, often upside down. A private express company carried him, not the post office"
+origin = "research"
+country = "US"
+
+[[topic]]
+kind = "story"
+topic = "Beaver drop"
+hook = "Idaho delivered 76 beavers by parachute"
+spirit = "Absurd plan that worked; 75 survived"
+origin = "research"
+country = "US"
+
+[[topic]]
+kind = "story"
+topic = "Rocket mail"
+hook = "The US Navy once delivered mail by cruise missile"
+spirit = "Huge overkill for a four-cent letter"
+origin = "research"
+country = "US"
+
+[[topic]]
+kind = "how-it-works"
+topic = "Mail chute"
+hook = "What if you drop a letter from the top floor?"
+spirit = "Small question, real mechanics; the patent wanted a cushion at the bottom"
+origin = "research"
+country = "US"
+
+[[topic]]
+kind = "how-it-works"
+topic = "Pneumatic tube mail in New York City"
+hook = "New York shot mail, and one live cat, through tubes"
+spirit = "Steampunk internet; the cat survived, dazed"
+origin = "research"
+country = "US"
+
+[[topic]]
+kind = "how-it-works"
+topic = "Railway post office"
+hook = "Trains grabbed the mail at 70 mph without stopping"
+spirit = "One hook, one second, no second chance"
+origin = "research"
+country = "US"
+
+[[topic]]
+kind = "how-it-works"
+topic = "Transcontinental Airway System"
+hook = "A road of lights led mail planes across America"
+spirit = "Wonder: a highway drawn in light for lonely pilots"
+origin = "research"
+country = "US"
+
+[[topic]]
+kind = "versus"
+topic = "IP over Avian Carriers"
+hook = "A pigeon beat the internet with a memory card"
+spirit = "An April Fools' joke that embarrassed a telecom company"
+origin = "research"
+country = "US"
+
+[[topic]]
+kind = "versus"
+topic = "Pony Express"
+hook = "The Pony Express lasted only 18 months"
+spirit = "The legend against the wire that replaced it"
+origin = "research"
+country = "US"
+
+[[topic]]
+kind = "talk"
+topic = "Charlotte May Pierstorff"
+hook = "They mailed a five-year-old for 32 cents"
+spirit = "A deadpan clerk and a calm father at the counter. She rode in the mail car with a relative, never in a box"
+origin = "research"
+country = "US"
+
+[[topic]]
+kind = "talk"
+topic = "Inverted Jenny"
+hook = "He bought stamps, and his heart stood still"
+spirit = "A buyer trying hard to look calm at the counter"
+origin = "research"
+country = "US"
+
+[[topic]]
+kind = "chat"
+topic = "Berners Street hoax"
+hook = "At least 1,000 fake letters, one London address"
+spirit = "\"Did you order a coffin?\" The group chat of 1810 melts down"
+origin = "research"
+country = "US"
+
+[[topic]]
+kind = "chat"
+topic = "Statue of Liberty Forever stamp"
+hook = "The post office printed the wrong Statue of Liberty"
+spirit = "Slow panic: \"Which statue?\" \"The Las Vegas one.\""
+origin = "research"
+country = "US"
+
+[[topic]]
+kind = "then-now"
+topic = "Sears Modern Homes"
+hook = "You could once order a whole house by mail"
+spirit = "Flat-pack pride, long before flat-pack shops"
+origin = "research"
+country = "US"
+
+[[topic]]
+kind = "then-now"
+topic = "Rural Free Delivery"
+hook = "Farmers once had to fetch their own mail"
+spirit = "The quiet revolution of a box by the road"
+origin = "research"
+country = "US"
+
+[[topic]]
+kind = "you-are-there"
+topic = "Patti Lyle Collins"
+hook = "You wake up with 1,000 unreadable addresses to fix"
+spirit = "Detective work; \"Lazy Jane\" means La Cygne, Kansas"
+origin = "research"
+country = "US"
+
+[[topic]]
+kind = "you-are-there"
+topic = "Mail jumping"
+hook = "You wake up and must jump off a moving mail boat"
+spirit = "Summer-job comedy; everyone gets wet once"
+origin = "research"
+country = "US"
+
+[[topic]]
+kind = "countdown"
+topic = "Hope Diamond"
+hook = "The Hope Diamond was mailed for $2.44 in postage"
+spirit = "The strangest things ever mailed; number one is priceless"
+origin = "research"
+country = "US"
+
+[[topic]]
+kind = "countdown"
+topic = "J. W. Westcott II"
+hook = "This Detroit boat has its own ZIP Code"
+spirit = "The oddest post offices; mail goes up in a bucket"
+origin = "research"
+country = "US"
+
+[[topic]]
+kind = "quiz"
+topic = "United States Postal Service creed"
+hook = "The famous post office motto is not official"
+spirit = "Everyone gets it wrong; it is about ancient Persia"
+origin = "research"
+country = "US"
+
+[[topic]]
+kind = "quiz"
+topic = "Human mail"
+hook = "Which of these people really mailed themselves?"
+spirit = "Real or fake, with the truth always sillier. Only the old cases, nobody who is alive"
+origin = "research"
+country = "US"
+
+[[topic]]
+kind = "photos"
+topic = "Owney (dog)"
+hook = "This dog rode the mail 140,000 miles"
+spirit = "A warm portrait of a dog covered in tags. He was shot in 1897: decide first how to end it"
+origin = "research"
+country = "US"
+
+[[topic]]
+kind = "photos"
+topic = "Mary Fields"
+hook = "She got a mail route at 60 and never missed a day"
+spirit = "Respect and grit: snow, wolves, a mule named Moses"
+origin = "research"
+country = "US"
+
+[[topic]]
+kind = "experiment"
+topic = "Drop an egg from an airliner"
+hook = "\"Fragile\", from 10 km up"
+spirit = "A parcel test by the worst post office in the world; dead serious about the egg"
+origin = "research"
+country = "US"
+
+[[topic]]
+kind = "experiment"
+topic = "Drop a watermelon from the Empire State Building"
+hook = "The fastest delivery in New York"
+spirit = "The delivery man is proud of the time; the customer is not"
+origin = "research"
+country = "US"

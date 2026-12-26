@@ -1,4 +1,4 @@
-//! Choosing the kind of video and how long it is.
+//! Choosing the way of telling and how long a video is.
 use crate::app::app;
 use leptos::prelude::*;
 use studio_api::domain::kind::Kind;
@@ -9,12 +9,13 @@ pub fn kind_of(id: &str) -> Kind {
     app().boot.with(|b| b.kinds.iter().find(|k| k.id == id).or(b.kinds.first()).cloned()).unwrap_or_default()
 }
 
-/// All kinds as pictures.
+/// Ways of telling as pictures.
 #[component]
-pub fn KindCards(#[prop(into)] value: Signal<String>, pick: Callback<String>) -> impl IntoView {
+pub fn KindCards(only: Vec<String>, #[prop(into)] value: Signal<String>, pick: Callback<String>) -> impl IntoView {
     let app = app();
     let first = value.get_untracked();
     let mut list = app.boot.with_untracked(|b| b.kinds.clone());
+    list.retain(|k| only.contains(&k.id));
     // in a row that scrolls, the chosen one must be in sight
     list.sort_by_key(|k| k.id != first);
     view! {

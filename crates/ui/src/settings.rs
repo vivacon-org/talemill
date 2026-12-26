@@ -7,7 +7,7 @@ use leptos::prelude::*;
 use leptos::task::spawn_local;
 use studio_api::{Boot, Item, What};
 
-const TABS: [(&str, Page); 3] = [("Channels", Page::Space(What::Channels, false)), ("Styles", Page::Space(What::Styles, false)), ("Plug-ins", Page::Plugs)];
+const TABS: [(&str, Page); 4] = [("Channels", Page::Space(What::Channels, false)), ("Styles", Page::Space(What::Styles, false)), ("Plug-ins", Page::Plugs), ("History", Page::History(false))];
 
 /// The head of every page of the settings.
 #[component]
@@ -28,7 +28,7 @@ fn url(what: What, id: &str) -> String {
 }
 
 /// All pages see what is offered now.
-async fn renew(app: App) {
+pub async fn renew(app: App) {
     if let Ok(b) = api::get::<Boot>("/api/boot").await {
         app.boot.set(b);
     }
@@ -102,8 +102,8 @@ fn room(bytes: u64) -> String {
 fn loss(i: &Item, what: What) -> String {
     let n = videos(i.videos);
     match what {
-        What::Channels if i.videos == 0 => "The channel has no videos. This cannot be undone.".into(),
-        What::Channels => format!("This deletes {n} with their films and subtitles{}, and the numbers you wrote down for them. It cannot be undone. What you posted online stays online.", room(i.bytes)),
+        What::Channels if i.videos == 0 => "The channel has no videos. Its topics stay on the list, and the history keeps its settings. The channel itself does not come back.".into(),
+        What::Channels => format!("This deletes the films and subtitles of {n}{}, and the numbers you wrote down for them. That cannot be undone. The words of every video stay as a topic, and the history keeps the settings of the channel. What you posted online stays online.", room(i.bytes)),
         What::Styles => {
             let videos = if i.videos == 0 { "No video uses it.".into() } else { format!("{n} use{} it. The finished films stay as they are, but when you make one again, it looks different.", if i.videos == 1 { "s" } else { "" }) };
             let names: Vec<&str> = i.used_by.iter().map(|c| c.1.as_str()).collect();

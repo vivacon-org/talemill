@@ -12,10 +12,10 @@ Written in Rust only, the web pages too.
 
 ## From idea to video
 
-1. **Choose a channel** on the left. Each channel has its own videos, style,
-   voice and way of talking. *New channel* makes another one.
-2. **Type an idea**, click a topic, or press *Find ideas*. Choose the kind of video,
-   how long it is and how it looks.
+1. **Choose a channel** on the left. There are eleven ways of telling a story, and each has
+   one channel with its own videos, style, voice and way of talking.
+2. **Type an idea**, or take one from *Topics that wait*. A topic has a **spirit**: how the
+   video should feel. Choose how long it is and how it looks.
 3. Press **Make the video** and it does the rest, or **Write it, then let me
    look** to stop before drawing. *My own text* skips the writer.
    **Plan it with me** lets you decide before a word is written: tick the facts,
@@ -36,9 +36,29 @@ The preview plays with sound at once; there is no rendering to wait for. Undo is
 ⌘Z. Every change is saved at once; if the studio was away for a moment, the page saves
 again by itself. After a change, *Update the video* makes the files again.
 
+## Working as a team
+
+Everything that somebody decides is in **one database** that all share: channels, topics and
+their spirit, the words of every video, subtitles, looks, choices, posts and numbers. One
+computer runs the studio, the others open it in the browser:
+
+```sh
+STUDIO_PASSWORD='at least 8 letters' ./run.sh serve --listen 0.0.0.0:4100
+```
+
+- **Who did what** is under *Settings*, *History*. Type your name there once.
+- **Two people, one video:** nobody writes over the other. Who saves second is asked which
+  version should stay.
+- **Topics that wait** is one list for all: add yours, take one, or take one off the list.
+- Films are not in the database. They are in `output/` on the computer that runs the studio.
+
+New here? [example/](example/README.md) shows the whole way as text files, from a topic to the
+finished script. A studio with an empty database begins with them. More about the database and how
+to copy it: [docs/DATABASE.md](docs/DATABASE.md).
+
 ## Styles
 
-29 of them, so every channel can have its own. Three are a world of their own, not paper:
+29 of them. Three are a world of their own, not paper:
 
 - **Anime:** tall people with large shining eyes, light and shadow on faces and clothes, painted
   skies and places
@@ -54,20 +74,23 @@ again by itself. After a change, *Update the video* makes the files again.
 - **Light and film:** neon night, hologram, video tape, old film, black white and red,
   shadow theatre, calm drawing, chalkboard, modern flat
 
-Each is a small text file in `packs/styles/`; your own are saved there too, as `my-...`.
+Each is a small text file in `packs/styles/`; your own are in the database, as `my-...`.
 
 ## Tidy up: the archive
 
 **Settings** (the gear at the bottom left) lists all channels and all styles. *Archive* puts
 one away: it is not offered any more, but nothing is deleted and *Bring back* undoes it at any
 time. Older videos keep their style. Under *Archive* there is also *Delete for good*: it asks
-first, and then it is gone. A channel goes with its videos, films, subtitles and numbers; a
-style is only one file, and finished films stay as they are. *Paper stickers* cannot be put
+first. Then the films, subtitles and numbers of a channel are gone; what it was, and the words of
+its videos, stay in the database: *History*, *Removed channels*, and among the topics, where
+*Bring this video back* makes a video of them again. A style is gone, and finished films stay as they are. *Paper stickers* cannot be put
 away, because it stands in when another style is missing.
 
-## Kinds of video
+## Ways of telling
 
-| Kind | What it is |
+Each has one channel, so that no two channels look alike.
+
+| Way | What it is |
 |---|---|
 | Told story | a true story with a storyteller |
 | What if | something falls, flies, topples or bounces, on Earth or on Mars. The studio works it out and tells it with real numbers and sources. **No AI writes a word**, so it takes no tokens and cannot invent anything ([docs/PHYSICS.md](docs/PHYSICS.md)) |
@@ -139,14 +162,12 @@ letters, too long to read. It cannot judge whether a joke works in Hindi.
 
 | Path | What |
 |---|---|
-| `channels/<channel>/channel.toml` | settings of a channel |
-| `channels/<channel>/videos/*.vs` | the videos as text ([script format](docs/SCRIPT-FORMAT.md)); **back this up** |
-| `channels/<channel>/subtitles/` | translations, one small text file for each video and language |
-| `channels/<channel>/.trash/` | removed videos with all that belongs to them; *Undo* brings one back, later you can do it by hand. Delete them yourself |
-| `archive.toml` | which channels and styles are in the archive, and since when |
-| `pictures/` | real pictures with their licence; only on your computer, not in git |
-| `data/studio.db` | jobs, where you posted a video, its numbers ([database](docs/DATABASE.md)); not in git, **back this up** |
+| `data/studio.db` | the database: everything that somebody decided ([docs](docs/DATABASE.md)); not in git, **back this up** |
+| `data/backups/` | a copy of it for each of the last 14 days on which it was used |
+| `example/` | one video of every channel as text, to understand the work and to begin with |
+| `pictures/` | real pictures; their licences are in the database. Only on your computer, not in git |
 | `output/<channel>/<video>/` | finished files; can be made again |
+| `output/.trash/` | the films of videos in the trash. Delete them yourself |
 | `.cache/` | can be deleted at any time |
 
 A finished folder holds `*-tall.mp4` (1080x1920, captions in the picture),
@@ -168,25 +189,29 @@ job is in `studio.toml`.
 you trust, because the connection is not encrypted. On a server, put it behind
 HTTPS (Caddy, a tunnel or a VPN).
 
-```sh
-STUDIO_PASSWORD='at least 8 letters' ./run.sh serve --listen 0.0.0.0:4100
-```
+The command is above, under *Working as a team*.
 
 ## Without the browser
 
+A video is `<channel>/<video>`, as in the address of its page, or a file with a script.
+
 | Command | Does |
 |---|---|
-| `write "<idea>" --channel <channel>` | facts, story, pictures: a new script |
+| `channels`, `topics [channel]` | what there is, and what waits |
+| `write "<topic>" --channel <channel>` | facts, story, pictures: a new video (`--spirit "like a war report"`) |
+| `again <number>` | brings back the video of a topic whose words were kept |
+| `import <folders>`, `export <folder>` | the database from and to text files, as in [example/](example/README.md) |
+| `move <video> <channel>`, `retire <channel> --why "..."` | a video to another channel; a channel goes, its topics stay |
 | `stage <file.txt>` | your own text -> script, without AI |
-| `build <files>` | the finished videos (`--tall`, `--wide`, `--draft`) |
-| `sheet <file>` | the whole video in one picture (`--style comic`, `--every 2`) |
+| `build <videos>` | the finished videos (`--tall`, `--wide`, `--draft`) |
+| `sheet <video>` | the whole video in one picture (`--style comic`, `--every 2`) |
 | `lint`, `check`, `package` | mistakes, quality, thumbnails and text only |
-| `watch <files>` | is it boring? A first viewer hears the story and says where they would leave (`--prove`: tests the viewer) |
-| `improve <files>` | corrects the plan of scripts by code: a livelier start, words that cover no face (`--look`: only say it) |
+| `watch <videos>` | is it boring? A first viewer hears the story and says where they would leave (`--prove`: tests the viewer) |
+| `improve <videos>` | corrects the plan of scripts by code: a livelier start, words that cover no face (`--look`: only say it) |
 | `vocab [word]` | every character, thing, place and sound |
-| `subtitles <files> --to es,hi` | translate, check, make the files (`--video`: also the tall video) |
+| `subtitles <videos> --to es,hi` | translate, check, make the files (`--video`: also the tall video) |
 | `test` | checks the studio's own output without AI ([testing](docs/TESTING.md)) |
-| `profile <file>` | how long each part of making this video takes |
+| `profile <video>` | how long each part of making this video takes |
 | `bench "<article>" --with ollama:<model> --with claude:sonnet` | writers against each other: time and mistakes |
 
-More: [script format](docs/SCRIPT-FORMAT.md) · [architecture, plug-ins, styles](docs/ARCHITECTURE.md) · [the 3D look](docs/3D.md) · [the physics](docs/PHYSICS.md) · [writers compared](docs/WRITERS.md) · [testing](docs/TESTING.md) · [database](docs/DATABASE.md) · [what platforms pay for](docs/EARNING.md)
+More: [script format](docs/SCRIPT-FORMAT.md) · [architecture, plug-ins, styles](docs/ARCHITECTURE.md) · [the 3D look](docs/3D.md) · [the physics](docs/PHYSICS.md) · [writers compared](docs/WRITERS.md) · [testing](docs/TESTING.md) · [database](docs/DATABASE.md) · [what platforms pay for](docs/EARNING.md) · [the subject to begin with](docs/NICHE.md)

@@ -4,9 +4,9 @@ use anyhow::Result;
 use std::path::{Path, PathBuf};
 use studio_app::Studio;
 
-pub fn write(s: &Studio, topic: &str, channel: &str, rounds: usize, kind: Option<&str>) -> Result<()> {
-    let (script, warnings) = s.write(topic, channel, kind, rounds)?;
-    println!("{}", script.display());
+pub fn write(s: &Studio, topic: &str, spirit: &str, channel: &str, rounds: usize) -> Result<()> {
+    let (slug, warnings) = s.write(topic, spirit, channel, rounds)?;
+    println!("{channel}/{slug}");
     for x in warnings {
         println!("  check: {x}");
     }
@@ -23,10 +23,8 @@ pub fn stage(s: &Studio, texts: Vec<PathBuf>, kind: &str) -> Result<()> {
         let out = t.with_extension("vs");
         anyhow::ensure!(!out.exists(), "{} exists; delete or rename it first", out.display());
         let text = std::fs::read_to_string(&t)?;
-        // in channels/<channel>/videos the channel gives voice, style and music
-        let folder = t.canonicalize()?.ancestors().nth(2).and_then(|d| d.file_name()?.to_str().map(String::from));
-        let channel = folder.and_then(|c| s.channel(&c).ok()).unwrap_or_default();
-        let script = s.stage_as(&kind, &text, &channel, &[], &s.pictures_for(&text, &say)?)?;
+        // the channel.toml one folder above it gives voice, style and music
+        let script = s.stage_as(&kind, &text, &s.near(&t), &[], &s.pictures_for(&text, &say)?)?;
         std::fs::write(&out, studio_domain::script::print(&script))?;
         println!("{}", out.display());
     }
@@ -42,7 +40,7 @@ pub fn bench(s: &Studio, topic: String, writers: &[String], channel: &str, out: 
     let mut scores = vec![];
     for w in writers {
         eprintln!("{w} writes...");
-        let one = s.bench(w, plugins::other_writer(&s.root, w, s.clock.clone())?, &topic, &facts, &c, &kind);
+        let one = s.bench(w, plugins::other_writer(s, w)?, &topic, &facts, &c, &kind);
         std::fs::write(out.join(format!("{}.txt", w.replace([':', '/'], "-"))), &one.text)?;
         scores.push(one);
         // after each one, so that a stop in the middle loses nothing

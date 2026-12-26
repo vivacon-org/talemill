@@ -1,11 +1,8 @@
 //! Subtitles in other languages. A plug-in translates; plain code decides what is asked,
-//! checks every line, and asks again for the ones that are wrong. The result is a small
-//! text file per language, which the user can change:
-//!   channels/<channel>/subtitles/<video>.<language>.toml
-use crate::channels::{safe, save};
+//! checks every line, and asks again for the ones that are wrong. The result is kept beside the
+//! script in the database, one track for each language, and the user can change every line.
 use crate::{Episode, Studio};
 use anyhow::{Context, Result, bail, ensure};
-use std::path::PathBuf;
 use studio_domain::storyboard::Storyboard;
 use studio_domain::subtitle::{LANGUAGES, Language, Pair, Spoken, Track, in_language, language, mistakes, numbered, room, spoken, srt, subtitles};
 
@@ -17,38 +14,26 @@ pub fn known(code: &str) -> Result<&'static Language> {
 }
 
 impl Studio {
-    fn track_dir(&self, channel: &str) -> Result<PathBuf> {
-        Ok(self.root.join("channels").join(safe(channel).context("only videos of a channel have subtitles in other languages")?).join("subtitles"))
-    }
-    pub(crate) fn track_file(&self, channel: &str, slug: &str, lang: &Language) -> Result<PathBuf> {
-        Ok(self.track_dir(channel)?.join(format!("{}.{}.toml", safe(slug)?, lang.code)))
-    }
-    /// The files of a video in all languages, to move or copy them with it.
-    pub fn track_files(&self, channel: &str, slug: &str) -> Vec<(&'static Language, PathBuf)> {
-        LANGUAGES.iter().filter_map(|l| Some((l, self.track_file(channel, slug, l).ok()?))).filter(|f| f.1.exists()).collect()
+    /// The subtitles of a video in all languages it has, and when each was changed.
+    pub fn tracks_of(&self, channel: &str, slug: &str) -> Vec<(&'static Language, Track, u64)> {
+        let all = self.library.tracks(channel, slug).unwrap_or_else(|e| { eprintln!("{e:#}"); vec![] });
+        LANGUAGES.iter().filter_map(|l| all.iter().find(|t| t.0.language == l.code).map(|(t, at)| (l, t.clone(), *at))).collect()
     }
     /// The languages of a video: the ones it has, and the ones its channel always wants.
     pub fn languages_of(&self, e: &Episode) -> Vec<&'static Language> {
-        let have = self.track_files(&e.channel.id, &e.slug);
+        let have = self.tracks_of(&e.channel.id, &e.slug);
         LANGUAGES.iter().filter(|l| have.iter().any(|h| h.0.code == l.code) || (!e.channel.id.is_empty() && e.channel.subtitles.iter().any(|c| c == l.code))).collect()
     }
     pub fn track(&self, e: &Episode, lang: &Language) -> Result<Track> {
-        let file = self.track_file(&e.channel.id, &e.slug, lang)?;
-        if !file.exists() {
-            return Ok(Track { language: lang.code.into(), ..Default::default() });
-        }
-        toml::from_str(&std::fs::read_to_string(&file)?).with_context(|| file.display().to_string())
+        let all = self.library.tracks(&e.channel.id, &e.slug)?;
+        Ok(all.into_iter().map(|t| t.0).find(|t| t.language == lang.code).unwrap_or_else(|| Track { language: lang.code.into(), ..Default::default() }))
     }
     fn save_track(&self, e: &Episode, lang: &Language, t: &Track) -> Result<()> {
-        let head = format!("# {} subtitles. Change what stands after \"to\"; own = true keeps a line as you wrote it.\n", lang.english);
-        save(&self.track_file(&e.channel.id, &e.slug, lang)?, &(head + &toml::to_string_pretty(t)?))
+        ensure!(!e.channel.id.is_empty(), "only videos of a channel have subtitles in other languages");
+        self.library.save_track(&e.channel.id, &e.slug, &Track { language: lang.code.into(), ..t.clone() }, 0)
     }
     pub fn remove_track(&self, e: &Episode, lang: &Language) -> Result<()> {
-        let file = self.track_file(&e.channel.id, &e.slug, lang)?;
-        if file.exists() {
-            std::fs::remove_file(file)?;
-        }
-        Ok(())
+        self.library.remove_track(&e.channel.id, &e.slug, lang.code)
     }
 
     /// The user's own words for one line, the title or the description.
@@ -192,8 +177,7 @@ impl Studio {
                 let _ = std::fs::remove_file(e.out.join(f));
             }
         }
-        for (lang, _) in self.track_files(&e.channel.id, &e.slug) {
-            let t = self.track(e, lang)?;
+        for (lang, t, _) in self.tracks_of(&e.channel.id, &e.slug) {
             std::fs::write(e.out.join(format!("subtitles-{}.srt", lang.code)), self.srt_in(e, b, lang)?)?;
             std::fs::write(e.out.join(format!("upload-{}.txt", lang.code)), format!("LANGUAGE\n{} ({})\n\nTITLE\n{}\n\nDESCRIPTION\n{}\n", lang.english, lang.tag, t.title.to, t.about.to))?;
         }
@@ -206,7 +190,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_track_file_can_be_read_again() {
+    fn a_track_as_a_file_can_be_read_again() {
         let p = |en: &str, to: &str, own| Pair { en: en.into(), to: to.into(), own };
         let t = Track { language: "es".into(), title: p("The Emu War", "La guerra", false), about: Pair::default(), line: vec![p("It failed.", "Fracasó: \"nada\".", true), p("Why?", "", false)] };
         let text = toml::to_string_pretty(&t).unwrap();

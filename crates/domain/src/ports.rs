@@ -1,8 +1,11 @@
 //! What the core needs from the outside. Each trait is a plug: a crate in
 //! plugins/ implements it and crates/cli picks one from studio.toml.
+use crate::channel::Channel;
 use crate::ledger::{Kept, Numbers, Post};
+use crate::library::{Deed, Past, State, Topic, Written};
 use crate::storyboard::{Aspect, Storyboard};
 use crate::style::Style;
+use crate::subtitle::Track;
 use anyhow::Result;
 use std::path::Path;
 
@@ -221,7 +224,61 @@ pub trait SoundLibrary: Send + Sync {
     fn effect(&self, name: &str) -> Result<Vec<u8>>;
 }
 
-/// Remembers what no file tells (domain/ledger.rs). A question is one trip, so that it may also be
+/// Keeps what everybody shares (domain/library.rs). It is the only place where these things are:
+/// what the page changes is changed here, and nowhere else. Every method is one trip, so that it may
+/// also be a database somewhere else.
+pub trait Library: Send + Sync {
+    fn channels(&self) -> Result<Vec<Channel>>;
+    /// A new one, or the one with this id as it is now. Two channels cannot tell in the same way.
+    fn save_channel(&self, c: &Channel) -> Result<()>;
+    /// The channel goes with its videos and subtitles. What stays is what it was, and its topics.
+    fn retire_channel(&self, p: &Past, topics: &[Topic]) -> Result<()>;
+    fn past_channels(&self) -> Result<Vec<Past>>;
+
+    /// The videos of a channel, the one changed last first.
+    fn videos(&self, channel: &str) -> Result<Vec<Written>>;
+    fn video(&self, channel: &str, slug: &str) -> Result<Option<Written>>;
+    /// Answers the new version. "seen" is the version that the change was made to: None = never
+    /// mind; when somebody else was quicker, nothing is saved and the answer is None.
+    fn save_video(&self, w: &Written, seen: Option<u64>) -> Result<Option<u64>>;
+    /// Into the trash, at this second; false = it was not there.
+    fn trash_video(&self, channel: &str, slug: &str, when: u64) -> Result<bool>;
+    /// Out of the trash, where it went at this second.
+    fn restore_video(&self, channel: &str, slug: &str, when: u64) -> Result<bool>;
+    /// To another channel, with everything that belongs to it.
+    fn move_video(&self, channel: &str, slug: &str, to: &str) -> Result<bool>;
+
+    /// The subtitles of a video in all languages, and when each was changed.
+    fn tracks(&self, channel: &str, slug: &str) -> Result<Vec<(Track, u64)>>;
+    /// "at": when it was changed, 0 = now.
+    fn save_track(&self, channel: &str, slug: &str, t: &Track, at: u64) -> Result<()>;
+    fn remove_track(&self, channel: &str, slug: &str, language: &str) -> Result<()>;
+
+    /// Something that was found out about a video, as JSON: "made", "warnings", "viewer"...
+    fn note(&self, channel: &str, slug: &str, name: &str) -> Result<Option<String>>;
+    fn keep_note(&self, channel: &str, slug: &str, name: &str, value: &str) -> Result<()>;
+
+    /// All topics for a way of telling, the newest first, without their scripts; "" = for all ways.
+    fn topics(&self, kind: &str) -> Result<Vec<Topic>>;
+    /// One topic with its script.
+    fn topic(&self, id: u64) -> Result<Option<Topic>>;
+    /// Answers how many brought something new; one that is known already only gets the spirit and
+    /// the script that it did not have.
+    fn add_topics(&self, all: &[Topic]) -> Result<usize>;
+    fn topic_is(&self, id: u64, state: State, video: &str) -> Result<()>;
+
+    /// Small things (domain::library::records): name and value, the newest first.
+    fn records(&self, what: &str) -> Result<Vec<(String, String)>>;
+    fn keep(&self, what: &str, id: &str, value: &str) -> Result<()>;
+    fn forget(&self, what: &str, id: &str) -> Result<()>;
+
+    /// Writes down what somebody did. The same again soon after is counted, not listed.
+    fn remember(&self, d: &Deed) -> Result<()>;
+    /// The last ones, the newest first.
+    fn deeds(&self, n: u32) -> Result<Vec<Deed>>;
+}
+
+/// Remembers the work of the studio and what became of the videos (domain/ledger.rs). A question is one trip, so that it may also be
 /// a database somewhere else.
 pub trait Ledger: Send + Sync {
     /// The jobs for the page, the oldest first: all that are not over, and the last ones that are.

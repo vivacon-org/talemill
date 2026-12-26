@@ -1,0 +1,25 @@
+name = "Small Talk"
+handle = ""
+show_handle = false
+about = "Tiny conversations that start normal and end somewhere else."
+tone = "dry, quick, never explains the joke"
+topics = [
+    "roommates",
+    "family",
+    "office",
+    "neighbors",
+    "animals that talk",
+]
+face = "dan"
+color = "a8d5ba"
+style = "watercolour"
+kind = "talk"
+voice = "bf_emma"
+speed = 1.12
+music = []
+formats = [
+    "tall",
+    "wide",
+]
+footer = ""
+tags = "comedy, conversation, funny, relatable, skit"

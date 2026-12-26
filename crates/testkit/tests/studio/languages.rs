@@ -136,7 +136,7 @@ fn only_a_changed_sentence_is_translated_again() {
 }
 
 #[test]
-fn a_translation_that_does_not_work_leaves_no_file() {
+fn a_translation_that_does_not_work_leaves_nothing() {
     let no = studio(ScriptedWriter::new().on(ask::TRANSLATE, "Of course! Here is your translation."));
     let broken = studio(ScriptedWriter::new().fails(ask::TRANSLATE, "the model does not answer"));
     let (stopped, off) = (studio(translator()), studio(translator()));
@@ -145,7 +145,7 @@ fn a_translation_that_does_not_work_leaves_no_file() {
         let (e, b) = open(k, STORY);
         let x = k.studio.translate(&e, &b, es(), &|_| go).unwrap_err();
         assert!(format!("{x:#}").contains(message), "{x:#}");
-        assert_eq!(k.files("channels"), ["test/channel.toml", "test/videos/birds.vs"], "{message}");
+        assert!(k.studio.tracks_of(CHANNEL, "birds").is_empty(), "{message}");
         k.studio.package(&e, &b).unwrap();
         assert!(!e.out.join("subtitles-es.srt").exists() && e.out.join("captions.srt").exists());
     }

@@ -1,24 +1,24 @@
 //! One idea -> chapters, each a short video of its own -> one long video.
 use super::desk::{Desk, Telling};
-use super::made::keep;
+use super::made::{WARNINGS, WRITER};
 use super::make::translate;
 use super::steps::{CHAPTERS, LINKS, VOICE};
 use super::worker::Next;
 use crate::Server;
 use anyhow::{Result, ensure};
 use studio_api::Order;
+use studio_app::topics::in_spirit;
 use studio_domain::storyboard::Aspect;
 
 /// "again": the studio was closed during the first try.
 pub fn write(s: &Server, d: &Desk, o: &Order, again: bool) -> Result<Next> {
     let st = &s.studio;
-    let file = st.video_file(&o.channel, &o.slug)?;
-    if !file.exists() {
+    if !st.has_video(&o.channel, &o.slug)? {
         // every chapter that was ready is a video in the list; all of them again would double them
         ensure!(!again, "the studio was closed while it wrote the chapters. Those that were ready are in your list of videos; order the long video again for new ones");
         script(s, d, o)?;
     }
-    let e = st.open(&file)?;
+    let e = st.open_video(&o.channel, &o.slug)?;
     d.step(VOICE)?;
     let (_, b) = s.shelf.plan(st, &e)?;
     if o.look_first {
@@ -39,13 +39,13 @@ pub fn write(s: &Server, d: &Desk, o: &Order, again: bool) -> Result<Next> {
 /// Writes the chapters and the video that joins them.
 fn script(s: &Server, d: &Desk, o: &Order) -> Result<()> {
     let st = &s.studio;
-    let mut channel = st.channel(&o.channel)?;
+    let mut channel = in_spirit(st.channel(&o.channel)?, &o.spirit);
     for (to, v) in [(&mut channel.style, &o.style), (&mut channel.voice, &o.voice)] {
         if !v.is_empty() {
             to.clone_from(v);
         }
     }
-    let kind = st.kind(if o.kind.is_empty() { &channel.kind } else { &o.kind });
+    let kind = st.kind(&channel.kind);
     // the looks of a channel take turns from video to video, not from chapter to chapter
     if o.style.is_empty() {
         let look = st.recipe(&channel, &kind).style;
@@ -65,8 +65,8 @@ fn script(s: &Server, d: &Desk, o: &Order) -> Result<()> {
         script.meta.insert("music".into(), o.music.clone());
     }
     st.save_script(&o.channel, &o.slug, &script)?;
-    let e = st.open(&st.video_file(&o.channel, &o.slug)?)?;
-    keep(&e, "warnings.json", &warnings)?;
-    // how long the writer took for every answer
-    keep(&e, "writer.json", &st.clock.take())
+    st.topic_told(o.topic, &o.channel, &o.slug)?;
+    let e = st.open_video(&o.channel, &o.slug)?;
+    st.keep_note(&e, WARNINGS, &warnings)?;
+    st.keep_note(&e, WRITER, &st.clock.take())
 }

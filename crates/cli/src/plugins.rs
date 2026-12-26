@@ -2,12 +2,12 @@
 use crate::hub::{Hub, variable};
 use crate::keys::Keys;
 use crate::settings::{self, Config};
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result, bail, ensure};
 use std::path::Path;
 use std::sync::Arc;
 use studio_app::Studio;
-use studio_app::clock::{Clock, Timed};
-use studio_domain::ports::{Ledger, Voice, Writer};
+use studio_app::clock::Timed;
+use studio_domain::ports::{Voice, Writer};
 
 pub fn unknown<T>(part: &str, x: &str) -> Result<T> {
     bail!("studio.toml: no {part} plug-in is called '{x}'")
@@ -30,8 +30,9 @@ pub fn writer(c: &Config, keys: &Keys, id: &str) -> Result<Option<Box<dyn Writer
 }
 
 /// A writer that is not the chosen one, for comparing: "ollama:qwen3.5:9b", "claude:haiku".
-pub fn other_writer(root: &Path, id: &str, clock: Arc<Clock>) -> Result<Arc<dyn Writer>> {
-    let writer = writer(&settings::read(root)?, &Keys::load(), id)?.context("'none' writes nothing")?;
+pub fn other_writer(s: &Studio, id: &str) -> Result<Arc<dyn Writer>> {
+    let clock = s.clock.clone();
+    let writer = writer(&settings::chosen(&s.root, s.library.as_ref())?, &Keys::load(), id)?.context("'none' writes nothing")?;
     Ok(Arc::new(Timed { writer, clock }))
 }
 
@@ -50,20 +51,22 @@ fn voice(root: &Path, c: &Config) -> Result<Box<dyn Voice>> {
     }
 }
 
-/// The studio with its memory, for the page. A command needs none, so it also works without.
-pub fn open_studio(root: &Path) -> Result<Studio> {
-    let c = settings::read(root)?;
-    let ledger: Option<Arc<dyn Ledger>> = match c.plugins.ledger.as_str() {
-        "sqlite" => Some(Arc::new(ledger_sqlite::Sqlite::open(&root.join(&c.sqlite.file))?)),
-        "none" => None,
-        x => return unknown("ledger", x),
-    };
-    Ok(Studio { ledger, ..studio(root)? })
+/// The database: what everybody shares, and the memory of the studio.
+fn database(root: &Path, c: &Config) -> Result<Arc<ledger_sqlite::Sqlite>> {
+    ensure!(c.plugins.ledger == "sqlite", "studio.toml: ledger = \"sqlite\" is the only database so far, and the studio does not work without one");
+    Ok(Arc::new(ledger_sqlite::Sqlite::open(&root.join(&c.sqlite.file))?))
 }
 
 pub fn studio(root: &Path) -> Result<Studio> {
+    // the file says where the database is, the database what was chosen on the page
     let c = settings::read(root)?;
-    let (encoder, mixer, hub) = (encoder(&c)?, Arc::new(studio_audio::Mixer::load(&root.join("assets"))?), Hub::new(root, &c)?);
+    let db = database(root, &c)?;
+    // a copy that cannot be made is no reason to stay closed
+    if let Err(e) = db.copy_of_today(&root.join("data/backups")) {
+        eprintln!("No copy of the database today: {e:#}");
+    }
+    let c = settings::chosen(root, db.as_ref())?;
+    let (encoder, mixer, hub) = (encoder(&c)?, Arc::new(studio_audio::Mixer::load(&root.join("assets"))?), Hub::new(root, &c, db.clone())?);
     Ok(Studio {
         fps: c.video.fps,
         voice: voice(root, &c)?,
@@ -81,7 +84,8 @@ pub fn studio(root: &Path) -> Result<Studio> {
         encoder: encoder.clone(),
         images: encoder.clone(),
         meter: encoder,
-        ledger: None,
+        library: db.clone(),
+        ledger: Some(db),
         root: root.to_path_buf(),
     })
 }

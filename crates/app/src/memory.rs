@@ -11,8 +11,8 @@ impl Studio {
     /// The videos of a channel, the newest first, without "but". A long video that shows
     /// other videos repeats them on purpose and does not count.
     pub fn prints(&self, channel: &Channel, but: &str) -> Vec<Print> {
-        let slugs = self.videos(&channel.id).unwrap_or_default().into_iter().filter(|s| s != but);
-        slugs.filter_map(|s| self.read_script(&channel.id, &s).ok()).filter(|s| s.scenes.iter().all(|x| x.include.is_empty())).map(|s| Print::of(&s, channel)).collect()
+        let others = self.scripts(&channel.id).into_iter().filter(|s| s.0 != but).map(|s| s.1);
+        others.filter(|s| s.scenes.iter().all(|x| x.include.is_empty())).map(|s| Print::of(&s, channel)).collect()
     }
 
     /// Would somebody who sees the last videos one after the other see a pattern?
@@ -30,7 +30,7 @@ impl Studio {
 
     /// What the videos of a channel told already: their titles, and their sources in one text.
     pub fn told(&self, channel: &str) -> (Vec<String>, String) {
-        let made: Vec<Script> = self.videos(channel).unwrap_or_default().iter().filter_map(|v| self.read_script(channel, v).ok()).collect();
+        let made: Vec<Script> = self.scripts(channel).into_iter().map(|s| s.1).collect();
         (made.iter().map(|m| m.get("title").to_string()).collect(), made.iter().flat_map(|m| m.sources.clone()).collect::<Vec<_>>().join("\n"))
     }
 

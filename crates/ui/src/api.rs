@@ -35,8 +35,29 @@ pub async fn bytes(url: &str) -> Res<Vec<u8>> {
     answer(RequestBuilder::new(url).send().await).await?.binary().await.map_err(odd)
 }
 
+/// The name of the person at this computer, for the page History; empty = nobody typed one in.
+pub fn who() -> String {
+    leptos::prelude::window().local_storage().ok().flatten().and_then(|s| s.get_item("who").ok().flatten()).unwrap_or_default()
+}
+
+pub fn set_who(name: &str) {
+    if let Ok(Some(s)) = leptos::prelude::window().local_storage() {
+        let _ = s.set_item("who", name.trim());
+    }
+}
+
+/// Everything that changes something says that it comes from this page, and from whom.
+fn begin(method: Method, url: &str) -> RequestBuilder {
+    RequestBuilder::new(url).method(method).header("x-studio", "1").header("x-who", &enc(&who()))
+}
+
+/// Somebody else saved this video first.
+pub fn others(e: &str) -> bool {
+    e.eq_ignore_ascii_case(studio_api::domain::library::OTHERS)
+}
+
 async fn change(method: Method, url: &str, body: &impl Serialize) -> Res<Response> {
-    answer(RequestBuilder::new(url).method(method).header("x-studio", "1").json(body).map_err(odd)?.send().await).await
+    answer(begin(method, url).json(body).map_err(odd)?.send().await).await
 }
 
 pub async fn put<T: DeserializeOwned>(url: &str, body: &impl Serialize) -> Res<T> {
@@ -61,13 +82,13 @@ pub async fn take_away<T: DeserializeOwned>(url: &str) -> Res<T> {
 }
 
 pub async fn put_text<T: DeserializeOwned>(url: &str, body: &str) -> Res<T> {
-    let r = RequestBuilder::new(url).method(Method::PUT).header("x-studio", "1").body(body.to_string()).map_err(odd)?;
+    let r = begin(Method::PUT, url).body(body.to_string()).map_err(odd)?;
     answer(r.send().await).await?.json().await.map_err(odd)
 }
 
 /// Sends a file of the user as it is.
 pub async fn upload<T: DeserializeOwned>(url: &str, file: &web_sys::File) -> Res<T> {
-    let r = RequestBuilder::new(url).method(Method::POST).header("x-studio", "1").body(wasm_bindgen::JsValue::from(file)).map_err(odd)?;
+    let r = begin(Method::POST, url).body(wasm_bindgen::JsValue::from(file)).map_err(odd)?;
     answer(r.send().await).await?.json().await.map_err(odd)
 }
 

@@ -5,6 +5,7 @@ mod film;
 mod idea;
 mod kit;
 mod languages;
+mod library;
 mod scripts;
 mod trash;
 

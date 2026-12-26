@@ -9,7 +9,7 @@ mod queue;
 mod steps;
 mod worker;
 
-pub use made::{IMPROVED, made, note_made};
+pub use made::{IMPROVED, WARNINGS, made, note_made};
 pub use queue::{Hand, Jobs, Work};
 pub use steps::formats;
 pub use worker::work;

@@ -1,6 +1,6 @@
 //! An idea, or the user's own words -> a finished script with its voice.
 use super::desk::{Desk, Telling};
-use super::made::{IMPROVED, keep};
+use super::made::{IMPROVED, WARNINGS, WRITER};
 use super::steps::{FACTS, PICTURES, PROOF, STORY, VOICE, WORKED, formats};
 use super::worker::Next;
 use super::make::translate;
@@ -10,6 +10,7 @@ use studio_api::Order;
 use studio_app::draft::{Brief, Draft};
 use studio_app::rehearsal::Rehearsal;
 use studio_app::research::Facts;
+use studio_app::topics::in_spirit;
 use studio_app::{Studio, story};
 use studio_domain::channel::Channel;
 use studio_domain::improve::Record;
@@ -18,35 +19,35 @@ use studio_domain::script::Script;
 
 pub fn write(s: &Server, d: &Desk, o: &Order) -> Result<Next> {
     let st = &s.studio;
-    let w = Writing { st, d, o, channel: st.channel(&o.channel)?, kind: kind(st, o) };
-    let file = st.video_file(&o.channel, &o.slug)?;
+    let w = Writing { st, d, o, channel: in_spirit(st.channel(&o.channel)?, &o.spirit), kind: kind(st, o)? };
+    let open = || st.open_video(&o.channel, &o.slug);
     let mut records = vec![];
-    // the name was free when it was ordered: a file means that the studio was closed after the
+    // the name was free when it was ordered: a video means that the studio was closed after the
     // writing, and a story is not paid for twice
-    if !file.exists() {
+    if !st.has_video(&o.channel, &o.slug)? {
         // the voice begins while the story is still being written
         let (script, draft) = st.rehearse(|voice| w.script(voice))?;
         st.save_script(&o.channel, &o.slug, &script)?;
-        let e = st.open(&file)?;
-        keep(&e, "warnings.json", &draft.warnings)?;
-        // how long the writer took for every answer
-        keep(&e, "writer.json", &st.clock.take())?;
+        st.topic_told(o.topic, &o.channel, &o.slug)?;
+        let e = open()?;
+        st.keep_note(&e, WARNINGS, &draft.warnings)?;
+        st.keep_note(&e, WRITER, &st.clock.take())?;
         records = draft.records;
     }
-    let e = st.open(&file)?;
+    let e = open()?;
     d.step(VOICE)?;
     st.speak_while(&e.script, &|| d.wanted())?;
     d.step(PROOF)?;
-    let p = st.polish_file(&file, &formats(&o.formats), &|t| d.note(t))?;
-    keep(&e, IMPROVED, &records.iter().map(Record::text).chain([p.text()]).collect::<Vec<_>>())?;
+    let p = st.polish_video(&o.channel, &o.slug, &formats(&o.formats), &|t| d.note(t))?;
+    st.keep_note(&e, IMPROVED, &records.iter().map(Record::text).chain([p.text()]).collect::<Vec<_>>())?;
     // is it boring? Without an answer the video is just as complete
     if st.writer.as_ref().is_some() {
         d.note("Somebody hears the story for the first time");
-        let _ = st.watch_while(&st.open(&file)?, &|| d.wanted());
+        let _ = st.watch_while(&open()?, &|| d.wanted());
         d.go_on()?;
     }
     if o.look_first {
-        let e = st.open(&file)?;
+        let e = open()?;
         let (_, b) = s.shelf.plan(st, &e)?;
         translate(s, d, &e, &b)?;
         return Ok(Next::default());
@@ -55,10 +56,9 @@ pub fn write(s: &Server, d: &Desk, o: &Order) -> Result<Next> {
     Ok(Next { formats: formats(&o.formats), ..Default::default() })
 }
 
-fn kind(st: &Studio, o: &Order) -> Kind {
-    let of_channel = || st.channel(&o.channel).map(|c| c.kind).unwrap_or_default();
-    let kind = st.kind(&if o.kind.is_empty() { of_channel() } else { o.kind.clone() });
-    if o.length == "quick" { studio_domain::length::quick(&kind) } else { kind }
+fn kind(st: &Studio, o: &Order) -> Result<Kind> {
+    let kind = st.kind(&st.channel(&o.channel)?.kind);
+    Ok(if o.length == "quick" { studio_domain::length::quick(&kind) } else { kind })
 }
 
 struct Writing<'a> {

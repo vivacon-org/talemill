@@ -1,0 +1,29 @@
+name = "You Wake Up"
+handle = ""
+show_handle = false
+about = "One day in another time or another job, from the first breakfast to the last mistake. You are in the middle of it."
+tone = "a calm friend who tells you what happens to you next, as if it were normal: short sentences, present tense, dry jokes"
+topics = [
+    "old jobs",
+    "old cities",
+    "ships and journeys",
+    "strange places to live",
+]
+face = "you"
+color = "5bbf9a"
+style = "sticker"
+kind = "you-are-there"
+voice = "am_michael"
+speed = 1.14
+music = [
+    "funny",
+    "old-time",
+    "medieval",
+    "sneaky",
+]
+formats = [
+    "tall",
+    "wide",
+]
+footer = ""
+tags = "pov, day in the life, history, facts, animation"

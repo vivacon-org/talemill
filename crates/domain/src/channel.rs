@@ -1,4 +1,5 @@
-//! A channel: one audience, one look, one voice. Videos live inside it.
+//! A channel: one way of telling, one look, one voice. Every way (packs/kinds) has one channel;
+//! videos live inside it, and its topics wait beside it (domain/library.rs).
 use serde::{Deserialize, Serialize};
 
 /// A topic somebody could make a video about, and why anybody would watch it.
@@ -11,7 +12,7 @@ pub struct Idea {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Channel {
-    /// The folder name; not written into the file.
+    /// Its name in addresses and folders; not written into the settings.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub id: String,
     pub name: String,
@@ -24,8 +25,6 @@ pub struct Channel {
     pub tone: String,
     /// Kinds of stories; ideas are looked for here.
     pub topics: Vec<String>,
-    /// Topics that can be clicked at once: names of articles.
-    pub starters: Vec<String>,
     /// The face of the channel: a character of the studio, and the colour behind it.
     pub face: String,
     pub color: String,
@@ -33,7 +32,7 @@ pub struct Channel {
     /// Other looks that take turns with "style", so that the videos do not look alike.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub looks: Vec<String>,
-    /// The kind of video it makes most (packs/kinds).
+    /// Its way of telling (packs/kinds). No other channel has the same.
     pub kind: String,
     pub voice: String,
     pub speed: f32,
@@ -68,7 +67,6 @@ impl Default for Channel {
             about: String::new(),
             tone: "a dry, clever friend telling a story in a bar: short sentences, simple words, deadpan jokes".into(),
             topics: vec![],
-            starters: vec![],
             face: "you".into(),
             color: "ffc93c".into(),
             style: "sticker".into(),

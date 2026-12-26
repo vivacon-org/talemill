@@ -6,12 +6,16 @@ use studio_app::Studio;
 use studio_domain::lint::Level;
 use studio_domain::storyboard::Aspect;
 
-pub fn improve(s: &Studio, scripts: Vec<PathBuf>, look: bool) -> Result<()> {
+pub fn improve(s: &Studio, scripts: Vec<String>, look: bool) -> Result<()> {
         let both = [Aspect::Tall, Aspect::Wide];
     for f in scripts {
         let t = Instant::now();
-        let e = s.open(&f)?;
-        let p = if look { s.polish(&e, &both, &|_| true) } else { s.polish_file(&f, &both, &|_| true) };
+        let e = s.find(&f)?;
+        let p = match () {
+            () if look => s.polish(&e, &both, &|_| true),
+            () if e.channel.id.is_empty() => s.polish_file(f.as_ref(), &both, &|_| true),
+            () => s.polish_video(&e.channel.id, &e.slug, &both, &|_| true),
+        };
         match p {
             Ok(p) => {
                 println!("{}: {} {} {:.1} s", e.slug, p.text(), p.record.text(), t.elapsed().as_secs_f32());
@@ -23,10 +27,10 @@ pub fn improve(s: &Studio, scripts: Vec<PathBuf>, look: bool) -> Result<()> {
     Ok(())
 }
 
-pub fn lint(s: &Studio, scripts: Vec<PathBuf>) -> Result<()> {
+pub fn lint(s: &Studio, scripts: Vec<String>) -> Result<()> {
         let mut bad = 0;
     for f in scripts {
-        match s.open(&f) {
+        match s.find(&f) {
             Ok(e) => {
                 let l = s.lint(&e);
                 println!("{}: {}", e.slug, if l.is_empty() { "ok".to_string() } else { format!("{} findings", l.len()) });
@@ -48,9 +52,9 @@ pub fn lint(s: &Studio, scripts: Vec<PathBuf>) -> Result<()> {
 }
 
 /// Before rendering: script, pace and picture, and only the findings.
-pub fn check(s: &Studio, scripts: Vec<PathBuf>) -> Result<()> {
+pub fn check(s: &Studio, scripts: Vec<String>) -> Result<()> {
     for f in scripts {
-        let e = s.open(&f)?;
+        let e = s.find(&f)?;
         let b = s.plan(&e)?;
         for a in [Aspect::Tall, Aspect::Wide] {
             let r = s.check_plan(&e, &b, a)?;
@@ -65,7 +69,7 @@ pub fn check(s: &Studio, scripts: Vec<PathBuf>) -> Result<()> {
 
 /// One picture with frames side by side.
 pub struct Sheet {
-    pub script: PathBuf,
+    pub script: String,
     pub aspect: Aspect,
     pub times: Times,
     pub cols: usize,
@@ -80,7 +84,7 @@ pub enum Times {
 }
 
 pub fn sheet(s: &Studio, x: Sheet) -> Result<()> {
-    let mut b = s.plan(&s.open(&x.script)?)?;
+    let mut b = s.plan(&s.find(&x.script)?)?;
     if let Some(name) = x.style {
         b.style = s.style(&name);
     }

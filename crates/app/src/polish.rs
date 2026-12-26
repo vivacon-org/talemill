@@ -10,6 +10,7 @@ use std::path::Path;
 use std::time::Instant;
 use studio_domain::compile::{LineTiming, compile};
 use studio_domain::improve::{Limits, Loop, Record, mark};
+use studio_domain::library::Written;
 use studio_domain::repair::{Idea, ideas};
 use studio_domain::review::{Check, Report, Sample, review};
 use studio_domain::script::{Script, parse, print};
@@ -31,6 +32,16 @@ pub struct Polished {
 }
 
 impl Polished {
+    /// The script as it was written, with the better scenes. The one that was measured also has
+    /// what the channel and the packs add.
+    fn over(&self, was: &str) -> Result<Option<Script>> {
+        if self.done.is_empty() {
+            return Ok(None);
+        }
+        let own = parse(was)?;
+        ensure!(own.scenes.iter().all(|s| s.include.is_empty()), "a video made of other videos cannot be corrected here");
+        Ok(Some(Script { scenes: self.script.scenes.clone(), ..own }))
+    }
     pub fn text(&self) -> String {
         let done = if self.done.is_empty() { String::new() } else { format!(" {}", self.done.join(" ")) };
         format!("The plan: {:.0} of 100 points, before the corrections {:.0}.{done}", self.after, self.before)
@@ -58,16 +69,24 @@ impl Plan {
 }
 
 impl Studio {
-    /// The same for a script file that was just written; the better one is saved.
+    /// The same for a video that was just written; the better script is saved.
+    pub fn polish_video(&self, channel: &str, slug: &str, aspects: &[Aspect], say: &dyn Fn(&str) -> bool) -> Result<Polished> {
+        let was = self.written(channel, slug)?;
+        let mut p = self.polish(&self.open_video(channel, slug)?, aspects, say)?;
+        if let Some(own) = p.over(&was.script)? {
+            // somebody changed it while we looked: what a person wrote is worth more
+            if self.library.save_video(&Written { script: print(&own), changed_at: 0, ..was.clone() }, Some(was.version))?.is_none() {
+                p.done = vec![];
+            }
+        }
+        Ok(p)
+    }
+
+    /// The same for a loose file.
     pub fn polish_file(&self, file: &Path, aspects: &[Aspect], say: &dyn Fn(&str) -> bool) -> Result<Polished> {
-        let e = self.open(file)?;
-        let p = self.polish(&e, aspects, say)?;
-        if !p.done.is_empty() {
-            // the opened script also has what channel and packs add; only the scenes are ours
-            let mut own = parse(&std::fs::read_to_string(file)?)?;
-            ensure!(own.scenes.iter().all(|s| s.include.is_empty()), "a video made of other videos cannot be corrected here");
-            own.scenes = p.script.scenes.clone();
-            self.save_script(&e.channel.id, &e.slug, &own)?;
+        let p = self.polish(&self.open(file)?, aspects, say)?;
+        if let Some(own) = p.over(&std::fs::read_to_string(file)?)? {
+            std::fs::write(file, print(&own))?;
         }
         Ok(p)
     }

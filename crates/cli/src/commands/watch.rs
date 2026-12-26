@@ -1,12 +1,11 @@
 //! Is a story boring? A viewer who knows nothing about it says where they would leave.
 use anyhow::{Context, Result};
-use std::path::PathBuf;
 use studio_app::{Studio, viewer};
 use studio_domain::viewer::heard;
 
-pub fn watch(s: &Studio, scripts: Vec<PathBuf>) -> Result<()> {
+pub fn watch(s: &Studio, scripts: Vec<String>) -> Result<()> {
     for f in scripts {
-        let e = s.open(&f)?;
+        let e = s.find(&f)?;
         let v = s.watch(&e)?;
         println!("{}", e.slug);
         for (i, f) in v.felt.iter().enumerate() {
@@ -32,13 +31,13 @@ const DULL: [[&str; 3]; 4] = [
 ];
 
 /// How far can this viewer be trusted? The same good stories with three dull sentences hidden in them.
-pub fn prove(s: &Studio, scripts: Vec<PathBuf>) -> Result<()> {
+pub fn prove(s: &Studio, scripts: Vec<String>) -> Result<()> {
     let writer = s.writer.as_ref().context("no writer plug-in is set up")?;
     let n = scripts.len();
     let (mut lower, mut marked, mut left) = (0, 0, 0);
     println!("{:<40}{:>12}{:>12}{:>9}{:>8}", "story", "dull points", "the others", "marked", "leaves");
     for (k, f) in scripts.into_iter().enumerate() {
-        let e = s.open(&f)?;
+        let e = s.find(&f)?;
         let mut all = heard(&e.script);
         let at = all.len() * [2, 3, 1][k % 3] / 5 + 1;
         all.splice(at..at, DULL[k % DULL.len()].map(String::from));
