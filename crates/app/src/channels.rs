@@ -40,6 +40,12 @@ impl Studio {
     pub(crate) fn read_channel(&self, dir: &Path) -> Result<Channel> {
         let mut c: Channel = toml::from_str(&std::fs::read_to_string(dir.join("channel.toml"))?).with_context(|| dir.join("channel.toml").display().to_string())?;
         c.id = dir.file_name().and_then(|n| n.to_str()).unwrap_or("").to_string();
+        // a style that was deleted for good
+        let there = |s: &str| self.root.join("packs/styles").join(format!("{s}.toml")).exists();
+        c.keep_looks(there);
+        if !there(&c.style) {
+            c.style = Style::default().id;
+        }
         Ok(c)
     }
     pub fn channel(&self, id: &str) -> Result<Channel> {
@@ -58,7 +64,9 @@ impl Studio {
         }
         if c.id.is_empty() {
             let base = slug(&c.name, 4);
-            c.id = (1..).map(|n| if n == 1 { base.clone() } else { format!("{base}-{n}") }).find(|i| !self.root.join("channels").join(i).exists()).unwrap_or(base);
+            // pages of the studio have these addresses
+            let taken = |i: &String| ["new", "settings", "plug-ins"].contains(&i.as_str()) || self.root.join("channels").join(i).exists();
+            c.id = (1..).map(|n| if n == 1 { base.clone() } else { format!("{base}-{n}") }).find(|i| !taken(i)).unwrap_or(base);
         }
         let dir = self.channel_dir(&c.id)?;
         std::fs::create_dir_all(dir.join("videos"))?;

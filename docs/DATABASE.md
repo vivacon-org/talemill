@@ -14,7 +14,8 @@ studio is closed or with `sqlite3 data/studio.db "VACUUM INTO 'copy.db'"`.
 | `results` | a view: every post with its newest numbers | `days` = how long it had been online by then |
 
 A video in the trash takes its posts off the page, but not out of the database; when the video
-comes back, they do too.
+comes back, they do too. A channel in the archive keeps everything here. When it is deleted for
+good, its posts with their numbers and its jobs are deleted with it.
 
 Which look works? Compare posts of the same age:
 

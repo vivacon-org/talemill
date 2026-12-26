@@ -2,8 +2,9 @@
 use crate::api;
 use crate::app::{App, Page, Step, app, portrait};
 use crate::kinds::{KindCards, LengthCards, kind_of};
-use crate::parts::{Empty, Menu, Switch, clock};
+use crate::parts::{Menu, Switch, clock};
 use crate::plan::{ChapterBox, PlanBox};
+use crate::settings::absent;
 use crate::styles::StyleCards;
 use crate::variety::Alike;
 use leptos::html;
@@ -12,14 +13,13 @@ use leptos::task::spawn_local;
 use studio_api::domain::channel::{Channel, Idea};
 use studio_api::domain::length;
 use studio_api::domain::plan::Wish;
-use studio_api::{Card, Job, Mark, Order};
+use studio_api::{Card, Job, Mark, Order, What};
 
 #[component]
 pub fn Home(id: String) -> impl IntoView {
     let app = app();
     let Some(channel) = app.boot.with_untracked(|b| b.channels.iter().find(|c| c.id == id).cloned()) else {
-        app.title("Not found");
-        return view! { <Empty title="This channel does not exist" text="Perhaps it was renamed or removed. Your other channels are on the left." button="Go to my channels" act=Callback::new(move |()| app.go(Page::Start)) /> }.into_any();
+        return absent(app, &id);
     };
     app.title(&channel.name);
     let settings = Page::Settings(id.clone()).write();
@@ -75,7 +75,7 @@ fn Ask(channel: Channel) -> impl IntoView {
     });
     let text = RwSignal::new(String::new());
     // a channel with several looks lets them take turns
-    let turns = !channel.looks.is_empty();
+    let turns = app.boot.with_untracked(|b| channel.looks.iter().any(|l| !b.archive.has(What::Styles, l)));
     let style = RwSignal::new(if turns { String::new() } else { channel.style.clone() });
     let voice = RwSignal::new(channel.voice.clone());
     let music = RwSignal::new(String::new());

@@ -44,7 +44,11 @@ impl Studio {
 
     /// How the next video of a channel is told.
     pub fn recipe(&self, channel: &Channel, kind: &Kind) -> Recipe {
-        let before = self.prints(channel, "");
-        next(&before, channel, kind, &self.tunes_for(channel), before.len() * 31 + 7)
+        let (before, now) = (self.prints(channel, ""), self.with_looks_in_use(channel));
+        let mut r = next(&before, &now, kind, &self.tunes_for(channel), before.len() * 31 + 7);
+        if r.style.is_empty() && now.style != channel.style {
+            r.style = now.style;
+        }
+        r
     }
 }

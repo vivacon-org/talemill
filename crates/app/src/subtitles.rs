@@ -130,7 +130,7 @@ impl Studio {
 
     /// One translation for every line; empty where the translator had none.
     fn ask_all(&self, todo: &[Spoken], story: &str, known: &[Pair], lang: &Language, say: &dyn Fn(&str) -> bool) -> Result<Vec<String>> {
-        let w = self.translator.as_ref().context("The translator is switched off. Choose one under Plug-ins.")?;
+        let w = self.translator.as_ref().context("The translator is switched off. Choose one under Settings, Plug-ins.")?;
         let system = format!(
             "You translate the subtitles of short, funny, true videos from English into {}. You write like a native speaker who tells a friend a story: short and natural, never word for word. You keep every fact, every name, every number in digits, and the joke. A name is always written the same way, and the storyteller speaks the same way in all lines.",
             lang.english
@@ -167,7 +167,7 @@ impl Studio {
             }
             before.extend(part.iter().filter(|i| !out[**i].is_empty()).map(|i| format!("{} = {}", todo[*i].text, out[*i])));
         }
-        ensure!(out.iter().any(|t| !t.is_empty()), "The translator did not follow the form. Try again, or choose another one under Plug-ins.");
+        ensure!(out.iter().any(|t| !t.is_empty()), "The translator did not follow the form. Try again, or choose another one under Settings, Plug-ins.");
         Ok(out)
     }
 

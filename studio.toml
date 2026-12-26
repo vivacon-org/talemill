@@ -1,5 +1,5 @@
 # Which plug-in does which job. Change a line, nothing else needs to change.
-# The page "Plug-ins" in the studio changes this file too.
+# "Settings", "Plug-ins" in the studio changes this file too.
 # To add one: docs/ARCHITECTURE.md, "Add a plug-in".
 [plugins]
 voice = "kokoro"      # text to speech
@@ -43,5 +43,5 @@ model = "gemini-3.6-flash"
 file = "data/studio.db"   # one file, not in git: copy it to keep it safe
 
 # Services with a key: [gemini], [groq], [openrouter], [anthropic], each with a line
-# model = "...". Keys never go in here: put them in on the page "Plug-ins", or into the
+# model = "...". Keys never go in here: put them in under "Settings", "Plug-ins", or into the
 # variables GEMINI_API_KEY, GROQ_API_KEY, OPENROUTER_API_KEY, ANTHROPIC_API_KEY.

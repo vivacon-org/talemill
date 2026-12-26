@@ -5,10 +5,11 @@ use crate::editor::Editor;
 use crate::home::Home;
 use crate::parts::{Dialog, Empty};
 use crate::plugs::PlugIns;
+use crate::settings::Space;
 use leptos::prelude::*;
 use leptos::task::spawn_local;
 use std::sync::Arc;
-use studio_api::{Boot, Job};
+use studio_api::{Boot, Job, What};
 use wasm_bindgen::JsCast;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -29,6 +30,8 @@ pub enum Page {
     Home(String),
     Settings(String),
     New,
+    /// The settings of the studio: channels or styles; those in use or the archive.
+    Space(What, bool),
     Plugs,
     Video(String, String, Step),
 }
@@ -39,6 +42,10 @@ impl Page {
         match p.as_slice() {
             ["new"] => Page::New,
             ["plug-ins"] => Page::Plugs,
+            ["settings"] | ["settings", "channels"] => Page::Space(What::Channels, false),
+            ["settings", "channels", "archive"] => Page::Space(What::Channels, true),
+            ["settings", "styles"] => Page::Space(What::Styles, false),
+            ["settings", "styles", "archive"] => Page::Space(What::Styles, true),
             [c, "settings"] => Page::Settings(c.to_string()),
             [c, v] => Page::Video(c.to_string(), v.to_string(), Step::Story),
             [c, v, s] => Page::Video(c.to_string(), v.to_string(), STEPS.iter().find(|x| x.1 == *s).map_or(Step::Story, |x| x.0)),
@@ -52,6 +59,7 @@ impl Page {
             Page::Start => "#/".into(),
             Page::New => "#/new".into(),
             Page::Plugs => "#/plug-ins".into(),
+            Page::Space(what, away) => format!("#/settings/{}{}", if *what == What::Channels { "channels" } else { "styles" }, if *away { "/archive" } else { "" }),
             Page::Home(c) => format!("#/{c}"),
             Page::Settings(c) => format!("#/{c}/settings"),
             Page::Video(c, v, s) => format!("#/{c}/{v}/{}", STEPS.iter().find(|x| x.0 == *s).map_or("story", |x| x.1)),
@@ -228,8 +236,6 @@ pub fn Shell() -> impl IntoView {
         if app.unsaved.get_untracked() {
             let _ = window().location().set_hash(&at.write());
             app.leave.set(Some(to));
-        } else if to == Page::Start && loaded.get_untracked() {
-            home();
         } else {
             app.page.set(to);
         }
@@ -246,9 +252,6 @@ pub fn Shell() -> impl IntoView {
                     app.boot.set(b);
                     failed.set(String::new());
                     loaded.set(true);
-                    if app.page.get_untracked() == Page::Start {
-                        home();
-                    }
                 }
                 Err(e) => failed.set(e),
             }
@@ -289,6 +292,12 @@ pub fn Shell() -> impl IntoView {
             }
         }
     });
+    // the start is no page of its own
+    Effect::new(move |_| {
+        if loaded.get() && app.page.get() == Page::Start {
+            home();
+        }
+    });
     // a new page starts at its top
     Effect::new(move |_| {
         app.page.track();
@@ -315,6 +324,7 @@ pub fn Shell() -> impl IntoView {
         }
     };
     let here = move |on: bool| on.then_some("page");
+    let setting = move || matches!(app.page.get(), Page::Plugs | Page::Space(..));
     view! {
         <div class="shell" style=("--c", move || color.get()) style=("--on", move || letters_on(&color.get()))>
             <button class="skip second" on:click=skip>"Skip the channels"</button>
@@ -338,9 +348,9 @@ pub fn Shell() -> impl IntoView {
                         <span class="pic">"+"</span>
                         <span class="name">"New channel"</span>
                     </a>
-                    <a class="face new" class:on=move || app.page.get() == Page::Plugs aria-current=move || here(app.page.get() == Page::Plugs) title="Plug-ins: who writes, translates and checks" href=Page::Plugs.write()>
+                    <a class="face new" class:on=setting aria-current=move || here(setting()) title="Settings: channels, styles and plug-ins" href=Page::Space(What::Channels, false).write()>
                         <span class="pic">"\u{2699}\u{fe0e}"</span>
-                        <span class="name">"Plug-ins"</span>
+                        <span class="name">"Settings"</span>
                     </a>
                 </div>
             </nav>
@@ -350,6 +360,7 @@ pub fn Shell() -> impl IntoView {
                     // only the part that names the page: a new step must not rebuild the editor
                     let place = Memo::new(move |_| match app.page.get() {
                         Page::Video(c, v, _) => Page::Video(c, v, Step::Story),
+                        Page::Space(what, _) => Page::Space(what, false),
                         p => p,
                     });
                     view! {
@@ -357,6 +368,7 @@ pub fn Shell() -> impl IntoView {
                             Page::Start => ().into_any(),
                             Page::New => view! { <Settings id=None /> }.into_any(),
                             Page::Plugs => view! { <PlugIns /> }.into_any(),
+                            Page::Space(what, _) => view! { <Space what=what /> }.into_any(),
                             Page::Settings(c) => view! { <Settings id=Some(c) /> }.into_any(),
                             Page::Home(c) => view! { <Home id=c /> }.into_any(),
                             Page::Video(c, v, _) => view! { <Editor channel=c slug=v /> }.into_any(),

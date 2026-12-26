@@ -165,10 +165,12 @@ fn a_correction_keeps_its_promises() {
 fn a_correction_can_be_stopped() {
     let k = Kit::new().unwrap();
     k.bring_channels().unwrap();
-    let f = all_scripts(&k.studio.root).into_iter().find(|f| f.ends_with("how-a-cat-lands.vs")).unwrap();
-    let x = k.studio.polish_file(&f, &[Aspect::Tall], &|_| false).err().unwrap();
+    // any script will do: the user may have deleted this channel
+    let all = all_scripts(&k.studio.root);
+    let f = all.iter().find(|f| f.ends_with("how-a-cat-lands.vs")).or(all.first()).unwrap();
+    let x = k.studio.polish_file(f, &[Aspect::Tall], &|_| false).err().unwrap();
     assert!(x.to_string().contains("stopped"));
-    assert_eq!(std::fs::read(&f).unwrap(), std::fs::read(project().join("channels").join(f.strip_prefix(k.studio.root.join("channels")).unwrap())).unwrap(), "a stop leaves the script as it was");
+    assert_eq!(std::fs::read(f).unwrap(), std::fs::read(project().join("channels").join(f.strip_prefix(k.studio.root.join("channels")).unwrap())).unwrap(), "a stop leaves the script as it was");
 }
 
 /// The physics engine tells its own stories: from an idea to a script without any writer.

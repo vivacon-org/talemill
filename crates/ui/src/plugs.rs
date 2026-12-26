@@ -2,6 +2,7 @@
 use crate::api;
 use crate::app::app;
 use crate::parts::Line;
+use crate::settings::Tabs;
 use leptos::prelude::*;
 use leptos::task::spawn_local;
 use std::collections::BTreeMap;
@@ -86,10 +87,7 @@ pub fn PlugIns() -> impl IntoView {
     });
     view! {
         <div class="settings plugs">
-            <header class="top">
-                <h1>"Plug-ins"</h1>
-                <p>"Every part of the work is done by a plug-in. Choose who does it; the next video uses your choice. Nothing changes by itself: if a plug-in is not ready, the studio says so and waits."</p>
-            </header>
+            <Tabs on="Plug-ins" about="Every part of the work is done by a plug-in. Choose who does it; the next video uses your choice. Nothing changes by itself: if a plug-in is not ready, the studio says so and waits." />
             {move || {
                 let all = b.parts.get();
                 if all.is_empty() {

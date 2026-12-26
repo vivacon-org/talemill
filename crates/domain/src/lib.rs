@@ -1,6 +1,7 @@
 //! Pure core of the studio: no files, no network, no graphics.
 //! Everything outside talks to it through the traits in [`ports`].
 pub mod acts;
+pub mod archive;
 pub mod catalog;
 pub mod channel;
 pub mod compile;

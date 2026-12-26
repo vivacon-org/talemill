@@ -248,6 +248,8 @@ pub trait Ledger: Send + Sync {
     /// It was taken out of the trash, where it went at "when" (seconds since 1970): its posts
     /// belong to it again.
     fn video_back(&self, channel: &str, slug: &str, when: u64) -> Result<()>;
+    /// A channel was deleted for good: its posts, their numbers and its jobs go, too.
+    fn channel_deleted(&self, channel: &str) -> Result<()>;
 }
 
 pub trait Encoder: Send + Sync {

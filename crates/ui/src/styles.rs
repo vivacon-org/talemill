@@ -2,8 +2,10 @@
 use crate::api;
 use crate::app::app;
 use crate::parts::*;
+use crate::settings::put_away;
 use leptos::prelude::*;
 use leptos::task::spawn_local;
+use studio_api::What;
 use studio_api::domain::catalog::Named;
 use studio_api::domain::style::Style;
 use wasm_bindgen::JsValue;
@@ -26,7 +28,8 @@ pub fn StyleCards(#[prop(into)] value: Signal<String>, pick: Callback<String>, #
         }
     });
     let sorted = move || {
-        let mut v = app.boot.with(|b| b.styles.clone());
+        // what is chosen stays, also when it is in the archive
+        let mut v: Vec<Style> = app.boot.with(|b| b.styles.iter().filter(|s| !b.archive.has(What::Styles, &s.id) || first.with(|f| s.id == *f)).cloned().collect());
         v.sort_by_key(|s| (first.with(|f| s.id != *f), FAMILIES.iter().position(|f| f.0 == s.family).unwrap_or(FAMILIES.len())));
         v
     };
@@ -123,16 +126,9 @@ fn StyleEditor(start: Style, close: Callback<()>, saved: Callback<String>) -> im
             }
         });
     };
-    let remove = move |_| {
-        spawn_local(async move {
-            match api::delete(&format!("/api/styles/{}", id.get_value())).await {
-                Ok(()) => {
-                    app.boot.update(|b| b.styles.retain(|x| x.id != id.get_value()));
-                    saved.run("sticker".into());
-                }
-                Err(e) => app.oops(e),
-            }
-        });
+    let archive = move |_| {
+        put_away(app, What::Styles, id.get_value(), s.with_untracked(|s| s.name.clone()), true);
+        close.run(());
     };
     view! {
         <Dialog title=if own { "Change your style" } else { "Make your own style" } close=close wide=true>
@@ -142,7 +138,7 @@ fn StyleEditor(start: Style, close: Callback<()>, saved: Callback<String>) -> im
                     <Line label="Name" value=word(|s| &s.name) set=write(|s| &mut s.name) />
                     <div class="go">
                         <button class="big" on:click=save>"Save this style"</button>
-                        {own.then(|| view! { <button class="quiet" on:click=remove>"Delete it"</button> })}
+                        {own.then(|| view! { <button class="quiet" on:click=archive>"Move to the archive"</button> })}
                     </div>
                 </div>
                 <div class="knobs">

@@ -3,6 +3,7 @@
 //! `Studio` holds the plug-ins and is the front door for the server and the command line.
 //! The work is done by small parts that get only the ports they need: `narrator` speaks,
 //! `film` draws, `inspector` checks, `publisher` packs, `production` puts them together.
+pub mod archive;
 pub mod audience;
 pub mod bench;
 pub mod channels;

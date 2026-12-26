@@ -4,11 +4,13 @@ use crate::app::{Page, app, portrait};
 use crate::home::Formats;
 use crate::parts::*;
 use crate::kinds::KindCards;
+use crate::settings::{absent, put_away};
 use crate::styles::StyleCards;
 use leptos::prelude::*;
 use leptos::task::spawn_local;
 use std::collections::BTreeSet;
 use studio_api::domain::catalog::{Named, name_of};
+use studio_api::What;
 use studio_api::domain::channel::Channel;
 
 const COLORS: [Named; 10] = [
@@ -20,9 +22,8 @@ pub fn Settings(id: Option<String>) -> impl IntoView {
     let app = app();
     let new = id.is_none();
     let known = app.boot.with_untracked(|b| b.channels.iter().find(|c| Some(&c.id) == id.as_ref()).cloned());
-    if known.is_none() && !new {
-        app.title("Not found");
-        return view! { <Empty title="This channel does not exist" text="Perhaps it was renamed or removed. Your other channels are on the left." button="Go to my channels" act=Callback::new(move |()| app.go(Page::Start)) /> }.into_any();
+    if let (None, Some(id)) = (&known, &id) {
+        return absent(app, id);
     }
     app.title(&known.as_ref().map_or("New channel".to_string(), |c| format!("Settings of {}", c.name)));
     let first = known.unwrap_or_else(|| Channel { name: String::new(), ..Default::default() });
@@ -56,11 +57,23 @@ pub fn Settings(id: Option<String>) -> impl IntoView {
             saving.try_set(false);
         });
     };
+    let archive = move |_| {
+        if changed.get_untracked() {
+            app.oops("Save your changes first, or take them back.");
+        } else {
+            let (id, name) = start.with_value(|c| (c.id.clone(), c.name.clone()));
+            put_away(app, What::Channels, id, name, true);
+        }
+    };
     let moods: Vec<String> = app.boot.with_untracked(|b| b.tunes.iter().flat_map(|t| t.tags.clone()).collect::<BTreeSet<_>>().into_iter().collect());
     let faces: Vec<String> = app.boot.with_untracked(|b| b.cast.keys().cloned().collect());
     view! {
         <div class="settings">
-            <header class="top"><h1>{if new { "A new channel" } else { "Channel settings" }}</h1><p>"Every channel has its own videos, look, voice and way of talking. You can change all of this later."</p></header>
+            <header class="top">
+                <h1>{if new { "A new channel" } else { "Channel settings" }}</h1>
+                <p>"Every channel has its own videos, look, voice and way of talking. You can change all of this later."</p>
+                {(!new).then(|| view! { <button class="second" on:click=archive>"Move to the archive"</button> })}
+            </header>
             <div class="cols">
                 <section class="panel">
                     <h2>"What is it?"</h2>
@@ -94,7 +107,7 @@ pub fn Settings(id: Option<String>) -> impl IntoView {
                     <StyleCards value=Signal::derive(move || c.with(|c| c.style.clone())) pick=Callback::new(move |s| c.update(|c| c.style = s)) />
                     <div class="label">"Other looks: they take turns with the style above, so that the videos do not look alike"</div>
                     <div class="chips">
-                        {app.boot.with_untracked(|b| b.styles.clone()).into_iter().map(|s| { let (a, b, own) = (s.id.clone(), s.id.clone(), s.id.clone()); view! {
+                        {app.boot.with_untracked(|b| b.styles.iter().filter(|s| !b.archive.has(What::Styles, &s.id)).cloned().collect::<Vec<_>>()).into_iter().map(|s| { let (a, b, own) = (s.id.clone(), s.id.clone(), s.id.clone()); view! {
                             <Chip about=s.about.clone() on=Signal::derive(move || c.with(|c| c.looks.contains(&a))) off=Signal::derive(move || c.with(|c| c.style == own))
                                 pick=Callback::new(move |()| c.update(|c| if c.looks.contains(&b) { c.looks.retain(|x| *x != b) } else { c.looks.push(b.clone()) }))>{s.name.clone()}</Chip>
                         }}).collect_view()}

@@ -56,6 +56,15 @@ again by itself. After a change, *Update the video* makes the files again.
 
 Each is a small text file in `packs/styles/`; your own are saved there too, as `my-...`.
 
+## Tidy up: the archive
+
+**Settings** (the gear at the bottom left) lists all channels and all styles. *Archive* puts
+one away: it is not offered any more, but nothing is deleted and *Bring back* undoes it at any
+time. Older videos keep their style. Under *Archive* there is also *Delete for good*: it asks
+first, and then it is gone. A channel goes with its videos, films, subtitles and numbers; a
+style is only one file, and finished films stay as they are. *Paper stickers* cannot be put
+away, because it stands in when another style is missing.
+
 ## Kinds of video
 
 | Kind | What it is |
@@ -73,7 +82,7 @@ Why these, and what the platforms pay for: [docs/EARNING.md](docs/EARNING.md).
 
 ## Who writes
 
-The page **Plug-ins** shows who does each part, whether it works, and lets you change
+**Settings**, **Plug-ins** shows who does each part, whether it works, and lets you change
 it: choose, press *Test*, done. No restart.
 
 | Writer | What it is |
@@ -134,6 +143,7 @@ letters, too long to read. It cannot judge whether a joke works in Hindi.
 | `channels/<channel>/videos/*.vs` | the videos as text ([script format](docs/SCRIPT-FORMAT.md)); **back this up** |
 | `channels/<channel>/subtitles/` | translations, one small text file for each video and language |
 | `channels/<channel>/.trash/` | removed videos with all that belongs to them; *Undo* brings one back, later you can do it by hand. Delete them yourself |
+| `archive.toml` | which channels and styles are in the archive, and since when |
 | `pictures/` | real pictures with their licence; only on your computer, not in git |
 | `data/studio.db` | jobs, where you posted a video, its numbers ([database](docs/DATABASE.md)); not in git, **back this up** |
 | `output/<channel>/<video>/` | finished files; can be made again |

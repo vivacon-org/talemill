@@ -84,6 +84,8 @@ pub fn router(s: Srv) -> Router {
         .route("/api/channels/{c}/variety", get(variety))
         .route("/api/videos/{c}/{v}", get(video).put(save_video).delete(remove_video))
         .route("/api/trash/{c}/{name}", post(bring_back))
+        .route("/api/archive/{what}", get(items))
+        .route("/api/archive/{what}/{id}", put(put_away).delete(delete_for_good))
         .route("/api/videos/{c}/{v}/make", post(make))
         .route("/api/videos/{c}/{v}/subtitles", get(languages))
         .route("/api/videos/{c}/{v}/subtitles/{lang}", post(translate).put(correct).delete(remove_language))
@@ -105,7 +107,6 @@ pub fn router(s: Srv) -> Router {
         .route("/api/plans/{key}/sound", get(sound))
         .route("/api/rewrite", post(rewrite))
         .route("/api/styles", put(save_style))
-        .route("/api/styles/{id}", delete(remove_style))
         .route("/api/styles/sample", post(pictures::style_sample))
         .route("/api/styles/{id}/picture", get(pictures::style_picture))
         .route("/api/portrait", get(pictures::portrait))
@@ -146,11 +147,13 @@ async fn index(State(s): State<Srv>) -> Answer<Response> {
 async fn boot(State(s): State<Srv>) -> Answer<Json<Boot>> {
     let boot = slow(&s, |s| {
         let st = &s.studio;
+        let archive = st.archive();
         let (kinds, _) = st.artist.vocabulary();
         let special = |k: &str| matches!(k, "person" | "crowd") || studio_domain::catalog::ANIMALS.iter().any(|a| a.0 == k) || studio_domain::catalog::CARDS.iter().any(|c| c.0 == k) || studio_domain::catalog::EFFECTS.iter().any(|c| c.0 == k) || k == "tag";
         let (icons, things): (Vec<String>, Vec<String>) = kinds.into_iter().filter(|k| !special(k)).partition(|k| k.starts_with("icon:"));
         Ok(Boot {
-            channels: st.channels(),
+            channels: st.channels().into_iter().filter(|c| !archive.has(What::Channels, &c.id)).collect(),
+            archive,
             // what this computer cannot draw is not offered
             styles: st.styles().into_iter().filter(|s| st.artist.ready(s).is_ok()).collect(),
             kinds: st.kinds(),
@@ -745,13 +748,27 @@ async fn save_style(State(s): State<Srv>, Json(style): Json<Style>) -> Answer<Js
     Ok(Json(slow(&s, move |s| s.studio.save_style(style)).await?))
 }
 
-/// Only styles the user made can go.
-async fn remove_style(State(s): State<Srv>, Path(id): Path<String>) -> Answer<()> {
-    slow(&s, move |s| {
-        ensure!(id.starts_with("my-"), "this style belongs to the studio");
-        std::fs::remove_file(s.studio.root.join("packs/styles").join(format!("{}.toml", studio_app::channels::safe(&id)?)))?;
-        prune(&s.studio.root.join(".cache/posters"), "jpg", 200);
-        Ok(())
-    })
-    .await
+/// All channels or all styles, for the settings.
+async fn items(State(s): State<Srv>, Path(what): Path<What>) -> Answer<Json<Vec<Item>>> {
+    Ok(Json(slow(&s, move |s| Ok(s.studio.items(what))).await?))
+}
+
+/// The day it goes into the archive; "" takes it out.
+async fn put_away(State(s): State<Srv>, Path((what, id)): Path<(What, String)>, Json(day): Json<String>) -> Answer<Json<Vec<Item>>> {
+    Ok(Json(slow(&s, move |s| s.studio.put_away(what, &id, &day).map(|()| s.studio.items(what))).await?))
+}
+
+async fn delete_for_good(State(s): State<Srv>, Path((what, id)): Path<(What, String)>) -> Answer<Json<Vec<Item>>> {
+    let left = slow(&s, move |s| {
+        if what == What::Channels {
+            ensure!(!s.jobs.works_for(&id), "a video of this channel is still being made; stop it first");
+        }
+        s.studio.delete_for_good(what, &id)?;
+        match what {
+            What::Channels => s.jobs.forget(&id),
+            What::Styles => prune(&s.studio.root.join(".cache/posters"), "jpg", 200),
+        }
+        Ok(s.studio.items(what))
+    });
+    Ok(Json(left.await?))
 }

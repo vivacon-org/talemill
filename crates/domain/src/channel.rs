@@ -48,6 +48,16 @@ pub struct Channel {
     pub tags: String,
 }
 
+impl Channel {
+    /// Only these looks. When the main one is not among them, the next one takes its place.
+    pub fn keep_looks(&mut self, ok: impl Fn(&str) -> bool) {
+        self.looks.retain(|l| ok(l));
+        if !ok(&self.style) && !self.looks.is_empty() {
+            self.style = self.looks.remove(0);
+        }
+    }
+}
+
 impl Default for Channel {
     fn default() -> Self {
         Self {

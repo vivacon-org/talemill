@@ -7,12 +7,6 @@ use leptos::task::spawn_local;
 use studio_api::domain::ledger::{PLACES, place, place_name};
 use studio_api::{NewPost, Numbers, Post};
 
-/// The day on the calendar of the user: "2026-12-26".
-fn today() -> String {
-    let d = js_sys::Date::new_0();
-    format!("{:04}-{:02}-{:02}", d.get_full_year(), d.get_month() + 1, d.get_date())
-}
-
 /// "12,345 " -> 12345; empty = not known.
 fn number(t: &str) -> Result<Option<f64>, String> {
     let t: String = t.chars().filter(|c| !matches!(c, ',' | ' ' | '%')).collect();

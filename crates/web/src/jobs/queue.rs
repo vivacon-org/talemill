@@ -201,6 +201,16 @@ impl Jobs {
         self.changed();
     }
 
+    /// Something of this channel waits or is being done.
+    pub fn works_for(&self, channel: &str) -> bool {
+        self.lock().iter().any(|e| !e.job.over && e.job.channel == channel)
+    }
+    /// The channel is deleted: what it did is no longer in the list.
+    pub fn forget(&self, channel: &str) {
+        self.lock().retain(|e| !e.job.over || e.job.channel != channel);
+        self.changed();
+    }
+
     /// Stops a job, or removes one that is over from the list.
     pub fn stop(&self, id: u64) {
         let mut l = self.lock();

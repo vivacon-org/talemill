@@ -9,6 +9,7 @@ mod kinds;
 mod parts;
 mod plan;
 mod plugs;
+mod settings;
 mod styles;
 mod variety;
 

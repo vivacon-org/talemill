@@ -104,12 +104,12 @@ pub fn Dialog(#[prop(into)] title: String, close: Callback<()>, #[prop(optional)
 
 /// Asks before something that costs, or that cannot be undone.
 #[component]
-pub fn Sure(#[prop(into)] title: String, #[prop(into)] text: Signal<String>, #[prop(into)] yes: String, close: Callback<()>, act: Callback<()>) -> impl IntoView {
+pub fn Sure(#[prop(into)] title: String, #[prop(into)] text: Signal<String>, #[prop(into)] yes: String, #[prop(optional)] bad: bool, close: Callback<()>, act: Callback<()>) -> impl IntoView {
     view! {
         <Dialog title=title close=close>
             <p>{move || text.get()}</p>
             <div class="go">
-                <button class="big" on:click=move |_| { close.run(()); act.run(()) }>{yes}</button>
+                <button class="big" class:bad=bad on:click=move |_| { close.run(()); act.run(()) }>{yes}</button>
                 <button class="second" on:click=move |_| close.run(())>"No"</button>
             </div>
         </Dialog>
@@ -238,4 +238,10 @@ pub fn clock(t: f32) -> String {
 
 pub fn copy_text(t: &str) {
     let _ = window().navigator().clipboard().write_text(t);
+}
+
+/// The day on the calendar of the user: "2026-12-26".
+pub fn today() -> String {
+    let d = js_sys::Date::new_0();
+    format!("{:04}-{:02}-{:02}", d.get_full_year(), d.get_month() + 1, d.get_date())
 }

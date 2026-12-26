@@ -177,15 +177,15 @@ impl Server {
                 }
                 Refusal::Wait(t) => {
                     self.rest(model, t.max(Duration::from_secs(60)));
-                    No::Busy(anyhow!("{who} is too busy now: it kept us waiting for {} seconds. Try again later, or choose another writer on the page Plug-ins.", waited.as_secs()))
+                    No::Busy(anyhow!("{who} is too busy now: it kept us waiting for {} seconds. Try again later, or choose another writer under Settings, Plug-ins.", waited.as_secs()))
                 }
                 Refusal::Day => {
                     self.rest(model, hour);
-                    No::Busy(anyhow!("The limit of {who} for today is used up. {} Or choose another writer on the page Plug-ins.", self.service.map_or("", |s| s.new_day)))
+                    No::Busy(anyhow!("The limit of {who} for today is used up. {} Or choose another writer under Settings, Plug-ins.", self.service.map_or("", |s| s.new_day)))
                 }
-                Refusal::Key if self.key.is_none() => No::Stop(anyhow!("{who} wants a key. Put it in on the page Plug-ins.")),
+                Refusal::Key if self.key.is_none() => No::Stop(anyhow!("{who} wants a key. Put it in under Settings, Plug-ins.")),
                 Refusal::Key => No::Stop(anyhow!("{who} does not accept the key: {}", self.hide(message(&said)))),
-                Refusal::TooLong => No::Busy(anyhow!("This is too long for the free plan of {who}. Choose another model or writer on the page Plug-ins.")),
+                Refusal::TooLong => No::Busy(anyhow!("This is too long for the free plan of {who}. Choose another model or writer under Settings, Plug-ins.")),
                 // a model that is gone, or that this key may not use
                 Refusal::Other if status == 404 => {
                     self.rest(model, hour);
@@ -211,7 +211,7 @@ impl Server {
         }
         let text = without_thoughts(&text).to_string();
         if text.trim().is_empty() {
-            return Err(No::Busy(anyhow!("{} wrote nothing. Try again, or choose another model on the page Plug-ins.", self.who())));
+            return Err(No::Busy(anyhow!("{} wrote nothing. Try again, or choose another model under Settings, Plug-ins.", self.who())));
         }
         Ok(text)
     }
@@ -279,7 +279,7 @@ impl Server {
     /// The answer of the first model that has time.
     fn first_of(&self, line: Vec<&str>, system: &str, prompt: &str, seen: &dyn Fn(&str) -> bool) -> Result<String> {
         if let (Some(s), None) = (self.service, &self.key) {
-            bail!("{} needs your key. Put it in on the page Plug-ins, or into the variable {}.", s.name, s.variable);
+            bail!("{} needs your key. Put it in under Settings, Plug-ins, or into the variable {}.", s.name, s.variable);
         }
         let mut why = None;
         for (i, model) in line.iter().enumerate() {

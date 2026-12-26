@@ -21,8 +21,8 @@ sound mixer and the packs are the real ones. Every test works in a temporary fol
 They go the whole way: idea, facts, draft, second reading, hints, script, storyboard, frames,
 files, subtitles in another language; also with a writer that invents, talks nonsense, breaks
 or is stopped at any moment. The voice that records while the story is written, the files that are
-made side by side, the last hand of the editor, and a video that goes to the trash and comes back
-have tests of their own. Every script in
+made side by side, the last hand of the editor, a video that goes to the trash and comes back, and
+the archive of channels and styles have tests of their own. Every script in
 `channels` is read, printed, checked and timed as well.
 
 The physics is tested against the formulas of the textbook, and the data of every world against

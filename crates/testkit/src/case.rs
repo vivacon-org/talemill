@@ -256,6 +256,10 @@ impl Case {
     }
 
     fn shots(&self, row_name: &str, row: usize, board: Arc<Storyboard>) -> Result<Vec<Shot>> {
+        // the user deleted this style for good: there is nothing to compare any more
+        if board.meta.get("style").is_some_and(|s| !s.is_empty() && *s != board.style.id) {
+            return Ok(vec![]);
+        }
         self.pictures
             .iter()
             .map(|m| {

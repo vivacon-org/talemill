@@ -81,7 +81,7 @@ old book that is really about them. Old encyclopedias are left out: about scienc
   dancing; E4B was too short and two thirds of its first draft were not in the articles.
   Qwen 9B wrote so much while checking that it was the slowest of all.
 
-Change it under **Plug-ins**, or in `studio.toml`.
+Change it under **Settings**, **Plug-ins**, or in `studio.toml`.
 
 ## With a free key: Gemini
 

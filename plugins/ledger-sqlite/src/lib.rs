@@ -221,6 +221,14 @@ impl Ledger for Sqlite {
         self.db().execute("UPDATE posts SET removed_at = NULL WHERE channel = ?1 AND slug = ?2 AND removed_at BETWEEN ?3 AND ?3 + 60", params![channel, slug, when as i64])?;
         Ok(())
     }
+
+    fn channel_deleted(&self, channel: &str) -> Result<()> {
+        // numbers and steps go with their rows
+        let db = self.db();
+        db.execute("DELETE FROM posts WHERE channel = ?1", [channel])?;
+        db.execute("DELETE FROM jobs WHERE channel = ?1", [channel])?;
+        Ok(())
+    }
 }
 
 #[cfg(test)]
@@ -353,6 +361,22 @@ mod tests {
         assert!(l.posted("c").unwrap().is_empty(), "that was another video with this name");
         l.video_back("c", "v", when as u64 - 1).unwrap();
         assert_eq!(l.posted("c").unwrap(), ["v"]);
+    }
+
+    #[test]
+    fn a_deleted_channel_takes_its_posts_and_jobs_along() {
+        let r = Room::new("deleted");
+        let l = r.open();
+        let mine = l.add_post(&at("https://youtu.be/abc")).unwrap();
+        l.count(mine, &Numbers { views: Some(5), ..Default::default() }).unwrap();
+        l.add_post(&Post { channel: "other".into(), ..at("https://youtu.be/def") }).unwrap();
+        for (id, channel) in [(1, "c"), (2, "other")] {
+            l.keep_job(&Kept { job: Job { id, channel: channel.into(), over: true, steps: vec![Step { name: "Draw".into(), ..Default::default() }], ..Default::default() }, ..Default::default() }).unwrap();
+        }
+        l.channel_deleted("c").unwrap();
+        let rows = |table: &str| l.db().query_row(&format!("SELECT count(*) FROM {table}"), [], |r| r.get::<_, i64>(0)).unwrap();
+        assert_eq!([rows("posts"), rows("numbers"), rows("jobs"), rows("job_steps")], [1, 0, 1, 1]);
+        assert_eq!(l.posted("other").unwrap(), ["v"]);
     }
 
     #[test]

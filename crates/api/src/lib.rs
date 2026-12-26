@@ -2,6 +2,7 @@
 //! types, so they cannot misunderstand one another.
 use serde::{Deserialize, Serialize};
 pub use studio_domain as domain;
+pub use studio_domain::archive::{Archive, Item, What};
 use studio_domain::channel::{Channel, Idea};
 use studio_domain::earning::Note;
 use studio_domain::kind::Kind;
@@ -16,8 +17,12 @@ use studio_domain::style::Style;
 /// Everything there is to choose from; loaded once.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Boot {
+    /// Without those in the archive.
     pub channels: Vec<Channel>,
+    /// All of them: older videos need the names. What is in the archive is not offered.
     pub styles: Vec<Style>,
+    #[serde(default)]
+    pub archive: Archive,
     /// Kinds of video: told story, side by side, conversation...
     pub kinds: Vec<Kind>,
     pub voices: Vec<Choice>,
