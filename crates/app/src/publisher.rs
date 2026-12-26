@@ -1,4 +1,5 @@
-//! Everything around the film: captions, thumbnails, and the text to paste when it is uploaded.
+//! Everything around the film: thumbnails, captions, and the text to paste when it is uploaded. Only
+//! the thumbnails are kept; the words come from the script each time, so they are never old.
 use crate::Episode;
 use crate::store::Workroom;
 use anyhow::Result;
@@ -13,14 +14,13 @@ pub struct Publisher<'a> {
 }
 
 impl Publisher<'_> {
-    pub fn package(&self, e: &Episode, b: &Storyboard, room: &Workroom) -> Result<()> {
-        self.files.write(&e.file("captions.srt"), srt(b).as_bytes())?;
+    pub fn thumbnails(&self, e: &Episode, b: &Storyboard, room: &Workroom) -> Result<()> {
         for a in [Aspect::Wide, Aspect::Tall] {
             let name = format!("thumbnail-{}.jpg", a.name());
             self.images.save_image(&self.artist.thumbnail(b, a, 1.0)?, &room.file(&name))?;
             self.files.put(&e.file(&name), &room.file(&name))?;
         }
-        self.files.write(&e.file("upload.txt"), self.upload_text(e, b).as_bytes())
+        Ok(())
     }
 
     /// Title, description and tags, ready to paste.
@@ -59,7 +59,8 @@ impl Publisher<'_> {
     }
 }
 
-fn srt(b: &Storyboard) -> String {
+/// The words of the story as a subtitle file, in the language in which it is told.
+pub fn captions(b: &Storyboard) -> String {
     let stamp = |t: f32| {
         let ms = (t * 1000.0) as u64;
         format!("{:02}:{:02}:{:02},{:03}", ms / 3_600_000, ms / 60_000 % 60, ms / 1000 % 60, ms % 1000)

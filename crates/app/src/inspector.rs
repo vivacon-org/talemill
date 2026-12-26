@@ -25,6 +25,15 @@ impl Inspector<'_> {
         self.listener.as_ref().map(|l| l.transcribe(wav)).transpose()
     }
 
+    /// The same from a finished film. "wav": where its sound may be put for that.
+    pub fn heard_in(&self, film: &Path, wav: &Path) -> Result<Option<String>> {
+        if self.listener.is_none() {
+            return Ok(None);
+        }
+        self.meter.sound(film, wav)?;
+        self.heard(wav)
+    }
+
     pub fn judge(&self, s: &Script, b: &Storyboard, aspect: Aspect, film: &MediaFacts, heard: Option<&str>) -> Result<Report> {
         Ok(review(s, b, aspect, Some(film), &self.samples(b, aspect)?, heard))
     }

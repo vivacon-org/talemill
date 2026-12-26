@@ -14,7 +14,7 @@ keeps 14. Copy one to another disk from time to time.
 | `topics` | something to make a video about | with its `spirit` (how it should feel), `origin` (who brought it), `country` (for whom), `state` (open, made, dropped). `script`: it was a video once, and its words were kept |
 | `videos` | a video as text ([script format](SCRIPT-FORMAT.md)) | `version` goes up with every change; `removed_at` = in the trash |
 | `subtitles` | one video in one language | |
-| `notes` | what the studio found out about a video | quality, warnings, what a first viewer said |
+| `notes` | what the studio found out about a video | `made` (quality), `report` (every measurement), warnings, what a first viewer said |
 | `past_channels` | a channel that was removed | its settings and why, no films |
 | `records` | a small thing: own looks, licences of pictures, choices on *Plug-ins*, the archive | a name and a value as JSON. **Never a key**: keys stay on each computer, in `~/.config/video-studio/keys.toml` |
 | `deeds` | who did what on a page | the page *History* |

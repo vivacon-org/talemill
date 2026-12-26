@@ -11,6 +11,11 @@ impl Meter for Ffmpeg {
         inside(file, &mut m)?;
         Ok(m)
     }
+    fn sound(&self, film: &Path, wav: &Path) -> Result<()> {
+        let o = Command::new("ffmpeg").args(["-hide_banner", "-v", "error", "-y", "-i"]).arg(film).args(["-vn", "-c:a", "pcm_s16le"]).arg(wav).output()?;
+        anyhow::ensure!(o.status.success(), "FFmpeg cannot read the sound of {}: {}", film.display(), String::from_utf8_lossy(&o.stderr).trim());
+        Ok(())
+    }
 }
 
 /// What the file says about itself.
@@ -65,6 +70,21 @@ fn read(log: &str, m: &mut MediaFacts) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn a_film_gives_its_sound() {
+        let dir = std::env::temp_dir().join(format!("studio-sound-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (film, wav) = (dir.join("a.mp4"), dir.join("a.wav"));
+        let made = Command::new("ffmpeg").args(["-v", "error", "-y", "-f", "lavfi", "-i", "sine=d=1:r=48000", "-f", "lavfi", "-i", "color=s=64x64:d=1", "-c:a", "aac"]).arg(&film).status().unwrap();
+        assert!(made.success());
+        let f = Ffmpeg::new("x264", "faster", 18).unwrap();
+        f.sound(&film, &wav).unwrap();
+        let bytes = std::fs::read(&wav).unwrap();
+        // the listener reads WAV with 16 bits: one second of one voice is 96,000 bytes
+        assert!(bytes.starts_with(b"RIFF") && (90_000..110_000).contains(&bytes.len()), "{} bytes", bytes.len());
+        assert!(f.sound(&dir.join("no.mp4"), &wav).is_err());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
     #[test]
     fn reads_what_ffmpeg_says() {
         let mut m = MediaFacts::default();

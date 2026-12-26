@@ -245,7 +245,7 @@ mod tests {
     fn a_pause_gets_shorter_but_the_one_before_the_joke_stays() {
         let s = parse(&QUIET.replace("twelve.", "twelve. (1.0)\nAnd now a joke that is a little longer than usual.  (0.3)")).unwrap();
         let b = board(&s);
-        let c = Check { group: "script", name: "speaking pace".into(), value: String::new(), target: String::new(), score: 0.5, weight: 2.0, at: None };
+        let c = Check { group: "script".into(), name: "speaking pace".into(), value: String::new(), target: String::new(), score: 0.5, weight: 2.0, at: None };
         let i = ideas(&s, &b, &c).remove(1);
         let p: Vec<f32> = i.script.scenes[0].lines.iter().map(|l| l.pause).collect();
         assert_eq!(p, [0.45, 0.14]);
@@ -255,7 +255,7 @@ mod tests {
     fn words_over_a_face_look_for_another_place() {
         let s = parse(&QUIET.replace("One two", "One {\"BIG\" id=n1 l.mid} two")).unwrap();
         let b = board(&s);
-        let c = Check { group: "picture", name: "text over a face".into(), value: "2: 1s n1 over a, 2s n1 over a".into(), target: String::new(), score: 0.5, weight: 2.0, at: Some(1.0) };
+        let c = Check { group: "picture".into(), name: "text over a face".into(), value: "2: 1s n1 over a, 2s n1 over a".into(), target: String::new(), score: 0.5, weight: 2.0, at: Some(1.0) };
         let all = ideas(&s, &b, &c);
         assert!(all.len() > 5);
         assert!(crate::script::print(&all[0].script).contains("c.top"));
@@ -264,7 +264,7 @@ mod tests {
     #[test]
     fn what_code_cannot_know_stays() {
         let s = parse(QUIET).unwrap();
-        let c = Check { group: "script", name: "sources".into(), value: "0".into(), target: String::new(), score: 0.0, weight: 3.0, at: None };
+        let c = Check { group: "script".into(), name: "sources".into(), value: "0".into(), target: String::new(), score: 0.0, weight: 3.0, at: None };
         assert!(ideas(&s, &board(&s), &c).is_empty());
     }
 }

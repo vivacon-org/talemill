@@ -131,19 +131,13 @@ impl Studio {
         Ok(compile(&e.script, &self.speak(&e.script)?, &e.style))
     }
 
-    /// Script -> storyboard, saved next to the video.
+    /// Script -> storyboard, or what is wrong with the script.
     pub fn plan(&self, e: &Episode) -> Result<Storyboard> {
         let bad: Vec<_> = self.lint(e).into_iter().filter(|f| f.level == Level::Error).map(|f| f.message).collect();
         if !bad.is_empty() {
             bail!("{}:\n  {}", e.slug, bad.join("\n  "));
         }
-        let b = self.board(e)?;
-        self.keep_board(e, &b)?;
-        Ok(b)
-    }
-
-    pub fn keep_board(&self, e: &Episode, b: &Storyboard) -> Result<()> {
-        self.files.write(&e.file("storyboard.json"), &serde_json::to_vec(b)?)
+        self.board(e)
     }
 
     /// The sound of a storyboard, as a file of this computer.
@@ -161,10 +155,9 @@ impl Studio {
         Ok(name)
     }
 
-    /// Everything around the video: captions, thumbnails, upload text.
-    pub fn package(&self, e: &Episode, b: &Storyboard) -> Result<()> {
-        self.publisher().package(e, b, &self.workroom()?)?;
-        self.package_languages(e, b)
+    /// The pictures that people click on.
+    pub fn thumbnails(&self, e: &Episode, b: &Storyboard) -> Result<()> {
+        self.publisher().thumbnails(e, b, &self.workroom()?)
     }
 
     /// Frames side by side, to look at a video in one glance.
@@ -181,27 +174,14 @@ impl Studio {
     pub fn check_all(&self, e: &Episode, b: &Storyboard, aspects: &[Aspect]) -> Result<Vec<Report>> {
         let (i, room) = (self.inspector(), self.workroom()?);
         // FFmpeg and the listener want files of this computer
-        let here = |name: String| {
-            let to = room.file(name.rsplit('/').next().unwrap_or(&name));
+        let here = |a: &Aspect| {
+            let (name, to) = (e.film(a.name()), room.file(&format!("{}.mp4", a.name())));
             ensure!(self.files.take(&name, &to)?, "{name} is not there: make the video first");
             Ok(to)
         };
-        let films = aspects.iter().map(|a| i.film(&here(e.film(a.name()))?)).collect::<Result<Vec<_>>>()?;
-        let heard = i.heard(&here(e.file("sound.wav"))?)?;
-        aspects
-            .iter()
-            .zip(films)
-            .map(|(a, film)| {
-                let r = i.judge(&e.script, b, *a, &film, heard.as_deref())?;
-                self.keep_report(e, *a, &r)?;
-                Ok(r)
-            })
-            .collect()
-    }
-
-    fn keep_report(&self, e: &Episode, a: Aspect, r: &Report) -> Result<()> {
-        self.files.write(&e.file(&format!("report-{}.txt", a.name())), r.text().as_bytes())?;
-        self.files.write(&e.file(&format!("report-{}.json", a.name())), &serde_json::to_vec_pretty(r)?)
+        let films = aspects.iter().map(here).collect::<Result<Vec<_>>>()?;
+        let heard = films.first().map(|f| i.heard_in(f, &room.file("sound.wav"))).transpose()?.flatten();
+        aspects.iter().zip(&films).map(|(a, f)| i.judge(&e.script, b, *a, &i.film(f)?, heard.as_deref())).collect()
     }
 
     /// The same review without a finished video: only script, pace and picture.

@@ -171,9 +171,10 @@ letters, too long to read. It cannot judge whether a joke works in Hindi.
 | `output/.trash/` | the films of videos in the trash. Delete them yourself |
 | `.cache/` | can be deleted at any time |
 
-A finished folder holds `*-tall.mp4` (1080x1920, captions in the picture),
-`*-wide.mp4` (1920x1080), `captions.srt`, two thumbnails, `upload.txt`, the quality
-reports, and for every other language `subtitles-es.srt` and `upload-es.txt`.
+A finished folder holds `*-tall.mp4` (1080x1920, captions in the picture), `*-wide.mp4`
+(1920x1080) and two thumbnails. Everything that is text is in the database or made from the script
+when you ask for it, so it is never old: the page *Finish* has the description, the subtitles and
+all measurements, and `package <video> --out <folder>` writes the text as files.
 
 ## Set up
 
@@ -206,11 +207,12 @@ A video is `<channel>/<video>`, as in the address of its page, or a file with a 
 | `stage <file.txt>` | your own text -> script, without AI |
 | `build <videos>` | the finished videos (`--tall`, `--wide`, `--draft`) |
 | `sheet <video>` | the whole video in one picture (`--style comic`, `--every 2`) |
-| `lint`, `check`, `package` | mistakes, quality, thumbnails and text only |
+| `lint`, `check` | mistakes, quality |
+| `package <videos>` | thumbnails and the text for the upload (`--out <folder>`: also captions and text as files) |
 | `watch <videos>` | is it boring? A first viewer hears the story and says where they would leave (`--prove`: tests the viewer) |
 | `improve <videos>` | corrects the plan of scripts by code: a livelier start, words that cover no face (`--look`: only say it) |
 | `vocab [word]` | every character, thing, place and sound |
-| `subtitles <videos> --to es,hi` | translate, check, make the files (`--video`: also the tall video) |
+| `subtitles <videos> --to es,hi` | translate and check (`--out <folder>`: the files for YouTube; `--video`: also the tall video) |
 | `test` | checks the studio's own output without AI ([testing](docs/TESTING.md)) |
 | `profile <video>` | how long each part of making this video takes |
 | `bench "<article>" --with ollama:<model> --with claude:sonnet` | writers against each other: time and mistakes |

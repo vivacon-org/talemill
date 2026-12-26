@@ -7,9 +7,14 @@ studio has to change.
 
 | Name | What | Lost? |
 |---|---|---|
-| `output/<channel>/<video>/...` | films, thumbnails, captions, upload text, reports, the finished sound | can be made again |
+| `output/<channel>/<video>/...` | films and thumbnails | can be made again |
 | `output/.trash/<channel>/<video>-<time>/...` | the same for videos in the trash | the script is in the database |
 | `pictures/<file>` | real pictures, and your own | found pictures can be found again, **your own cannot** |
+
+**No text is kept as a file.** Captions, upload text and the storyboard come from the script, so they
+are made when somebody asks: a copy would be old after the next change. What was measured in a
+finished film cannot be worked out again, so it is in the database, as the note `report`. The sound
+is in the film. (A script that is only a loose file is in no database: its notes lie beside its film.)
 
 **A name is not a path.** It is made from the channel and the video (`domain/src/files.rs`), so
 the database holds no paths, and no row changes when the files move. In a folder the name is also

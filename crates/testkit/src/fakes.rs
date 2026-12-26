@@ -48,10 +48,26 @@ impl Voice for FakeVoice {
     }
 }
 
+/// The real mixer. Beside the sound it writes down what is said in it, for the listener.
+pub struct Scribe(pub Arc<studio_audio::Mixer>);
+
+fn said(wav: &Path) -> PathBuf {
+    wav.with_extension("said")
+}
+
+impl SoundMixer for Scribe {
+    fn mix(&self, b: &Storyboard, voice_dir: &Path, out: &Path) -> Result<()> {
+        self.0.mix(b, voice_dir, out)?;
+        Ok(std::fs::write(said(out), b.words.iter().map(|w| w.text.as_str()).collect::<Vec<_>>().join(" "))?)
+    }
+    fn credits(&self, b: &Storyboard) -> Vec<String> {
+        self.0.credits(b)
+    }
+}
+
 /// Hears exactly what was said, or what a test wants it to hear.
 #[derive(Default)]
 pub struct FakeListener {
-    pub files: Arc<FarFiles>,
     pub hears: Mutex<Option<String>>,
     /// How often it had to listen.
     pub times: std::sync::atomic::AtomicUsize,
@@ -64,9 +80,7 @@ impl Listener for FakeListener {
         if let Some(t) = self.hears.lock().unwrap_or_else(|e| e.into_inner()).clone() {
             return Ok(t);
         }
-        // the storyboard is kept next to the sound
-        let b: Storyboard = serde_json::from_slice(&self.files.beside(&std::fs::read(wav)?, "storyboard.json").context("nobody knows this sound")?)?;
-        Ok(b.words.iter().map(|w| w.text.as_str()).collect::<Vec<_>>().join(" "))
+        std::fs::read_to_string(said(wav)).context("nobody knows this sound")
     }
 }
 
@@ -157,6 +171,8 @@ pub struct Film {
     /// Most frames in a row that are the same.
     pub still: usize,
     pub sound: Option<sound::Sound>,
+    /// The words in its sound.
+    pub said: String,
 }
 
 /// Name -> the file, and when it came (seconds since 1970).
@@ -180,12 +196,6 @@ impl FarFiles {
         files::steps(name)?;
         let s = if name.split('/').next() == Some(files::PICTURES) { &self.pictures } else { &self.films };
         Ok(s.lock().unwrap_or_else(|e| e.into_inner()))
-    }
-    /// Another file in the folder where this one is.
-    pub fn beside(&self, bytes: &[u8], other: &str) -> Option<Vec<u8>> {
-        let all = self.films.lock().unwrap_or_else(|e| e.into_inner());
-        let folder = all.iter().find(|f| f.1.0 == bytes)?.0.rsplit_once('/')?.0;
-        all.get(&format!("{folder}/{other}")).map(|f| f.0.clone())
     }
 }
 
@@ -273,7 +283,7 @@ impl Encoder for FakeEncoder {
         }
         std::fs::write(out, "not finished")?;
         // the sound is gone when the film is measured
-        let film = Film { width, height, fps, sound: audio.map(sound::measure).transpose()?, ..Default::default() };
+        let film = Film { width, height, fps, sound: audio.map(sound::measure).transpose()?, said: audio.and_then(|a| std::fs::read_to_string(said(a)).ok()).unwrap_or_default(), ..Default::default() };
         Ok(Box::new(Sink { out: out.into(), film, last: 0, run: 0, films: self.films.clone() }))
     }
 }
@@ -287,9 +297,20 @@ impl ImageFiles for FakeEncoder {
     }
 }
 
+impl FakeEncoder {
+    fn film(file: &Path) -> Result<Film> {
+        serde_json::from_slice(&std::fs::read(file).with_context(|| file.display().to_string())?).context("this film was not finished")
+    }
+}
+
 impl Meter for FakeEncoder {
+    /// Not the sound itself: the listener only needs the words.
+    fn sound(&self, film: &Path, wav: &Path) -> Result<()> {
+        std::fs::write(said(wav), Self::film(film)?.said)?;
+        Ok(std::fs::write(wav, "the sound of a film")?)
+    }
     fn probe(&self, file: &Path) -> Result<MediaFacts> {
-        let f: Film = serde_json::from_slice(&std::fs::read(file).with_context(|| file.display().to_string())?).context("this film was not finished")?;
+        let f = Self::film(file)?;
         let s = f.sound.clone().unwrap_or_default();
         let secs = |n: usize| n as f32 / f.fps.max(1) as f32;
         Ok(MediaFacts {

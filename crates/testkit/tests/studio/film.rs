@@ -3,6 +3,7 @@ use crate::{GOOD, IDEA, good, studio};
 use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 use studio_app::Episode;
 use studio_app::production::Watch;
+use studio_app::publisher::captions;
 use studio_domain::ports::Artist;
 use studio_domain::storyboard::{Aspect, Storyboard};
 use studio_testkit::{CHANNEL, Kit, case, fingerprint, sound};
@@ -34,10 +35,7 @@ pub fn read_srt(t: &str) -> Vec<Sub> {
 fn build(k: &Kit, e: &Episode, scale: f32) -> Storyboard {
     let s = &k.studio;
     let b = s.plan(e).unwrap();
-    let wav = s.root.join("build.wav");
-    s.sound_to(&b, &wav).unwrap();
-    s.files.put(&e.file("sound.wav"), &wav).unwrap();
-    s.package(e, &b).unwrap();
+    s.thumbnails(e, &b).unwrap();
     for a in [Aspect::Tall, Aspect::Wide] {
         s.render(e, &b, a, scale, &|_| true).unwrap();
     }
@@ -52,10 +50,10 @@ fn an_idea_becomes_files() {
     let b = build(&k, &e, 0.1);
     let slug = &e.slug;
     let film = |a: &str| format!("{slug}-{a}.mp4");
-    let mut want: Vec<String> = ["captions.srt", "sound.wav", "storyboard.json", "thumbnail-tall.jpg", "thumbnail-wide.jpg", "upload.txt"].map(String::from).into();
+    let mut want: Vec<String> = ["thumbnail-tall.jpg", "thumbnail-wide.jpg"].map(String::from).into();
     want.extend([film("tall"), film("wide")]);
     want.sort();
-    assert_eq!(k.kept(&e), want, "all files, and nothing half finished");
+    assert_eq!(k.kept(&e), want, "all files, nothing half finished, and no copy of what the script says");
     // the films have every frame, in the right size
     let films = k.encoder.films();
     assert_eq!(films.iter().map(|f| (f.width, f.height)).collect::<Vec<_>>(), [(108, 192), (192, 108)]);
@@ -66,9 +64,11 @@ fn an_idea_becomes_files() {
         let r = k.studio.check(&e, &b, a).unwrap();
         let bad: Vec<&str> = r.checks.iter().filter(|c| c.score <= 0.0).map(|c| c.name.as_str()).collect();
         assert_eq!(bad, ["size"], "{}", r.text());
-        assert!(k.has(&e, &format!("report-{}.txt", a.name())));
     }
-    let upload = k.text(&e, "upload.txt").unwrap();
+    assert_eq!(k.kept(&e), want, "a check leaves nothing behind");
+    let papers = k.studio.papers(&e, &b).unwrap();
+    assert_eq!(papers.iter().map(|p| p.0.as_str()).collect::<Vec<_>>(), ["captions.srt", "upload.txt"]);
+    let upload = &papers[1].1;
     for part in ["The War Australia Lost to Birds", "emu war", "https://en.wikipedia.org/wiki/Emu_War", "computer voice"] {
         assert!(upload.contains(part), "upload.txt has no {part}:\n{upload}");
     }
@@ -112,16 +112,13 @@ fn a_production_makes_everything_and_listens_only_once() {
     assert_eq!(k.listener.times.load(Relaxed), 1);
     // the same files and the same reports as one step after the other
     for (a, r) in both.iter().zip(&reports) {
-        assert!(k.has(&e, &format!("short-{}.mp4", a.name())) && k.has(&e, &format!("report-{}.txt", a.name())));
+        assert!(k.has(&e, &format!("short-{}.mp4", a.name())));
         assert_eq!(r.text(), k.studio.check(&e, &b, *a).unwrap().text());
     }
-    for f in ["captions.srt", "sound.wav", "thumbnail-tall.jpg", "thumbnail-wide.jpg", "upload.txt"] {
-        assert!(k.has(&e, f), "{f} is missing");
-    }
+    assert_eq!(k.kept(&e), ["short-tall.mp4", "short-wide.mp4", "thumbnail-tall.jpg", "thumbnail-wide.jpg"]);
     // stopping ends it at every point, and leaves no half film
     for stop in ["tall", "frame", "wide", "check"] {
         k.studio.files.remove(&e.place).unwrap();
-        k.studio.keep_board(&e, &b).unwrap();
         let x = k.studio.produce(&e, &b, &both, 0.1, &Watcher { seen: Default::default(), stop }).unwrap_err();
         assert!(format!("{x:#}").ends_with("stopped"), "{stop}: {x:#}");
         assert_eq!(k.has(&e, "short-tall.mp4"), matches!(stop, "wide" | "check"), "{stop}");
@@ -172,8 +169,7 @@ fn captions_fit_the_voice() {
         }
     }
     assert!(words.next().is_none());
-    k.studio.package(&e, &b).unwrap();
-    let subs = read_srt(&k.text(&e, "captions.srt").unwrap());
+    let subs = read_srt(&captions(&b));
     assert_eq!(subs.iter().map(|s| s.text.as_str()).collect::<Vec<_>>().join(" "), e.script.narration(), "no word is lost");
     assert!(subs.iter().all(|s| s.from < s.to && s.to <= b.duration), "every caption has its time");
 }
@@ -182,8 +178,7 @@ fn captions_fit_the_voice() {
 fn a_story_may_end_without_a_full_stop() {
     let k = Kit::new().unwrap();
     let e = k.open("open-end", "title: T\nown: 1\n---\n== paper\nThe birds won. Nobody knew why\n").unwrap();
-    k.studio.package(&e, &k.studio.plan(&e).unwrap()).unwrap();
-    let subs = read_srt(&k.text(&e, "captions.srt").unwrap());
+    let subs = read_srt(&captions(&k.studio.plan(&e).unwrap()));
     assert_eq!(subs.iter().map(|s| s.text.as_str()).collect::<Vec<_>>(), ["The birds won.", "Nobody knew why"]);
 }
 
@@ -192,9 +187,7 @@ fn a_story_may_end_without_a_full_stop() {
 fn captions_in_the_file_do_not_overlap() {
     let k = Kit::new().unwrap();
     let e = k.open("overlap", "title: T\nown: 1\n---\n== paper\nThis sentence is so long, with a comma in the middle, that it needs more than one caption.\nAnd here is another one.\n").unwrap();
-    let b = k.studio.plan(&e).unwrap();
-    k.studio.package(&e, &b).unwrap();
-    let subs = read_srt(&k.text(&e, "captions.srt").unwrap());
+    let subs = read_srt(&captions(&k.studio.plan(&e).unwrap()));
     assert!(subs.len() >= 3);
     for w in subs.windows(2) {
         assert!(w[0].to <= w[1].from + 0.0011, "\"{}\" is still there at {:.3} s when \"{}\" comes at {:.3} s", w[0].text, w[0].to, w[1].text, w[1].from);
@@ -247,6 +240,8 @@ fn the_listener_finds_a_wrong_word() {
     let k = Kit::new().unwrap();
     let e = k.open("ear", SHORT).unwrap();
     let b = build(&k, &e, 0.1);
+    // only the film is there: what is heard comes out of it
+    assert!(k.kept(&e).iter().all(|f| !f.ends_with(".wav")));
     let heard = |k: &Kit| k.studio.check(&e, &b, Aspect::Tall).unwrap().checks.into_iter().find(|c| c.name == "voice understood").unwrap();
     assert_eq!(heard(&k).score, 1.0);
     *k.listener.hears.lock().unwrap() = Some("Hello there, mayor. The emu says something.".into());

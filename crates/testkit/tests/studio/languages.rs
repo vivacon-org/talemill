@@ -50,16 +50,15 @@ fn asked(k: &Kit) -> Vec<String> {
 fn a_story_gets_subtitles_in_another_language() {
     let k = studio(translator());
     let (e, b) = open(&k, STORY);
-    k.studio.package(&e, &b).unwrap();
-    assert!(!k.has(&e, "subtitles-es.srt"), "nobody asked for Spanish yet");
+    let paper = |name: &str| k.studio.papers(&e, &b).unwrap().into_iter().find(|p| p.0 == name).map(|p| p.1);
+    assert!(paper("subtitles-es.srt").is_none(), "nobody asked for Spanish yet");
     assert_eq!(k.studio.untranslated(&e, &b, es()).unwrap(), 5);
     k.studio.translate(&e, &b, es(), &|_| true).unwrap();
     // everything in one question: three sentences, the title and the description
     assert_eq!(asked(&k).len(), 1);
     assert_eq!(lines(&asked(&k)[0]).iter().map(|l| l.1).collect::<Vec<_>>(), SPANISH.iter().map(|x| x.0).collect::<Vec<_>>());
     assert_eq!(k.studio.untranslated(&e, &b, es()).unwrap(), 0);
-    k.studio.package(&e, &b).unwrap();
-    let subs = read_srt(&k.text(&e, "subtitles-es.srt").unwrap());
+    let subs = read_srt(&paper("subtitles-es.srt").unwrap());
     assert_eq!(subs.iter().map(|s| s.text.as_str()).collect::<Vec<_>>(), [SPANISH[2].1, SPANISH[3].1, SPANISH[4].1]);
     assert!(subs.windows(2).all(|w| w[0].to <= w[1].from), "two subtitles at the same time");
     // each comes with its own sentence
@@ -67,7 +66,7 @@ fn a_story_gets_subtitles_in_another_language() {
     for (s, first) in subs.iter().zip(["In", "The", "Nobody"]) {
         assert!((s.from - start(first)).abs() < 0.002, "\"{}\" comes at {} s", s.text, s.from);
     }
-    let upload = k.text(&e, "upload-es.txt").unwrap();
+    let upload = paper("upload-es.txt").unwrap();
     assert!(upload.contains("Una guerra contra pájaros") && upload.contains("El ejército la perdió.") && upload.contains("es-419"), "{upload}");
     // and a film with Spanish captions, next to the English one
     let spanish = k.studio.board_in(&e, &b, es()).unwrap();
@@ -77,10 +76,9 @@ fn a_story_gets_subtitles_in_another_language() {
         k.studio.render(&e, x, Aspect::Tall, 0.25, &|_| true).unwrap();
     }
     assert!(k.has(&e, "birds-tall.mp4") && k.has(&e, "birds-tall-es.mp4"));
-    // a language that is taken away takes its files along, and only those
+    // a language that is taken away takes its words along, and only those
     k.studio.library.remove_track(CHANNEL, "birds", "es").unwrap();
-    k.studio.package(&e, &b).unwrap();
-    assert!(!k.has(&e, "subtitles-es.srt") && !k.has(&e, "upload-es.txt") && k.has(&e, "upload.txt") && k.has(&e, "birds-tall-es.mp4"));
+    assert!(paper("subtitles-es.srt").is_none() && paper("upload-es.txt").is_none() && paper("upload.txt").is_some() && k.has(&e, "birds-tall-es.mp4"));
     let f = k.encoder.films();
     assert!(f[0].frames == f[1].frames && f[0].fingerprint != f[1].fingerprint, "the words in the picture are still English");
 }
@@ -112,8 +110,7 @@ fn the_words_of_the_user_stay() {
     assert_eq!(asked(&k).len(), 1, "there was nothing new to translate");
     let p = t.of(WON).unwrap();
     assert!(p.to == MINE && p.own && t.title.to == "Emús 1, Ejército 0", "{t:?}");
-    k.studio.package(&e, &b).unwrap();
-    assert!(k.text(&e, "subtitles-es.srt").unwrap().contains(MINE));
+    assert!(k.studio.srt(&e, &b, "es").unwrap().contains(MINE));
     // an emptied line is given back to the translator
     k.studio.correct(&e, es(), WON, " ").unwrap();
     assert_eq!(k.studio.translate(&e, &b, es(), &|_| true).unwrap().of(WON).unwrap().to, SPANISH[3].1);
@@ -148,8 +145,7 @@ fn a_translation_that_does_not_work_leaves_nothing() {
         let x = k.studio.translate(&e, &b, es(), &|_| go).unwrap_err();
         assert!(format!("{x:#}").contains(message), "{x:#}");
         assert!(k.studio.tracks_of(CHANNEL, "birds").is_empty(), "{message}");
-        k.studio.package(&e, &b).unwrap();
-        assert!(!k.has(&e, "subtitles-es.srt") && k.has(&e, "captions.srt"));
+        assert_eq!(k.studio.papers(&e, &b).unwrap().iter().map(|p| p.0.as_str()).collect::<Vec<_>>(), ["captions.srt", "upload.txt"]);
     }
     assert!(k_error(&off).contains("Japanese"), "letters that cannot be drawn are refused");
 }

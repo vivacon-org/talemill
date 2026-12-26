@@ -171,7 +171,7 @@ not read them every time. (The MLX engine of Ollama 0.40 reads them twice before
 remembers them; llama.cpp once.)
 
 Every job shows the seconds of each step. The calls of the writer (how long until the first
-letter, how fast it reads and writes) are saved as `writer.json` next to the video.
+letter, how fast it reads and writes) are saved as the note `writer` of the video.
 `studio profile` measures the drawing side, `studio bench` the writers.
 
 ## Who may open the studio
@@ -183,10 +183,10 @@ DNS rebinding). Changes need a header that other web pages cannot send. With
 
 ## The storyboard
 
-`storyboard.json` is the technical input of the renderer: every entrance, move,
-sound and word with its time. A frame depends only on the storyboard and the time,
-so frames are drawn on all cores in any order, and the same input always gives
-the same video.
+The storyboard is the technical input of the renderer: every entrance, move,
+sound and word with its time. It is worked out from the script each time and not
+kept. A frame depends only on the storyboard and the time, so frames are drawn on
+all cores in any order, and the same input always gives the same video.
 
 ## Add a plug-in
 

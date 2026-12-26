@@ -56,7 +56,7 @@ pub enum Cmd {
         #[arg(long)]
         look: bool,
     },
-    /// Make the finished videos: sound, picture, captions, thumbnails, report
+    /// Make the finished videos: sound, picture, thumbnails, report
     Build {
         scripts: Vec<String>,
         /// Only 9:16
@@ -69,9 +69,14 @@ pub enum Cmd {
         #[arg(long)]
         draft: bool,
     },
-    /// Only captions, thumbnails and upload text, without the video
-    Package { scripts: Vec<String> },
-    /// Translate the subtitles and make the files for YouTube
+    /// Only the thumbnails and the text for the upload, without the video
+    Package {
+        scripts: Vec<String>,
+        /// Write captions and upload text of all languages into this folder
+        #[arg(long)]
+        out: Option<PathBuf>,
+    },
+    /// Translate the subtitles, and check them
     Subtitles {
         scripts: Vec<String>,
         /// Languages: es,pt,hi,id,vi,de,fr,ja,ko,ar,ru,zh,it,tr,pl,nl,uk,th
@@ -80,6 +85,9 @@ pub enum Cmd {
         /// Also make the tall video with these words in the picture
         #[arg(long)]
         video: bool,
+        /// Write captions and upload text of all languages into this folder
+        #[arg(long)]
+        out: Option<PathBuf>,
     },
     /// One picture with frames of the video side by side
     Sheet {

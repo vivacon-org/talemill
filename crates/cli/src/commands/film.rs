@@ -1,11 +1,12 @@
 //! Commands that make the files of a video, or measure them.
 use anyhow::Result;
+use std::path::Path;
 use std::time::{Instant, UNIX_EPOCH};
-use studio_app::Studio;
+use studio_app::{Episode, Studio};
 use studio_app::production::Watch;
 use studio_domain::files::Source;
 use studio_domain::script::Script;
-use studio_domain::storyboard::Aspect;
+use studio_domain::storyboard::{Aspect, Storyboard};
 use studio_domain::subtitle::{mistakes, spoken};
 
 /// The formats that the user wants and the script allows.
@@ -51,22 +52,41 @@ pub fn build(s: &Studio, scripts: Vec<String>, tall: bool, wide: bool, draft: bo
             println!("         {} score {:.0} -> {}", a.name(), r.score(), find(s, &e.film(a.name()))?);
         }
         if !draft {
-            studio_web::note_made(s, &e, s.fingerprint(&e), &reports)?;
+            studio_web::note_made(s, &e, s.fingerprint(&e), &formats.into_iter().zip(reports).collect::<Vec<_>>())?;
         }
     }
     Ok(())
 }
 
-pub fn package(s: &Studio, scripts: Vec<String>) -> Result<()> {
-        for f in scripts {
+pub fn package(s: &Studio, scripts: Vec<String>, out: Option<&Path>) -> Result<()> {
+    for f in scripts {
         let e = s.find(&f)?;
-        s.package(&e, &s.plan(&e)?)?;
-        println!("{}", find(s, &e.file("upload.txt"))?);
+        let b = s.plan(&e)?;
+        s.thumbnails(&e, &b)?;
+        for name in ["thumbnail-tall.jpg", "thumbnail-wide.jpg"] {
+            println!("{}", find(s, &e.file(name))?);
+        }
+        match out {
+            Some(dir) => write_papers(s, &e, &b, dir)?,
+            None => println!("\n{}", s.publisher().upload_text(&e, &b)),
+        }
     }
     Ok(())
 }
 
-pub fn subtitles(s: &Studio, scripts: Vec<String>, to: &[String], video: bool) -> Result<()> {
+/// The words of a video as files, for somebody who uploads without the page. The studio does not
+/// read them again.
+fn write_papers(s: &Studio, e: &Episode, b: &Storyboard, dir: &Path) -> Result<()> {
+    let dir = dir.join(&e.slug);
+    std::fs::create_dir_all(&dir)?;
+    for (name, text) in s.papers(e, b)? {
+        std::fs::write(dir.join(&name), text)?;
+        println!("{}", dir.join(&name).display());
+    }
+    Ok(())
+}
+
+pub fn subtitles(s: &Studio, scripts: Vec<String>, to: &[String], video: bool, out: Option<&Path>) -> Result<()> {
     let say = |t: &str| {
         if !t.is_empty() {
             eprintln!("  {t}");
@@ -88,8 +108,9 @@ pub fn subtitles(s: &Studio, scripts: Vec<String>, to: &[String], video: bool) -
                 println!("{}", find(s, &s.render(&e, &words, Aspect::Tall, 1.0, &|_| true)?)?);
             }
         }
-        s.package(&e, &b)?;
-        println!("{}", find(s, &e.file("upload.txt"))?);
+        if let Some(dir) = out {
+            write_papers(s, &e, &b, dir)?;
+        }
     }
     Ok(())
 }
@@ -107,7 +128,7 @@ pub fn check(s: &Studio, scripts: Vec<String>) -> Result<()> {
                 let r = s.check(&e, &b, a)?;
                 println!("== {} {}\n{}", e.slug, a.name(), r.text());
                 old |= film.changed < written;
-                reports.push(r);
+                reports.push((a, r));
             }
         }
         // the script changed after the drawing: the video stays marked as old

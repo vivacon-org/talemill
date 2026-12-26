@@ -1,6 +1,6 @@
 //! The addresses of the web app.
 use crate::history::{self, Tell, tell};
-use crate::jobs::{IMPROVED, WARNINGS, Work, formats, made};
+use crate::jobs::{IMPROVED, WARNINGS, Work, formats, made, measured};
 use crate::shelf::prune;
 use crate::{Server, guard, pictures};
 use anyhow::{Context, bail, ensure};
@@ -567,7 +567,7 @@ async fn srt(State(s): State<Srv>, Path((c, v, lang)): Path<(String, String, Str
     let text = slow(&s, move |s| {
         let e = open(s, &c, &v)?;
         let (_, b) = s.shelf.plan(&s.studio, &e)?;
-        s.studio.srt_in(&e, &b, known(&lang)?)
+        s.studio.srt(&e, &b, &lang)
     });
     Ok(([(header::CONTENT_TYPE, "application/x-subrip; charset=utf-8".to_string()), (header::CONTENT_DISPOSITION, name)], text.await?).into_response())
 }
@@ -654,7 +654,7 @@ async fn check(State(s): State<Srv>, Path((c, v)): Path<(String, String)>) -> An
     let heard = first_viewer(&s, &e, &b);
     if let Some(mut m) = made(&s.studio, &e).filter(|m| m.key == key) {
         m.check.findings.extend(heard);
-        return Ok(Json(Check { earning, improved, ..m.check }));
+        return Ok(Json(Check { earning, improved, measured: measured(&s.studio, &e), ..m.check }));
     }
     let check = pictures::draw(&s, move |s| {
         let mut out = Check { earning, improved, ..Default::default() };
@@ -762,7 +762,7 @@ struct Save {
 
 async fn file(State(s): State<Srv>, Path((c, v, name)): Path<(String, String, String)>, Query(q): Query<Save>, req: Request) -> Answer<Response> {
     let e = open(&s, &c, &v)?;
-    let ok = [format!("{v}-tall.mp4"), format!("{v}-wide.mp4"), "thumbnail-tall.jpg".into(), "thumbnail-wide.jpg".into(), "captions.srt".into(), "upload.txt".into()];
+    let ok = [format!("{v}-tall.mp4"), format!("{v}-wide.mp4"), "thumbnail-tall.jpg".into(), "thumbnail-wide.jpg".into()];
     let words = subtitle::LANGUAGES.iter().any(|l| name == format!("{v}-tall-{}.mp4", l.code));
     if !ok.contains(&name) && !words {
         return Err(Fail::text("there is no such file"));

@@ -149,6 +149,9 @@ pub struct Check {
     /// What the studio corrected by itself before drawing.
     #[serde(default)]
     pub improved: Vec<String>,
+    /// Every measurement of the finished films, as a table to read; empty until they are made.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub measured: String,
 }
 
 /// A real picture that is kept in the studio.

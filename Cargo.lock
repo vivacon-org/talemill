@@ -2901,6 +2901,7 @@ dependencies = [
  "studio-api",
  "studio-app",
  "studio-domain",
+ "studio-testkit",
  "tokio",
  "tower",
  "tower-http",

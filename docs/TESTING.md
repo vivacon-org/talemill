@@ -23,10 +23,10 @@ files, subtitles in another language; also with a writer that invents, talks non
 or is stopped at any moment. The voice that records while the story is written, the files that are
 made side by side, the last hand of the editor, a video that goes to the trash and comes back, and
 the archive of channels and styles have tests of their own, and so has the database: two people who
-save the same video, topics, text files in and out. Films and pictures of the tests are in a store that has no paths, as a bucket
-has none, so code that goes past the port `Files` finds nothing; `files.rs` holds the promises that
-every plug-in for files must keep. Every script in `example` is read, printed,
-checked and timed as well. The database of the tests is in memory; yours is never touched.
+save the same video, topics, text files in and out. Films and pictures of the tests are in a store
+that has no paths, as a bucket has none, so code that goes past the port `Files` finds nothing;
+`files.rs` holds the promises that every plug-in for files must keep. Every script in `example` is
+read, printed, checked and timed as well. The database of the tests is in memory; yours is never touched.
 
 The physics is tested against the formulas of the textbook, and the data of every world against
 itself: gravity, size and escape speed must fit together. The 3D engine is tested with real

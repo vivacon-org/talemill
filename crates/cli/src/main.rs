@@ -58,8 +58,8 @@ fn main() -> Result<()> {
             plan::sheet(&studio()?, plan::Sheet { script, aspect: if wide { Aspect::Wide } else { Aspect::Tall }, times, cols, scale, style, out })
         }
         Cmd::Build { scripts, tall, wide, draft } => film::build(&studio()?, scripts, tall, wide, draft),
-        Cmd::Package { scripts } => film::package(&studio()?, scripts),
-        Cmd::Subtitles { scripts, to, video } => film::subtitles(&studio()?, scripts, &to, video),
+        Cmd::Package { scripts, out } => film::package(&studio()?, scripts, out.as_deref()),
+        Cmd::Subtitles { scripts, to, video, out } => film::subtitles(&studio()?, scripts, &to, video, out.as_deref()),
         Cmd::Speed { script } => profile::speed(&studio()?, &script),
         Cmd::Profile { script, secs } => profile::profile(&studio()?, &script, secs),
         Cmd::Watch { scripts, prove: true } => watch::prove(&studio()?, scripts),

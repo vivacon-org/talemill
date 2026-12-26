@@ -358,6 +358,8 @@ pub trait ImageFiles: Send + Sync {
 /// Measures a finished film.
 pub trait Meter: Send + Sync {
     fn probe(&self, file: &Path) -> Result<MediaFacts>;
+    /// The sound of a film as a WAV file, for the listener.
+    fn sound(&self, film: &Path, wav: &Path) -> Result<()>;
 }
 
 pub trait FrameSink: Send {

@@ -17,21 +17,19 @@ pub fn films(s: &Server, d: &Desk, e: &Episode, formats: &[Aspect]) -> Result<()
     }
     d.step(VOICE)?;
     let (key, b) = s.shelf.plan(st, e)?;
-    st.keep_board(e, &b)?;
     // a translator waits for an answer most of the time; drawing needs the processor
     let reports = std::thread::scope(|t| {
         let words = t.spawn(|| translate(s, d, e, &b));
         let reports = st.produce(e, &b, formats, 1.0, d);
         words.join().map_err(|_| anyhow!("the translator broke"))?.and(reports)
     })?;
-    st.package_languages(e, &b)?;
     // a format that was not made again would show the old story
     if made(st, e).is_none_or(|m| m.key != key) {
         for a in [Aspect::Tall, Aspect::Wide].iter().filter(|a| !formats.contains(a)) {
             st.files.remove(&e.film(a.name()))?;
         }
     }
-    note_made(st, e, key, &reports)
+    note_made(st, e, key, &formats.iter().copied().zip(reports).collect::<Vec<_>>())
 }
 
 /// Brings all languages of a video up to date. A translator that fails must not cost the

@@ -61,7 +61,7 @@ impl Kit {
         let writer = writer.map(Arc::new);
         let slot = || writer.clone().map(|w| Slot::from(w as Arc<dyn studio_domain::ports::Writer>)).unwrap_or_default();
         let far = Arc::new(FarFiles::with_pictures_of(&common.pictures));
-        let (encoder, listener) = (FakeEncoder::default(), Arc::new(FakeListener { files: far.clone(), ..Default::default() }));
+        let (encoder, listener) = (FakeEncoder::default(), Arc::new(FakeListener::default()));
         let mixer = Arc::new(studio_audio::Mixer::load(&root.join("assets"))?);
         // the real database, in memory: every studio has its own
         let db = Arc::new(ledger_sqlite::Sqlite::open(Path::new(":memory:"))?);
@@ -74,7 +74,7 @@ impl Kit {
             facts: Slot::from(Arc::new(FakeFacts::read(&project.join("tests/articles"))?) as Arc<dyn studio_domain::ports::FactSource>),
             pictures: Slot::from(Arc::new(FakePictures) as Arc<dyn studio_domain::ports::PictureSource>),
             artist: Box::new(Shared(common.theatre.clone())),
-            mixer: mixer.clone(),
+            mixer: Arc::new(Scribe(mixer.clone())),
             sounds: mixer,
             encoder: Arc::new(encoder.clone()),
             images: Arc::new(encoder.clone()),
@@ -117,9 +117,6 @@ impl Kit {
     /// One of them.
     pub fn read(&self, e: &Episode, file: &str) -> Result<Vec<u8>> {
         self.far.read(&e.file(file))?.with_context(|| format!("{file} is not there"))
-    }
-    pub fn text(&self, e: &Episode, file: &str) -> Result<String> {
-        Ok(String::from_utf8(self.read(e, file)?)?)
     }
 
     /// Every file in a folder of this studio, with the folders before it.

@@ -103,7 +103,7 @@ pub fn Finish(job: Memo<Option<Job>>) -> impl IntoView {
                 None => view! { <p class="hint busy">"Looking at the whole video\u{2026}"</p> }.into_any(),
                 Some(c) => {
                     let (good, bad): (Vec<_>, Vec<_>) = c.findings.into_iter().partition(|f| f.ok);
-                    let improved = c.improved;
+                    let (improved, measured) = (c.improved, c.measured);
                     view! {
                         <div class="score-line"><b>{format!("{:.0}", c.score)}</b><span>{format!("out of 100. {}", match bad.len() { 0 => "Nothing to change.".to_string(), 1 => "One thing to look at:".to_string(), n => format!("{n} things to look at:") })}</span></div>
                         <ul class="findings">
@@ -121,6 +121,12 @@ pub fn Finish(job: Memo<Option<Job>>) -> impl IntoView {
                                 <ul class="findings">{improved.into_iter().map(|t| view! { <li><span>{t}</span></li> }).collect_view()}</ul>
                             </details>
                         })}
+                        {(!measured.is_empty()).then(|| view! {
+                            <details class="took">
+                                <summary>"All measurements"</summary>
+                                <pre class="post table" tabindex="0">{measured}</pre>
+                            </details>
+                        })}
                     }.into_any()
                 }
             }}
@@ -134,7 +140,10 @@ pub fn Finish(job: Memo<Option<Job>>) -> impl IntoView {
             <div class="row"><Line label="Tags" value=ed.get("tags") set=Callback::new(move |v: String| ed.meta("tags", v.trim().to_string())) /><button class="second" on:click=move |_| { copy_text(&ed.get("tags").get_untracked()); ed.app.say("Tags copied.") }>"Copy"</button></div>
             <div class="label">"The whole description"</div>
             <pre class="post">{move || text.get()}</pre>
-            <button class="second" on:click=move |_| { copy_text(&text.get_untracked()); ed.app.say("Description copied.") }>"Copy the description"</button>
+            <div class="row tight">
+                <button class="second" on:click=move |_| { copy_text(&text.get_untracked()); ed.app.say("Description copied.") }>"Copy the description"</button>
+                <a class="second" href=ed.url("/subtitles/en/srt") download>"Download the English subtitles"</a>
+            </div>
         </div>
         <Languages busy=Signal::derive(busy) />
         {move || (!ready().is_empty()).then(|| view! { <Posts /> })}

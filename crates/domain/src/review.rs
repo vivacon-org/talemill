@@ -2,11 +2,11 @@
 use crate::ports::MediaFacts;
 use crate::script::Script;
 use crate::storyboard::{Aspect, Storyboard};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Check {
-    pub group: &'static str,
+    pub group: String,
     pub name: String,
     pub value: String,
     pub target: String,
@@ -17,7 +17,7 @@ pub struct Check {
     pub at: Option<f32>,
 }
 
-#[derive(Debug, Clone, Default, Serialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct Report {
     pub checks: Vec<Check>,
 }
@@ -33,8 +33,8 @@ impl Report {
         let w: f32 = self.checks.iter().map(|c| c.weight).sum();
         100.0 * self.checks.iter().map(|c| c.weight * c.score).sum::<f32>() / w.max(1.0)
     }
-    fn add(&mut self, group: &'static str, name: &str, value: String, target: &str, score: f32, weight: f32) {
-        self.checks.push(Check { group, name: name.into(), value, target: target.into(), score, weight, at: None });
+    fn add(&mut self, group: &str, name: &str, value: String, target: &str, score: f32, weight: f32) {
+        self.checks.push(Check { group: group.into(), name: name.into(), value, target: target.into(), score, weight, at: None });
     }
     /// The moment the last check is about.
     fn at(&mut self, t: Option<f32>) {
@@ -52,7 +52,7 @@ impl Report {
         for c in &self.checks {
             if c.group != last {
                 s += &format!("\n{}\n", c.group.to_uppercase());
-                last = c.group;
+                last = &c.group;
             }
             let mark = if c.score >= 0.99 { "ok  " } else if c.score > 0.0 { "look" } else { "FIX " };
             s += &format!("  {mark} {:<26} {:<34} target {}\n", c.name, c.value, c.target);

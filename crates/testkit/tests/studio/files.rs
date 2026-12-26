@@ -126,8 +126,6 @@ fn a_folder_has_the_same_files_in_the_place_that_people_know() {
     assert_eq!(on_disk(&k), Default::default(), "nothing goes past the store, and no work lies around");
 
     k.studio.files = std::sync::Arc::new(files_folder::Folder::new(k.studio.root.clone()));
-    // the listener looks for the storyboard in the other store: it hears what a test tells it
-    *k.listener.hears.lock().unwrap() = Some("Hello".into());
     make(&k);
     let near: Vec<String> = far.iter().map(|f| format!("{CHANNEL}/short/{f}")).collect();
     assert_eq!(on_disk(&k), (near, vec![], vec![]));

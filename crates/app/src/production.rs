@@ -30,17 +30,14 @@ fn done<T>(h: ScopedJoinHandle<'_, Result<T>>, what: &str) -> Result<T> {
 }
 
 impl Studio {
-    /// All files of a video in these formats, and a report for each. "scale": 1 for the real thing.
+    /// The films of a video in these formats and its thumbnails; answers a report for each film. "scale": 1 for the real thing.
     pub fn produce(&self, e: &Episode, b: &Storyboard, formats: &[Aspect], scale: f32, watch: &dyn Watch) -> Result<Vec<Report>> {
         let (inspector, room) = (&self.inspector(), self.workroom()?);
         let wav = &room.file("sound.wav");
         scope(|s| {
-            let papers = s.spawn(|| self.package(e, b));
+            let thumbnails = s.spawn(|| self.thumbnails(e, b));
             self.sound_to(b, wav)?;
-            let heard = s.spawn(|| {
-                self.files.put(&e.file("sound.wav"), wav)?;
-                inspector.heard(wav)
-            });
+            let heard = s.spawn(|| inspector.heard(wav));
             let mut films = vec![];
             for a in formats {
                 watch.drawing(*a)?;
@@ -50,16 +47,12 @@ impl Studio {
                     inspector.film(&film)
                 })));
             }
-            done(papers, "the packing")?;
+            done(thumbnails, "the thumbnails")?;
             watch.checking()?;
             let heard = done(heard, "the listener")?;
             films
                 .into_iter()
-                .map(|(a, facts)| {
-                    let r = inspector.judge(&e.script, b, a, &done(facts, "the measuring")?, heard.as_deref())?;
-                    self.keep_report(e, a, &r)?;
-                    Ok(r)
-                })
+                .map(|(a, facts)| inspector.judge(&e.script, b, a, &done(facts, "the measuring")?, heard.as_deref()))
                 .collect()
         })
     }

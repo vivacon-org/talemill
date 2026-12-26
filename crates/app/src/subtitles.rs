@@ -1,10 +1,14 @@
 //! Subtitles in other languages. A plug-in translates; plain code decides what is asked,
 //! checks every line, and asks again for the ones that are wrong. The result is kept beside the
 //! script in the database, one track for each language, and the user can change every line.
+use crate::publisher::captions;
 use crate::{Episode, Studio};
 use anyhow::{Context, Result, bail, ensure};
 use studio_domain::storyboard::Storyboard;
 use studio_domain::subtitle::{LANGUAGES, Language, Pair, Spoken, Track, in_language, language, mistakes, numbered, room, spoken, srt, subtitles};
+
+/// The language in which every story is told.
+pub const OWN: &str = "en";
 
 /// Lines that are asked for in one question.
 const BATCH: usize = 16;
@@ -161,6 +165,11 @@ impl Studio {
         Ok(srt(&subtitles(&spoken(b), &self.track(e, lang)?, lang)))
     }
 
+    /// The subtitle file in any language, also in the one in which the story is told.
+    pub fn srt(&self, e: &Episode, b: &Storyboard, code: &str) -> Result<String> {
+        if code == OWN { Ok(captions(b)) } else { self.srt_in(e, b, known(code)?) }
+    }
+
     /// The same video with the words in the picture in another language.
     pub fn board_in(&self, e: &Episode, b: &Storyboard, lang: &Language) -> Result<Storyboard> {
         ensure!(lang.drawable(), "the studio has no letters to draw {} into the picture; use the subtitle file", lang.english);
@@ -169,19 +178,15 @@ impl Studio {
         Ok(in_language(b, &self.track(e, lang)?, lang))
     }
 
-    /// Everything to upload in the other languages, next to the video. Without AI: it
-    /// uses only what is translated already.
-    pub fn package_languages(&self, e: &Episode, b: &Storyboard) -> Result<()> {
-        let names = |l: &Language| [format!("subtitles-{}.srt", l.code), format!("upload-{}.txt", l.code)].map(|f| e.file(&f));
-        let mut old: Vec<String> = self.files.list(&e.place)?.into_iter().map(|f| f.name).filter(|f| LANGUAGES.iter().any(|l| names(l).contains(f))).collect();
+    /// Everything to upload that is text, as (name of the file, what is in it): the story in its own
+    /// language and in all others. Without AI: it uses only what is translated already.
+    pub fn papers(&self, e: &Episode, b: &Storyboard) -> Result<Vec<(String, String)>> {
+        let mut all = vec![("captions.srt".to_string(), captions(b)), ("upload.txt".to_string(), self.publisher().upload_text(e, b))];
         for (lang, t, _) in self.tracks_of(&e.channel.id, &e.slug) {
-            let [words, upload] = names(lang);
-            self.files.write(&words, self.srt_in(e, b, lang)?.as_bytes())?;
-            self.files.write(&upload, format!("LANGUAGE\n{} ({})\n\nTITLE\n{}\n\nDESCRIPTION\n{}\n", lang.english, lang.tag, t.title.to, t.about.to).as_bytes())?;
-            old.retain(|f| *f != words && *f != upload);
+            all.push((format!("subtitles-{}.srt", lang.code), self.srt_in(e, b, lang)?));
+            all.push((format!("upload-{}.txt", lang.code), format!("LANGUAGE\n{} ({})\n\nTITLE\n{}\n\nDESCRIPTION\n{}\n", lang.english, lang.tag, t.title.to, t.about.to)));
         }
-        // a language that was taken away
-        old.iter().try_for_each(|f| self.files.remove(f))
+        Ok(all)
     }
 }
 
