@@ -3,10 +3,13 @@ use crate::api;
 use crate::channel::Settings;
 use crate::editor::Editor;
 use crate::home::Home;
+use crate::parts::{Dialog, Empty};
 use crate::plugs::PlugIns;
 use leptos::prelude::*;
 use leptos::task::spawn_local;
+use std::sync::Arc;
 use studio_api::{Boot, Job};
+use wasm_bindgen::JsCast;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Step {
@@ -43,7 +46,8 @@ impl Page {
             _ => Page::Start,
         }
     }
-    fn write(&self) -> String {
+    /// The address of this page, for links.
+    pub fn write(&self) -> String {
         match self {
             Page::Start => "#/".into(),
             Page::New => "#/new".into(),
@@ -61,36 +65,85 @@ impl Page {
     }
 }
 
+/// A message at the bottom of the page.
+#[derive(Clone)]
+pub struct Toast {
+    bad: bool,
+    text: String,
+    act: Option<Act>,
+}
+
+/// What can be done about a message: the words on the button, and the deed. The deed must not
+/// need anything of the page it comes from: that part of the page may be gone by then.
+type Act = (&'static str, Arc<dyn Fn() + Send + Sync>);
+
 /// What every page can reach.
 #[derive(Clone, Copy)]
 pub struct App {
     pub boot: RwSignal<Boot>,
     pub jobs: RwSignal<Vec<Job>>,
     pub page: RwSignal<Page>,
-    /// (is an error, sentence)
-    pub toast: RwSignal<Option<(bool, String)>>,
+    toast: RwSignal<Option<Toast>>,
+    /// Counts the messages, so that an old one does not take a new one away.
+    turn: StoredValue<u32>,
     /// An idea to put into the box of the home page.
     pub idea: RwSignal<String>,
     /// The address of the sound that is being tried out.
     pub hearing: RwSignal<String>,
+    /// The page has changes that nobody saved.
+    pub unsaved: RwSignal<bool>,
+    /// Where the user wants to go although something is not saved.
+    leave: RwSignal<Option<Page>>,
+    /// The studio does not answer.
+    lost: RwSignal<bool>,
+    /// Goes up when lists must be read again.
+    pub fresh: RwSignal<u32>,
 }
 
 impl App {
     pub fn go(self, p: Page) {
+        if self.unsaved.get_untracked() && self.page.with_untracked(|x| *x != p) {
+            self.leave.set(Some(p));
+        } else {
+            self.go_now(p);
+        }
+    }
+    /// Without asking whether something is not saved.
+    pub fn go_now(self, p: Page) {
+        self.unsaved.set(false);
+        self.leave.set(None);
+        // first the page: the new address must not look like somebody else's wish
+        self.page.set(p.clone());
         let _ = window().location().set_hash(&p.write());
-        self.page.set(p);
+    }
+    /// The words on the tab of the browser.
+    pub fn title(self, t: &str) {
+        document().set_title(&if t.is_empty() { "Video Studio".to_string() } else { format!("{t} \u{2013} Video Studio") });
     }
     pub fn say(self, t: impl Into<String>) {
-        self.show(false, t.into());
+        self.show(false, t.into(), None);
+    }
+    /// A message with a button, for example "Undo".
+    pub fn offer(self, t: impl Into<String>, button: &'static str, act: impl Fn() + Send + Sync + 'static) {
+        self.show(false, t.into(), Some((button, Arc::new(act))));
+    }
+    /// The offer is over, because something else happened since then.
+    pub fn withdraw(self) {
+        if self.toast.with_untracked(|t| t.as_ref().is_some_and(|t| t.act.is_some())) {
+            self.toast.set(None);
+        }
     }
     pub fn oops(self, t: impl Into<String>) {
-        self.show(true, t.into());
+        self.show(true, t.into(), None);
     }
-    fn show(self, bad: bool, t: String) {
-        self.toast.set(Some((bad, t.clone())));
+    fn show(self, bad: bool, text: String, act: Option<Act>) {
+        self.turn.update_value(|t| *t += 1);
+        let turn = self.turn.get_value();
+        let time = if bad || act.is_some() { 9000 } else { 3500 };
+        self.toast.set(Some(Toast { bad, text, act }));
         spawn_local(async move {
-            gloo_timers::future::TimeoutFuture::new(if bad { 9000 } else { 3500 }).await;
-            if self.toast.get_untracked().is_some_and(|x| x.1 == t) {
+            gloo_timers::future::TimeoutFuture::new(time).await;
+            if self.turn.get_value() == turn {
                 self.toast.set(None);
             }
         });
@@ -105,18 +158,60 @@ pub fn app() -> App {
     expect_context()
 }
 
-/// The picture of a character.
+/// The picture of a character. The number at the end goes up when they are drawn in another
+/// way, so that no browser shows an old one.
 pub fn portrait(kind: &str, with: &str, style: &str, size: u32) -> String {
-    format!("/api/portrait?kind={}&with={}&style={}&size={size}", api::enc(kind), api::enc(with), api::enc(style))
+    format!("/api/portrait?kind={}&with={}&style={}&size={size}&v=2", api::enc(kind), api::enc(with), api::enc(style))
+}
+
+/// Letters that can be read on a colour: dark ones or white ones.
+pub fn letters_on(hex: &str) -> &'static str {
+    let n = u32::from_str_radix(hex.trim_start_matches('#'), 16).unwrap_or(0xffffff);
+    let part = |shift: u32| {
+        let c = ((n >> shift) & 255) as f32 / 255.0;
+        if c <= 0.04045 { c / 12.92 } else { ((c + 0.055) / 1.055).powf(2.4) }
+    };
+    // at this brightness both have the same contrast
+    if 0.2126 * part(16) + 0.7152 * part(8) + 0.0722 * part(0) > 0.206 { "#2a1a33" } else { "#ffffff" }
+}
+
+/// Moves a list that scrolls so that the chosen thing in it can be seen. Only the list
+/// moves, never the page.
+pub fn in_sight(what: &'static str) {
+    request_animation_frame(move || {
+        let Some(e) = document().query_selector(what).ok().flatten() else { return };
+        let Some(list) = e.parent_element() else { return };
+        let (r, p) = (e.get_bounding_client_rect(), list.get_bounding_client_rect());
+        // to the middle, but only when a part of it is hidden
+        if r.left() < p.left() + 20.0 || r.right() > p.right() - 20.0 {
+            list.set_scroll_left(list.scroll_left() + (r.left() + r.width() / 2.0 - p.left() - p.width() / 2.0) as i32);
+        }
+        if r.top() < p.top() + 10.0 || r.bottom() > p.bottom() - 20.0 {
+            list.set_scroll_top(list.scroll_top() + (r.top() + r.height() / 2.0 - p.top() - p.height() / 2.0) as i32);
+        }
+    });
 }
 
 #[component]
 pub fn Shell() -> impl IntoView {
     let hash = move || window().location().hash().unwrap_or_default();
-    let app = App { boot: RwSignal::default(), jobs: RwSignal::default(), page: RwSignal::new(Page::read(&hash())), toast: RwSignal::new(None), hearing: RwSignal::default(), idea: RwSignal::default() };
+    let app = App {
+        boot: RwSignal::default(),
+        jobs: RwSignal::default(),
+        page: RwSignal::new(Page::read(&hash())),
+        toast: RwSignal::new(None),
+        turn: StoredValue::new(0),
+        hearing: RwSignal::default(),
+        idea: RwSignal::default(),
+        unsaved: RwSignal::new(false),
+        leave: RwSignal::new(None),
+        lost: RwSignal::new(false),
+        fresh: RwSignal::new(0),
+    };
     provide_context(app);
     let loaded = RwSignal::new(false);
-    let _ = window_event_listener(leptos::ev::hashchange, move |_| app.page.set(Page::read(&hash())));
+    // why the studio could not be opened
+    let failed = RwSignal::new(String::new());
     // go to the channel of last time
     let home = move || {
         let b = app.boot.get_untracked();
@@ -124,31 +219,73 @@ pub fn Shell() -> impl IntoView {
         let c = b.channels.iter().find(|c| Some(&c.id) == last.as_ref()).or(b.channels.first());
         app.go(c.map_or(Page::New, |c| Page::Home(c.id.clone())));
     };
-    spawn_local(async move {
-        match api::get::<Boot>("/api/boot").await {
-            Ok(b) => {
-                app.boot.set(b);
-                loaded.set(true);
-                if app.page.get_untracked() == Page::Start {
-                    home();
-                }
-            }
-            Err(e) => app.oops(e),
+    // the address was changed by a link, by hand or by the "back" of the browser
+    let _ = window_event_listener(leptos::ev::hashchange, move |_| {
+        let (to, at) = (Page::read(&hash()), app.page.get_untracked());
+        if to == at {
+            return;
+        }
+        if app.unsaved.get_untracked() {
+            let _ = window().location().set_hash(&at.write());
+            app.leave.set(Some(to));
+        } else if to == Page::Start && loaded.get_untracked() {
+            home();
+        } else {
+            app.page.set(to);
         }
     });
+    let _ = window_event_listener(leptos::ev::beforeunload, move |e| {
+        if app.unsaved.get_untracked() {
+            e.prevent_default();
+        }
+    });
+    let open = move || {
+        spawn_local(async move {
+            match api::get::<Boot>("/api/boot").await {
+                Ok(b) => {
+                    app.boot.set(b);
+                    failed.set(String::new());
+                    loaded.set(true);
+                    if app.page.get_untracked() == Page::Start {
+                        home();
+                    }
+                }
+                Err(e) => failed.set(e),
+            }
+        })
+    };
+    open();
     // the server answers as soon as a job changes
     spawn_local(async move {
-        let mut seen = 0u64;
+        let (mut seen, mut missed) = (0u64, 0u32);
         loop {
             match api::get::<(u64, Vec<Job>)>(&format!("/api/jobs?seen={seen}")).await {
                 Ok((v, jobs)) => {
                     seen = v;
+                    missed = 0;
+                    if app.lost.get_untracked() {
+                        app.lost.set(false);
+                        if loaded.get_untracked() {
+                            app.say("The studio is back.");
+                            app.fresh.update(|f| *f += 1);
+                        } else {
+                            open();
+                        }
+                    }
                     if app.jobs.with_untracked(|j| *j != jobs) {
                         app.jobs.set(jobs);
                     }
                     gloo_timers::future::TimeoutFuture::new(120).await;
                 }
-                Err(_) => gloo_timers::future::TimeoutFuture::new(2500).await,
+                Err(_) => {
+                    // a studio that was started again counts from the beginning
+                    seen = 0;
+                    missed += 1;
+                    if missed > 1 {
+                        app.lost.set(true);
+                    }
+                    gloo_timers::future::TimeoutFuture::new(1500).await;
+                }
             }
         }
     });
@@ -163,35 +300,52 @@ pub fn Shell() -> impl IntoView {
             let _ = s.set_item("channel", &c);
         }
     });
-    let color = move || {
+    Effect::new(move |_| {
+        current.track();
+        loaded.track();
+        in_sight(".channels .face.on");
+    });
+    let color = Memo::new(move |_| {
         let c = current.get().unwrap_or_default();
         app.boot.with(|b| b.channels.iter().find(|x| x.id == c).map_or("#ffc93c".to_string(), |c| format!("#{}", c.color)))
+    });
+    let skip = move |_| {
+        if let Some(m) = document().query_selector("main").ok().flatten().and_then(|m| m.dyn_into::<web_sys::HtmlElement>().ok()) {
+            let _ = m.focus();
+        }
     };
+    let here = move |on: bool| on.then_some("page");
     view! {
-        <div class="shell" style=("--c", color)>
+        <div class="shell" style=("--c", move || color.get()) style=("--on", move || letters_on(&color.get()))>
+            <button class="skip second" on:click=skip>"Skip the channels"</button>
             <nav class="rail" aria-label="Channels">
-                <div class="logo" title="Video Studio"><img src="/icon.svg" alt="" /></div>
-                {move || app.boot.with(|b| b.channels.iter().map(|c| {
-                    let (id, go) = (c.id.clone(), c.id.clone());
-                    let working = { let id = c.id.clone(); move || app.jobs.with(|j| j.iter().any(|j| !j.over && j.channel == id)) };
-                    view! {
-                        <button class="face" class:on=move || current.get().as_deref() == Some(&id) title=c.name.clone() style=format!("--c:#{}", c.color) on:click=move |_| app.go(Page::Home(go.clone()))>
-                            <span class="pic"><img src=portrait(&c.face, "", &c.style, 160) alt="" /></span>
-                            <span class="name">{c.name.clone()}</span>
-                            <i class="busy" class:hidden=move || !working()></i>
-                        </button>
-                    }
-                }).collect_view())}
-                <button class="face new" class:on=move || app.page.get() == Page::New title="New channel" on:click=move |_| app.go(Page::New)>
-                    <span class="pic">"+"</span>
-                    <span class="name">"New channel"</span>
-                </button>
-                <button class="face new" class:on=move || app.page.get() == Page::Plugs title="Plug-ins: who writes, translates and checks" on:click=move |_| app.go(Page::Plugs)>
-                    <span class="pic">"\u{2699}\u{fe0e}"</span>
-                    <span class="name">"Plug-ins"</span>
-                </button>
+                <div class="channels">
+                    {move || app.boot.with(|b| b.channels.iter().map(|c| {
+                        let id = StoredValue::new(c.id.clone());
+                        let working = move || app.jobs.with(|j| j.iter().any(|j| !j.over && j.channel == id.get_value()));
+                        let on = move || current.with(|x| x.as_deref() == Some(&id.get_value()));
+                        view! {
+                            <a class="face" class:on=on aria-current=move || here(on()) title=c.name.clone() style=format!("--c:#{}", c.color) href=Page::Home(c.id.clone()).write()>
+                                <span class="pic"><img src=portrait(&c.face, "", &c.style, 160) alt="" /></span>
+                                <span class="name">{c.name.clone()}</span>
+                                <i class="busy" class:hidden=move || !working() title="Making a video"></i>
+                            </a>
+                        }
+                    }).collect_view())}
+                </div>
+                <div class="fixed">
+                    <a class="face new" class:on=move || app.page.get() == Page::New aria-current=move || here(app.page.get() == Page::New) title="New channel" href=Page::New.write()>
+                        <span class="pic">"+"</span>
+                        <span class="name">"New channel"</span>
+                    </a>
+                    <a class="face new" class:on=move || app.page.get() == Page::Plugs aria-current=move || here(app.page.get() == Page::Plugs) title="Plug-ins: who writes, translates and checks" href=Page::Plugs.write()>
+                        <span class="pic">"\u{2699}\u{fe0e}"</span>
+                        <span class="name">"Plug-ins"</span>
+                    </a>
+                </div>
             </nav>
-            <main>
+            <main tabindex="-1">
+                {move || (app.lost.get() && loaded.get()).then(|| view! { <p class="lost" role="alert"><i class="turning"></i><span><b>"The studio does not answer."</b>" Is it still running? This page connects again by itself. Please do not change anything until then."</span></p> })}
                 {move || loaded.get().then(|| {
                     // only the part that names the page: a new step must not rebuild the editor
                     let place = Memo::new(move |_| match app.page.get() {
@@ -209,9 +363,30 @@ pub fn Shell() -> impl IntoView {
                         }}
                     }
                 })}
-                {move || (!loaded.get()).then(|| view! { <div class="wait">"Opening the studio\u{2026}"</div> })}
+                {move || (!loaded.get()).then(|| if failed.with(String::is_empty) {
+                    view! { <div class="wait">"Opening the studio\u{2026}"</div> }.into_any()
+                } else {
+                    view! { <Empty title="The studio could not be opened" text=failed.get() button="Try again" act=Callback::new(move |()| open()) /> }.into_any()
+                })}
             </main>
-            {move || app.toast.get().map(|(bad, t)| view! { <div class="toast" class:bad=bad role="status" on:click=move |_| app.toast.set(None)>{t}</div> })}
+            <div class="toasts" aria-live="polite">
+                {move || app.toast.get().map(|t| view! {
+                    <div class="toast" class:bad=t.bad role=if t.bad { "alert" } else { "status" }>
+                        <span>{t.text}</span>
+                        {t.act.map(|(name, act)| view! { <button class="act" on:click=move |_| { app.toast.set(None); act() }>{name}</button> })}
+                        <button class="round" title="Close" on:click=move |_| app.toast.set(None)>"\u{2715}"</button>
+                    </div>
+                })}
+            </div>
+            {move || app.leave.get().map(|to| view! {
+                <Dialog title="Leave without saving?" close=Callback::new(move |()| app.leave.set(None))>
+                    <p>"Your changes on this page are not saved yet."</p>
+                    <div class="go">
+                        <button class="big" on:click=move |_| app.leave.set(None)>"Stay here"</button>
+                        <button class="quiet danger" on:click=move |_| app.go_now(to.clone())>"Leave, forget the changes"</button>
+                    </div>
+                </Dialog>
+            })}
             <Hearing />
         </div>
     }

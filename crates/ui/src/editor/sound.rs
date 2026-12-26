@@ -5,6 +5,9 @@ use crate::parts::*;
 use leptos::prelude::*;
 use std::collections::BTreeSet;
 
+/// So many tunes are shown at first.
+const MANY: usize = 18;
+
 #[component]
 pub fn Sound(next: Callback<()>) -> impl IntoView {
     let ed = expect_context::<Ed>();
@@ -12,6 +15,17 @@ pub fn Sound(next: Callback<()>) -> impl IntoView {
     let moods: Vec<String> = tunes.with_value(|t| t.iter().flat_map(|t| t.tags.clone()).collect::<BTreeSet<_>>().into_iter().collect());
     let mood = RwSignal::new(String::new());
     let music = ed.get("music");
+    let find = RwSignal::new(String::new());
+    let all = RwSignal::new(false);
+    // what is used now comes first, but nothing jumps when another one is clicked
+    let first = RwSignal::new(music.get_untracked());
+    let list = Memo::new(move |_| {
+        let (m, q) = (mood.get(), find.get().trim().to_lowercase());
+        let mut v = tunes.get_value();
+        v.retain(|t| (m.is_empty() || t.tags.contains(&m)) && (q.is_empty() || t.title.to_lowercase().contains(&q) || t.tags.iter().any(|x| x.contains(&q))));
+        v.sort_by_key(|t| first.with(|f| t.id != *f));
+        v
+    });
     let level = move |k: &'static str| Signal::derive(move || ed.script.with(|s| s.get(k).parse::<f32>().unwrap_or(100.0)));
     let set = move |k: &'static str| Callback::new(move |v: f32| ed.meta(k, if (v - 100.0).abs() < 0.5 { String::new() } else { format!("{v:.0}") }));
     // what the plan uses, also when the script leaves it to the channel
@@ -29,22 +43,27 @@ pub fn Sound(next: Callback<()>) -> impl IntoView {
             <Slide label="Music" min=0.0 max=200.0 step=5.0 unit="%" value=level("music_level") set=set("music_level") />
             <Slide label="Sound effects" min=0.0 max=200.0 step=5.0 unit="%" value=level("sound_level") set=set("sound_level") />
             <Switch label="Quiet sounds of the place: waves, wind, birds, a street" on=Signal::derive(move || ed.get("ambience").get() == "yes") set=Callback::new(move |v: bool| ed.meta("ambience", if v { "yes".into() } else { String::new() })) />
-            <div class="chips">
-                <button class="chip" class:on=move || mood.get().is_empty() on:click=move |_| mood.set(String::new())>"All"</button>
-                {moods.into_iter().map(|m| { let (a, b) = (m.clone(), m.clone()); view! { <button class="chip" class:on=move || mood.get() == a on:click=move |_| mood.set(b.clone())>{m}</button> }}).collect_view()}
+            <div class="find">
+                <input type="search" aria-label="Look for music" placeholder="Look for music" prop:value=move || find.get() on:input=move |e| find.set(event_target_value(&e)) />
+                <div class="chips">
+                    <Chip on=Signal::derive(move || mood.get().is_empty()) pick=Callback::new(move |()| mood.set(String::new()))>"All"</Chip>
+                    {moods.into_iter().map(|m| { let (a, b) = (m.clone(), m.clone()); view! { <Chip on=Signal::derive(move || mood.get() == a) pick=Callback::new(move |()| mood.set(b.clone()))>{m}</Chip> }}).collect_view()}
+                </div>
             </div>
             <div class="tunes">
-                {move || tunes.get_value().into_iter().filter(|t| mood.get().is_empty() || t.tags.contains(&mood.get())).map(|t| {
+                {move || list.get().into_iter().take(if all.get() { usize::MAX } else { MANY }).map(|t| {
                     let (a, b) = (t.id.clone(), t.id.clone());
                     let url = StoredValue::new(format!("/api/music/{}", t.id));
                     view! {
                         <div class="voice" class:on=move || music.get() == a>
                             <button class="round" title="Listen" on:click=move |_| { ed.playing.set(false); ed.app.hear(url.get_value()) }>{move || if ed.app.hearing.get() == url.get_value() { "\u{25a0}" } else { "\u{25b6}" }}</button>
-                            <button class="pick" on:click=move |_| ed.meta("music", b.clone())><b>{t.title.clone()}</b><span>{format!("{} \u{00b7} {}", t.tags.join(", "), clock(t.seconds as f32))}</span></button>
+                            <button class="pick" aria-pressed={ let t = t.id.clone(); move || (music.get() == t).to_string() } on:click=move |_| ed.meta("music", b.clone())><b>{t.title.clone()}</b><span>{format!("{} \u{00b7} {}", t.tags.join(", "), clock(t.seconds as f32))}</span></button>
                         </div>
                     }
                 }).collect_view()}
             </div>
+            {move || (!all.get() && list.with(|l| l.len() > MANY)).then(|| view! { <button class="quiet" on:click=move |_| all.set(true)>{format!("Show all {} tunes", list.with(Vec::len))}</button> })}
+            {move || list.with(Vec::is_empty).then(|| view! { <p class="hint">"No music fits these words."</p> })}
         </div>
         <div class="go"><span class="grow"></span><button class="big" on:click=move |_| next.run(())>"Next: the style"</button></div>
     }

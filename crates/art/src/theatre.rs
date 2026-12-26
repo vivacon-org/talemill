@@ -1253,7 +1253,7 @@ impl Artist for Theatre {
         let mut tiny = surfaces::raster(&info, None, None).context("surface")?;
         let g = self.pen(tiny.canvas(), &look, 1.3);
         let e = self.extent(&g, kind, &s, 700.0).with_outset((24.0, 24.0));
-        let e = if kind == "person" { { let w = if matches!(s.s("pose", ""), "" | "stand" | "hips" | "cheer" | "panic" | "salute" | "think" | "facepalm" | "cross" | "drink" | "sit" | "strut") { 130.0 } else { 225.0 }; Rect::from_ltrb(-w, if s.has("hat") { -590.0 } else { -520.0 }, w, 40.0) } } else { e };
+        let e = if kind == "person" { { let w = if matches!(s.s("pose", ""), "" | "stand" | "hips" | "cheer" | "panic" | "salute" | "think" | "facepalm" | "cross" | "drink" | "sit" | "strut") { if s.has("hat") { 175.0 } else { 130.0 } } else { 225.0 }; let w = if look.chibi { w + 45.0 } else { w }; Rect::from_ltrb(-w, if s.has("hat") { -590.0 } else { -520.0 }, w, 40.0) } } else { e };
         let scale = size as f32 / e.width().max(e.height());
         let paper = raster::Paper { edge: style.edge, color: look.edge, shadow: (6.0, 8.0, 5.0, 0.28 * style.shadow) };
         let cel = self.paint(e, scale, |c| self.draw_kind(&self.pen(c, &look, 1.3), kind, &s, 700.0), Some(&paper)).context("picture")?;

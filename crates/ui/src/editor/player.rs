@@ -218,14 +218,25 @@ pub fn Player() -> impl IntoView {
             return;
         }
         let tall = !ed.wide.get_untracked();
+        // from near, the same way on the screen is a shorter way on the stage
+        let t = ed.t.get_untracked();
+        let (follows, near) = ed.plan.with_untracked(|p| {
+            let (whom, near) = p.board.scenes.iter().rev().find(|s| s.start <= t).map_or((None, 1.0), |s| s.camera_at(t));
+            (whom == Some(id.as_str()), near.max(0.2))
+        });
+        let wide = spots.with_untracked(|s| s.iter().find(|s| s.id == id).map_or(0.0, |s| (s.x1 - s.x0) / near));
         let (scene, here) = (ed.scene.get_untracked(), ed.here.get_untracked());
         let was = untrack(|| super::words::on_stage(ed)).into_iter().find(|x| x.0 == id);
+        let card = was.as_ref().is_some_and(|w| catalog::CARDS.iter().any(|c| c.0 == w.1) || w.2.contains_key("on"));
+        if follows && !card {
+            ed.app.say("The camera follows it here, so it stays in the middle. You see the new place when the camera goes back.");
+        }
         ed.change(|s| {
             let Some(sc) = s.scenes.get_mut(scene) else { return };
-            let card = was.as_ref().is_some_and(|w| catalog::CARDS.iter().any(|c| c.0 == w.1) || w.2.contains_key("on"));
             // who can stand stays on the ground, unless it is really lifted
             let alive = was.as_ref().is_some_and(|w| matches!(w.1.as_str(), "person" | "crowd") || catalog::ANIMALS.iter().any(|a| a.0 == w.1));
             let snap = if alive { 150.0 } else { 45.0 };
+            let to = |from: &str| catalog::moved(tall, from, dx / near, dy / near, snap, if alive { 0.0 } else { wide });
             let shift = |a: &mut studio_api::domain::script::Args| {
                 for (k, d) in [("dx", dx), ("dy", dy)] {
                     let v = a.get(k).and_then(|v| v.parse::<f32>().ok()).unwrap_or(0.0) + d;
@@ -237,13 +248,13 @@ pub fn Player() -> impl IntoView {
                 edit::adjust(sc, Moment::Start, &id, shift);
             } else if here == Moment::Start || entered {
                 edit::adjust(sc, here, &id, |a| {
-                    let at = catalog::moved(tall, a.get("at").map_or("c", String::as_str), dx, dy, snap);
+                    let at = to(a.get("at").map_or("c", String::as_str));
                     a.insert("at".into(), at);
                 });
             } else {
                 // later in the scene it goes there at this word
                 let from = was.as_ref().and_then(|w| w.2.get("to").or(w.2.get("at"))).cloned().unwrap_or("c".into());
-                edit::adjust(sc, here, &id, |a| drop(a.insert("to".into(), catalog::moved(tall, &from, dx, dy, snap))));
+                edit::adjust(sc, here, &id, |a| drop(a.insert("to".into(), to(&from))));
             }
         });
     };
@@ -306,12 +317,12 @@ pub fn Player() -> impl IntoView {
                 {move || waiting.get().then(|| view! { <div class="soon">"One moment\u{2026}"</div> })}
             </div>
             <div class="controls">
-                <button class="play" title="Play or stop (space)" on:click=move |_| ed.playing.update(|p| *p = !*p)>{move || if ed.playing.get() { "\u{275a}\u{275a}" } else { "\u{25b6}" }}</button>
+                <button class="play" title="Play or stop (space bar)" on:click=move |_| ed.playing.update(|p| *p = !*p)>{move || if ed.playing.get() { "\u{275a}\u{275a}" } else { "\u{25b6}" }}</button>
                 <span class="time">{move || format!("{} / {}", clock(ed.t.get()), clock(ed.plan.with(|p| p.board.duration)))}</span>
                 <span class="grow"></span>
                 <div class="flip">
-                    <button class:on=move || !ed.wide.get() title="Tall" on:click=move |_| { ed.playing.set(false); ed.wide.set(false) }><i class="shape tall"></i></button>
-                    <button class:on=move || ed.wide.get() title="Wide" on:click=move |_| { ed.playing.set(false); ed.wide.set(true) }><i class="shape wide"></i></button>
+                    <button class:on=move || !ed.wide.get() aria-pressed=move || (!ed.wide.get()).to_string() title="Tall: Shorts, TikTok, Reels" on:click=move |_| { ed.playing.set(false); ed.wide.set(false) }><i class="shape tall"></i></button>
+                    <button class:on=move || ed.wide.get() aria-pressed=move || ed.wide.get().to_string() title="Wide: YouTube" on:click=move |_| { ed.playing.set(false); ed.wide.set(true) }><i class="shape wide"></i></button>
                 </div>
             </div>
             <input class="scrub" type="range" min="0" step="0.04" aria-label="Time" prop:max=move || ed.plan.with(|p| p.board.duration).to_string() prop:value=move || ed.t.get().to_string()

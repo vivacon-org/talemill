@@ -14,5 +14,8 @@ mod variety;
 
 fn main() {
     console_error_panic_hook::set_once();
+    if let Some(s) = leptos::prelude::document().get_element_by_id("splash") {
+        s.remove();
+    }
     leptos::mount::mount_to_body(app::Shell);
 }

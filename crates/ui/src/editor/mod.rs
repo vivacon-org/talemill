@@ -15,7 +15,7 @@ mod words;
 use crate::api;
 use crate::app::{App, Page, STEPS, Step, app};
 use crate::home::{Steps, stop};
-use crate::parts::clock;
+use crate::parts::{Empty, clock, window_open};
 use leptos::prelude::*;
 use leptos::task::spawn_local;
 use studio_api::domain::edit::Moment;
@@ -41,6 +41,8 @@ pub struct Ed {
     /// The thing the user chose.
     pub thing: RwSignal<Option<String>>,
     pub saving: RwSignal<bool>,
+    /// The last change did not reach the studio.
+    failed: RwSignal<bool>,
     pub warnings: RwSignal<Vec<String>>,
     past: RwSignal<Vec<Script>>,
     future: RwSignal<Vec<Script>>,
@@ -72,6 +74,7 @@ impl Ed {
         });
         self.future.update(Vec::clear);
         self.script.set(new);
+        self.app.withdraw();
         self.save();
     }
     pub fn meta(self, key: &'static str, v: String) {
@@ -86,7 +89,9 @@ impl Ed {
     pub fn get(self, key: &'static str) -> Signal<String> {
         Signal::derive(move || self.script.with(|s| s.get(key).to_string()))
     }
-    fn undo(self) {
+    pub fn undo(self) {
+        self.app.withdraw();
+        // nothing to do, also when this editor is closed already
         if let Some(s) = self.past.try_update(Vec::pop).flatten() {
             self.future.update(|f| f.push(self.script.get_untracked()));
             self.script.set(s);
@@ -124,14 +129,16 @@ impl Ed {
         self.saving.set(true);
         spawn_local(async move {
             gloo_timers::future::TimeoutFuture::new(160).await;
-            if turn != self.turn.get_value() {
+            if self.turn.try_get_value() != Some(turn) {
                 return;
             }
             let r = api::put::<Plan>(&self.url(""), &self.script.get_untracked()).await;
-            if turn != self.turn.get_value() {
+            if self.turn.try_get_value() != Some(turn) {
                 return;
             }
             self.saving.set(false);
+            let again = self.failed.get_untracked();
+            self.failed.set(r.is_err());
             match r {
                 Ok(p) => {
                     self.plan.set(p);
@@ -140,7 +147,19 @@ impl Ed {
                         self.show();
                     }
                 }
-                Err(e) => self.app.oops(e),
+                Err(e) => {
+                    let gone = e == api::GONE;
+                    // once is enough; the sign at the top stays
+                    if !(gone && again) {
+                        self.app.oops(e);
+                    }
+                    if gone {
+                        gloo_timers::future::TimeoutFuture::new(3000).await;
+                        if self.turn.try_get_value() == Some(turn) {
+                            self.save();
+                        }
+                    }
+                }
             }
         });
     }
@@ -247,6 +266,7 @@ pub fn Editor(channel: String, slug: String) -> impl IntoView {
         here: RwSignal::new(Moment::Start),
         thing: RwSignal::new(None),
         saving: RwSignal::new(false),
+        failed: RwSignal::new(false),
         warnings: RwSignal::default(),
         past: RwSignal::default(),
         future: RwSignal::default(),
@@ -259,6 +279,10 @@ pub fn Editor(channel: String, slug: String) -> impl IntoView {
         spawn_local(async move {
             match api::get::<Video>(&ed.url("")).await {
                 Ok(v) => {
+                    // the user may have left in the meantime
+                    if ready.try_get_untracked().is_none() {
+                        return;
+                    }
                     ed.warnings.set(v.warnings);
                     if let Some(s) = v.script {
                         ed.wide.set(s.get("formats") == "wide");
@@ -268,7 +292,7 @@ pub fn Editor(channel: String, slug: String) -> impl IntoView {
                     }
                     failed.set(String::new());
                 }
-                Err(e) => failed.set(e),
+                Err(e) => { failed.try_set(e); }
             }
         })
     };
@@ -288,8 +312,9 @@ pub fn Editor(channel: String, slug: String) -> impl IntoView {
     });
     let keys = window_event_listener(leptos::ev::keydown, move |e| {
         use wasm_bindgen::JsCast;
-        let typing = e.target().and_then(|t| t.dyn_into::<web_sys::Element>().ok()).is_some_and(|t| matches!(t.tag_name().as_str(), "INPUT" | "TEXTAREA" | "SELECT"));
-        if typing {
+        let at = e.target().and_then(|t| t.dyn_into::<web_sys::Element>().ok());
+        let is = |what: &str| at.as_ref().is_some_and(|t| t.matches(what).unwrap_or(false));
+        if window_open() || is("input:not([type=range]), textarea, select") {
             return;
         }
         match e.key().as_str() {
@@ -297,31 +322,59 @@ pub fn Editor(channel: String, slug: String) -> impl IntoView {
                 e.prevent_default();
                 if e.shift_key() { ed.redo() } else { ed.undo() }
             }
-            " " => {
+            // a button that was reached with the keyboard is pressed with the space bar
+            " " if !is("button:focus-visible, a:focus-visible, summary:focus-visible") => {
                 e.prevent_default();
                 ed.playing.update(|p| *p = !*p);
             }
             _ => {}
         }
     });
-    on_cleanup(move || keys.remove());
+    let leaving = window_event_listener(leptos::ev::beforeunload, move |e| {
+        if ed.saving.get_untracked() || ed.failed.get_untracked() {
+            e.prevent_default();
+        }
+    });
+    on_cleanup(move || {
+        keys.remove();
+        leaving.remove();
+    });
+    // the studio is back: what it missed is sent again
+    Effect::new(move |before: Option<u32>| {
+        let now = app.fresh.get();
+        if before.is_some_and(|b| b != now) && ed.failed.get_untracked() {
+            ed.save();
+        }
+        now
+    });
+    let title = ed.get("title");
+    let known = StoredValue::new(slug.replace('-', " "));
+    Effect::new(move |_| app.title(&Some(title.get()).filter(|t| !t.is_empty()).unwrap_or_else(|| known.get_value())));
     let step = Memo::new(move |_| match app.page.get() {
         Page::Video(_, _, s) => s,
         _ => Step::Story,
     });
-    let back = channel.clone();
+    let back = Page::Home(channel.clone()).write();
     let (c, v) = (StoredValue::new(channel), StoredValue::new(slug));
     let go = move |s: Step| app.go(Page::Video(c.get_value(), v.get_value(), s));
     let running = Memo::new(move |_| job.get().filter(|j| !j.over));
+    let missing = move || !ready.get() && !failed.with(String::is_empty) && job.with(Option::is_none);
     view! {
         <div class="editor">
-            <header class="bar">
-                <button class="round" title="Back to all videos" on:click=move |_| app.go(Page::Home(back.clone()))>"\u{2190}"</button>
+            <header class="bar" class:alone=missing>
+                <a class="round" title="Back to all videos" href=back>"\u{2190}"</a>
+                {move || ready.get().then(|| view! { <h1 class="unseen">{move || title.get()}</h1> })}
                 <input class="name" type="text" aria-label="Title" prop:value=move || ed.get("title").get() on:change=move |e| ed.meta("title", event_target_value(&e).trim().to_string()) on:keydown=|e| if e.key() == "Enter" { crate::parts::blur(&e) } />
-                <ol class="path">
-                    {STEPS.iter().enumerate().map(|(i, (s, _, name))| view! { <li><button class:on=move || step.get() == *s on:click=move |_| go(*s)><i>{i + 1}</i>{*name}</button></li> }).collect_view()}
-                </ol>
-                <span class="saved" class:busy=move || ed.saving.get()>{move || if ed.saving.get() { "Saving\u{2026}" } else { "Saved" }}</span>
+                <nav aria-label="Steps">
+                    <ol class="path">
+                        {STEPS.iter().enumerate().map(|(i, (s, _, name))| view! { <li><button class:on=move || step.get() == *s aria-current=move || (step.get() == *s).then_some("step") on:click=move |_| go(*s)><i>{i + 1}</i><span>{*name}</span></button></li> }).collect_view()}
+                    </ol>
+                </nav>
+                {move || if ed.failed.get() && !ed.saving.get() {
+                    view! { <button class="saved bad" title="The last change is only on this page" on:click=move |_| ed.save()>"Not saved. Try again"</button> }.into_any()
+                } else {
+                    view! { <span class="saved" class:busy=move || ed.saving.get()>{move || if ed.saving.get() { "Saving\u{2026}" } else { "Saved" }}</span> }.into_any()
+                }}
                 <button class="round" title="Undo (\u{2318}Z)" disabled=move || ed.past.with(Vec::is_empty) on:click=move |_| ed.undo()>"\u{21ba}"</button>
                 <button class="round" title="Redo (\u{21e7}\u{2318}Z)" disabled=move || ed.future.with(Vec::is_empty) on:click=move |_| ed.redo()>"\u{21bb}"</button>
             </header>
@@ -341,6 +394,8 @@ pub fn Editor(channel: String, slug: String) -> impl IntoView {
                         </section>
                     </div>
                 }.into_any()
+            } else if missing() {
+                view! { <Empty title="This video cannot be opened" text=failed.get() button="Back to all videos" act=Callback::new(move |()| app.go(Page::Home(c.get_value()))) /> }.into_any()
             } else {
                 let stopped = job.get().filter(|j| j.over && !j.error.is_empty());
                 let home = c.get_value();

@@ -13,6 +13,9 @@ studio is closed or with `sqlite3 data/studio.db "VACUUM INTO 'copy.db'"`.
 | `numbers` | one post on one day | totals, not what was new that day; NULL = not known |
 | `results` | a view: every post with its newest numbers | `days` = how long it had been online by then |
 
+A video in the trash takes its posts off the page, but not out of the database; when the video
+comes back, they do too.
+
 Which look works? Compare posts of the same age:
 
 ```sql

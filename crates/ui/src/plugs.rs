@@ -75,6 +75,7 @@ impl Bench {
 #[component]
 pub fn PlugIns() -> impl IntoView {
     let app = app();
+    app.title("Plug-ins");
     let b = Bench { parts: RwSignal::default(), busy: RwSignal::new(false), tests: RwSignal::default() };
     spawn_local(async move {
         match api::get::<Vec<Part>>("/api/plugs").await {
@@ -143,7 +144,7 @@ fn Row(part: Part, b: Bench) -> impl IntoView {
     view! {
         <section class="panel line">
             <div>
-                <h3>{part.name.clone()}{used.clone().map(|p| view! { <Badges plug=p /> })}</h3>
+                <h2>{part.name.clone()}{used.clone().map(|p| view! { <Badges plug=p /> })}</h2>
                 <p class="hint">{part.about.clone()}</p>
                 {used.clone().map(|p| view! { <Problem plug=p b=b /> })}
             </div>

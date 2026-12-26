@@ -3,11 +3,16 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#2a1a33" />
     <title>Video Studio</title>
     <link data-trunk rel="icon" href="icon.svg" />
     <link data-trunk rel="copy-file" href="icon.svg" />
     <link data-trunk rel="css" href="style.css" />
-    <link data-trunk rel="rust" data-wasm-opt="z" />
+    <link data-trunk rel="rust" data-wasm-opt="z" data-integrity="none" />
   </head>
-  <body></body>
+  <body>
+    <!-- until the program of the page is there -->
+    <div id="splash"><img src="/icon.svg" alt="" width="72" height="72" /><p>Opening the studio…</p></div>
+    <noscript>The studio needs JavaScript and WebAssembly. Please switch them on for this page.</noscript>
+  </body>
 </html>

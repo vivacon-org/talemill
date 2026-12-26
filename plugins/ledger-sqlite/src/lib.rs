@@ -215,6 +215,12 @@ impl Ledger for Sqlite {
         self.db().execute("UPDATE posts SET removed_at = unixepoch() WHERE channel = ?1 AND slug = ?2 AND removed_at IS NULL", [channel, slug])?;
         Ok(())
     }
+
+    fn video_back(&self, channel: &str, slug: &str, when: u64) -> Result<()> {
+        // moving the films may take a moment; posts of an older video with this name stay away
+        self.db().execute("UPDATE posts SET removed_at = NULL WHERE channel = ?1 AND slug = ?2 AND removed_at BETWEEN ?3 AND ?3 + 60", params![channel, slug, when as i64])?;
+        Ok(())
+    }
 }
 
 #[cfg(test)]
@@ -334,6 +340,19 @@ mod tests {
         assert!(l.posted("c").unwrap().is_empty() && l.posts("c", "v").unwrap().is_empty());
         let n: i64 = l.db().query_row("SELECT count(*) FROM results", [], |r| r.get(0)).unwrap();
         assert_eq!(n, 1, "its numbers still count");
+    }
+
+    #[test]
+    fn a_video_from_the_trash_gets_its_posts_back() {
+        let r = Room::new("back");
+        let l = r.open();
+        l.add_post(&at("https://youtu.be/abc")).unwrap();
+        l.video_removed("c", "v").unwrap();
+        let when: i64 = l.db().query_row("SELECT removed_at FROM posts", [], |r| r.get(0)).unwrap();
+        l.video_back("c", "v", when as u64 - 500).unwrap();
+        assert!(l.posted("c").unwrap().is_empty(), "that was another video with this name");
+        l.video_back("c", "v", when as u64 - 1).unwrap();
+        assert_eq!(l.posted("c").unwrap(), ["v"]);
     }
 
     #[test]

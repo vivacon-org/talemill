@@ -51,6 +51,9 @@ pub struct Card {
     /// Changes when the picture changes, so the browser loads it again.
     pub stamp: u64,
     pub published: bool,
+    /// Why it cannot be opened; empty = it can.
+    #[serde(default)]
+    pub broken: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

@@ -23,7 +23,7 @@ js-sys = "0.3"
 version = "0.3"
 features = [
     "Blob", "BlobPropertyBag", "CanvasRenderingContext2d", "Clipboard", "Document", "DomRect", "Element", "Event", "EventTarget", "File", "FileList", "HashChangeEvent", "HtmlAudioElement", "HtmlCanvasElement", "HtmlElement",
-    "HtmlImageElement", "HtmlInputElement", "HtmlMediaElement", "HtmlTextAreaElement", "ImageBitmap", "KeyboardEvent", "Location", "MouseEvent", "Navigator", "PointerEvent", "ScrollIntoViewOptions", "Storage", "Url", "Window",
+    "HtmlImageElement", "HtmlInputElement", "HtmlMediaElement", "HtmlTextAreaElement", "ImageBitmap", "KeyboardEvent", "Location", "MouseEvent", "Navigator", "Node", "NodeList", "PointerEvent", "Storage", "Url", "Window",
 ]
 
 [profile.release]

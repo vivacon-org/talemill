@@ -5,7 +5,7 @@ use crate::parts::*;
 use leptos::prelude::*;
 use leptos::task::spawn_local;
 use studio_api::domain::subtitle::{LANGUAGES, language};
-use studio_api::{Job, NewLine, SubLine, Subtitles};
+use studio_api::{Job, NewLine, Part, SubLine, Subtitles};
 
 #[component]
 pub fn Languages(busy: Signal<bool>) -> impl IntoView {
@@ -26,6 +26,17 @@ pub fn Languages(busy: Signal<bool>) -> impl IntoView {
         drop(key.get());
         load();
     });
+    // the language that the user is asked about, and who would translate
+    let sure = RwSignal::new(None::<String>);
+    let who = RwSignal::new(None::<(String, bool, String)>);
+    let ask = move |code: &str| {
+        sure.set(Some(code.into()));
+        spawn_local(async move {
+            if let Ok(p) = api::get::<Vec<Part>>("/api/plugs").await {
+                who.try_set(translator(&p));
+            }
+        });
+    };
     let url = move |code: &str| ed.url(&format!("/subtitles/{code}"));
     let translate = move |code: String| {
         working.set(Some(code.clone()));
@@ -83,13 +94,23 @@ pub fn Languages(busy: Signal<bool>) -> impl IntoView {
                     };
                     view! {
                         <button class="chip" class:on=move || shown.get().as_deref() == Some(l.code) class:have=move || has(l.code) title=l.english disabled=move || working.get().is_some()
-                            on:click=move |_| if has(l.code) { shown.update(|s| *s = if s.as_deref() == Some(l.code) { None } else { Some(l.code.into()) }) } else { translate(l.code.into()) }>
-                            {l.name}<small>{state}</small>
+                            aria-expanded=move || has(l.code).then(|| (shown.get().as_deref() == Some(l.code)).to_string())
+                            on:click=move |_| if has(l.code) { shown.update(|s| *s = if s.as_deref() == Some(l.code) { None } else { Some(l.code.into()) }) } else { ask(l.code) }>
+                            {l.name}
+                            {move || { let s = state(); (!s.is_empty()).then(|| view! { <small>{s}</small> }) }}
                         </button>
                     }
                 }).collect_view()}
             </div>
-            {move || working.get().and_then(|c| language(&c)).map(|l| view! { <p class="busy">{format!("Translating into {}. A model on this computer needs a minute or two.", l.english)}</p> })}
+            {move || working.get().and_then(|c| language(&c)).map(|l| view! { <p class="busy">{format!("Translating into {}. {}", l.english, if who.with(|w| w.as_ref().is_some_and(|w| w.1)) { "This takes a moment." } else { "A model on this computer needs a minute or two." })}</p> })}
+            {move || sure.get().and_then(|code| language(&code)).map(|l| view! {
+                <Sure title=format!("Translate into {}?", l.english) yes="Translate" close=Callback::new(move |()| sure.set(None)) act=Callback::new(move |()| translate(l.code.into()))
+                    text=Signal::derive(move || match who.get() {
+                        Some((name, true, cost)) => format!("{name} translates every line over the internet ({cost}). You can correct each line afterwards."),
+                        Some((name, false, _)) => format!("{name} translates every line on this computer. That needs a minute or two. You can correct each line afterwards."),
+                        None => "Every line is translated. You can correct each one afterwards.".into(),
+                    }) />
+            })}
             {move || {
                 let code = shown.get()?;
                 let s = all.with(|a| a.iter().find(|s| s.code == code).cloned())?;
@@ -121,6 +142,16 @@ pub fn Languages(busy: Signal<bool>) -> impl IntoView {
             }}
         </div>
     }
+}
+
+/// Who translates: the name, whether over the internet, and what it costs.
+fn translator(parts: &[Part]) -> Option<(String, bool, String)> {
+    let of = |id: &str| parts.iter().find(|p| p.id == id);
+    let mut p = of("translator")?;
+    if p.chosen == "same" {
+        p = of("writer")?;
+    }
+    p.plugs.iter().find(|x| x.id == p.chosen).map(|x| (x.name.clone(), x.online, x.cost.clone()))
 }
 
 /// English on the left, the other language on the right, ready to be changed.

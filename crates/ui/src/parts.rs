@@ -1,26 +1,159 @@
 //! Small building blocks used on every page.
 use leptos::prelude::*;
+use std::cell::RefCell;
 use studio_api::domain::catalog::Named;
 use wasm_bindgen::JsCast;
 
-/// A window over the page. Escape or a click beside it closes it.
+thread_local! {
+    /// The windows that are open, the newest last. Only that one listens to the keys.
+    static OPEN: RefCell<Vec<u32>> = const { RefCell::new(Vec::new()) };
+}
+
+const REACH: &str = "button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea, a[href], summary";
+
+/// A window is open: the keys belong to it, not to the page.
+pub fn window_open() -> bool {
+    OPEN.with_borrow(|o| !o.is_empty())
+}
+
+fn active() -> Option<web_sys::HtmlElement> {
+    document().active_element().and_then(|e| e.dyn_into().ok())
+}
+
+/// What can be reached with the Tab key inside of something.
+fn reachable(root: &web_sys::Element) -> Vec<web_sys::HtmlElement> {
+    let Ok(l) = root.query_selector_all(REACH) else { return vec![] };
+    (0..l.length()).filter_map(|i| l.item(i)?.dyn_into::<web_sys::HtmlElement>().ok()).filter(|e| e.offset_parent().is_some()).collect()
+}
+
+/// A window over the page. Escape or a click beside it closes it. The keyboard stays inside
+/// and goes back to where it was.
 #[component]
 pub fn Dialog(#[prop(into)] title: String, close: Callback<()>, #[prop(optional)] wide: bool, children: Children) -> impl IntoView {
+    let root = NodeRef::<leptos::html::Section>::new();
+    let before = StoredValue::new_local(active());
+    let me = OPEN.with_borrow_mut(|o| {
+        let me = o.last().map_or(1, |l| l + 1);
+        o.push(me);
+        me
+    });
+    let page = document().document_element();
+    if let Some(p) = &page {
+        let _ = p.class_list().add_1("held");
+    }
+    Effect::new(move |_| {
+        if root.get().is_none() {
+            return;
+        }
+        request_animation_frame(move || {
+            let Some(r) = root.try_get_untracked().flatten() else { return };
+            // a box to type in first; else the window itself, so that no button looks chosen
+            let first = r.query_selector(".body input[type=search], .body input[type=text], .body textarea").ok().flatten().and_then(|e| e.dyn_into::<web_sys::HtmlElement>().ok());
+            let _ = first.unwrap_or_else(|| (*r).clone().unchecked_into()).focus();
+        });
+    });
     let keys = window_event_listener(leptos::ev::keydown, move |e| {
-        if e.key() == "Escape" {
-            close.run(());
+        if OPEN.with_borrow(|o| o.last() != Some(&me)) {
+            return;
+        }
+        match e.key().as_str() {
+            "Escape" => close.run(()),
+            "Tab" => {
+                let Some(r) = root.get_untracked() else { return };
+                let (all, now) = (reachable(&r), active());
+                let (Some(first), Some(last)) = (all.first(), all.last()) else { return };
+                let outside = !now.as_ref().is_some_and(|n| r.contains(Some(n)));
+                let to = if e.shift_key() && (outside || now.as_ref() == Some(first) || now.as_ref() == Some(&r)) {
+                    last
+                } else if !e.shift_key() && (outside || now.as_ref() == Some(last)) {
+                    first
+                } else {
+                    return;
+                };
+                e.prevent_default();
+                let _ = to.focus();
+            }
+            _ => {}
         }
     });
-    on_cleanup(move || keys.remove());
+    on_cleanup(move || {
+        keys.remove();
+        OPEN.with_borrow_mut(|o| o.retain(|x| *x != me));
+        if !window_open() {
+            if let Some(p) = document().document_element() {
+                let _ = p.class_list().remove_1("held");
+            }
+        }
+        if let Some(b) = before.try_get_value().flatten() {
+            let _ = b.focus();
+        }
+    });
+    let name = format!("window-{me}");
     view! {
         <div class="veil" on:pointerdown=move |_| close.run(())>
-            <section class="dialog" class:wide=wide role="dialog" aria-modal="true" on:pointerdown=|e| e.stop_propagation()>
+            <section class="dialog" class:wide=wide role="dialog" aria-modal="true" aria-labelledby=name.clone() tabindex="-1" node_ref=root on:pointerdown=|e| e.stop_propagation()>
                 <header>
-                    <h2>{title}</h2>
+                    <h2 id=name.clone()>{title}</h2>
                     <button class="round" title="Close" on:click=move |_| close.run(())>"\u{2715}"</button>
                 </header>
                 <div class="body">{children()}</div>
             </section>
+        </div>
+    }
+}
+
+/// Asks before something that costs, or that cannot be undone.
+#[component]
+pub fn Sure(#[prop(into)] title: String, #[prop(into)] text: Signal<String>, #[prop(into)] yes: String, close: Callback<()>, act: Callback<()>) -> impl IntoView {
+    view! {
+        <Dialog title=title close=close>
+            <p>{move || text.get()}</p>
+            <div class="go">
+                <button class="big" on:click=move |_| { close.run(()); act.run(()) }>{yes}</button>
+                <button class="second" on:click=move |_| close.run(())>"No"</button>
+            </div>
+        </Dialog>
+    }
+}
+
+/// A button with three dots that opens a short list. It closes with Escape, with a click
+/// elsewhere, and when something was chosen.
+#[component]
+pub fn Menu(#[prop(into)] label: String, children: ChildrenFn) -> impl IntoView {
+    let open = RwSignal::new(false);
+    let root = NodeRef::<leptos::html::Div>::new();
+    let inside = move |t: Option<web_sys::EventTarget>| t.and_then(|t| t.dyn_into::<web_sys::Node>().ok()).is_some_and(|n| root.get_untracked().is_some_and(|r| r.contains(Some(&n))));
+    let down = window_event_listener(leptos::ev::pointerdown, move |e| if open.get_untracked() && !inside(e.target()) { open.set(false) });
+    let keys = window_event_listener(leptos::ev::keydown, move |e| {
+        if e.key() == "Escape" && open.get_untracked() {
+            open.set(false);
+            if let Some(b) = root.get_untracked().and_then(|r| reachable(&r).into_iter().next()) {
+                let _ = b.focus();
+            }
+        }
+    });
+    on_cleanup(move || {
+        down.remove();
+        keys.remove();
+    });
+    view! {
+        <div class="more-menu" node_ref=root>
+            <button class="round" title=label aria-expanded=move || open.get().to_string() on:click=move |_| open.update(|o| *o = !*o)>"\u{22ef}"</button>
+            {move || open.get().then(|| view! { <div class="menu" on:click=move |_| open.set(false)>{children()}</div> })}
+        </div>
+    }
+}
+
+/// Nothing is here: says why, and shows a way on.
+#[component]
+pub fn Empty(#[prop(into)] title: String, #[prop(into)] text: String, #[prop(into)] button: String, act: Callback<()>) -> impl IntoView {
+    view! {
+        <div class="wait">
+            <div class="panel sorry">
+                <h1>{title}</h1>
+                <p>{text}</p>
+                <button class="big" on:click=move |_| act.run(())>{button}</button>
+            </div>
         </div>
     }
 }
@@ -46,9 +179,15 @@ pub fn Slide(#[prop(into)] label: String, min: f32, max: f32, step: f32, #[prop(
 pub fn Chips(options: &'static [Named], #[prop(into)] value: Signal<String>, pick: Callback<String>) -> impl IntoView {
     view! {
         <div class="chips">
-            {options.iter().map(|(id, name)| view! { <button class="chip" class:on=move || value.get() == *id on:click=move |_| pick.run(id.to_string())>{*name}</button> }).collect_view()}
+            {options.iter().map(|(id, name)| view! { <button class="chip" class:on=move || value.get() == *id aria-pressed=move || (value.get() == *id).to_string() on:click=move |_| pick.run(id.to_string())>{*name}</button> }).collect_view()}
         </div>
     }
+}
+
+/// One word that is on or off, or one of many to choose from.
+#[component]
+pub fn Chip(#[prop(into)] on: Signal<bool>, pick: Callback<()>, #[prop(optional, into)] about: String, #[prop(optional, into)] off: Signal<bool>, children: Children) -> impl IntoView {
+    view! { <button class="chip" class:on=move || on.get() aria-pressed=move || on.get().to_string() title=(!about.is_empty()).then_some(about) disabled=move || off.get() on:click=move |_| pick.run(())>{children()}</button> }
 }
 
 /// A switch with a sentence.

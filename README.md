@@ -17,7 +17,7 @@ Written in Rust only, the web pages too.
 2. **Type an idea**, click a topic, or press *Find ideas*. Choose the kind of video,
    how long it is and how it looks.
 3. Press **Make the video** and it does the rest, or **Write it, then let me
-   look** to stop before drawing. *I have my own text* skips the writer.
+   look** to stop before drawing. *My own text* skips the writer.
    **Plan it with me** lets you decide before a word is written: tick the facts,
    choose the first sentence, put the steps in order. For a long video you choose the
    chapters: tick the proposals, add your own, change the order.
@@ -33,7 +33,8 @@ You can change everything at every step, also while the video is being made:
 | **5 Finish** | Thumbnail, files, text for the upload, subtitles in 18 languages, quality check. |
 
 The preview plays with sound at once; there is no rendering to wait for. Undo is
-⌘Z. After a change, *Update the video* makes the files again.
+⌘Z. Every change is saved at once; if the studio was away for a moment, the page saves
+again by itself. After a change, *Update the video* makes the files again.
 
 ## Styles
 
@@ -132,7 +133,7 @@ letters, too long to read. It cannot judge whether a joke works in Hindi.
 | `channels/<channel>/channel.toml` | settings of a channel |
 | `channels/<channel>/videos/*.vs` | the videos as text ([script format](docs/SCRIPT-FORMAT.md)); **back this up** |
 | `channels/<channel>/subtitles/` | translations, one small text file for each video and language |
-| `channels/<channel>/.trash/` | removed videos; delete them yourself |
+| `channels/<channel>/.trash/` | removed videos with all that belongs to them; *Undo* brings one back, later you can do it by hand. Delete them yourself |
 | `pictures/` | real pictures with their licence; only on your computer, not in git |
 | `data/studio.db` | jobs, where you posted a video, its numbers ([database](docs/DATABASE.md)); not in git, **back this up** |
 | `output/<channel>/<video>/` | finished files; can be made again |

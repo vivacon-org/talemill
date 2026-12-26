@@ -23,7 +23,7 @@ pub fn KindCards(#[prop(into)] value: Signal<String>, pick: Callback<String>) ->
                 let (a, b) = (k.id.clone(), k.id.clone());
                 view! {
                     <div class="style" class:on=move || value.get() == a>
-                        <button class="pick" title=k.about.clone() on:click=move |_| pick.run(b.clone())>
+                        <button class="pick" title=k.about.clone() aria-pressed={ let k = k.id.clone(); move || (value.get() == k).to_string() } on:click=move |_| pick.run(b.clone())>
                             <img loading="lazy" src=format!("/api/kinds/{}/picture", k.id) alt="" />
                             <b>{k.name}</b>
                             <span>{k.good_for}</span>
@@ -41,7 +41,7 @@ pub fn LengthCards(#[prop(into)] value: Signal<String>, pick: Callback<String>) 
     view! {
         <div class="lengths">
             {[1, 0, 2].map(|i| LENGTHS[i]).into_iter().map(|l| view! {
-                <button class="length-card" class:on=move || value.get() == l.id on:click=move |_| pick.run(l.id.into())>
+                <button class="length-card" class:on=move || value.get() == l.id aria-pressed=move || (value.get() == l.id).to_string() on:click=move |_| pick.run(l.id.into())>
                     <b>{l.name}</b><span>{l.about}</span><small>{l.good_for}</small>
                 </button>
             }).collect_view()}

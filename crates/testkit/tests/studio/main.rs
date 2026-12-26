@@ -5,6 +5,7 @@ mod idea;
 mod kit;
 mod languages;
 mod scripts;
+mod trash;
 
 use studio_testkit::Kit;
 use studio_testkit::writer::ScriptedWriter;

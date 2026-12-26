@@ -19,7 +19,8 @@ pub fn Looks(next: Callback<()>) -> impl IntoView {
             kept.set(s);
         }
     });
-    let value = Signal::derive(move || ed.style());
+    // nothing is chosen until the video is there
+    let value = Signal::derive(move || if ed.plan.with(|p| p.key.is_empty()) { String::new() } else { ed.style() });
     view! {
         <div class="panel intro"><h2>"The style"</h2><p>"This is your video in every style. Click one to use it; you can change it back at any time."</p></div>
         <div class="panel big-styles">

@@ -245,6 +245,9 @@ pub trait Ledger: Send + Sync {
     /// The video is gone. Its posts stay for the statistics, but a new video with this name
     /// does not get them.
     fn video_removed(&self, channel: &str, slug: &str) -> Result<()>;
+    /// It was taken out of the trash, where it went at "when" (seconds since 1970): its posts
+    /// belong to it again.
+    fn video_back(&self, channel: &str, slug: &str, when: u64) -> Result<()>;
 }
 
 pub trait Encoder: Send + Sync {

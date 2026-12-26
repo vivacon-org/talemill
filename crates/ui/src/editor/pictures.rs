@@ -32,6 +32,7 @@ pub fn Pictures(next: Callback<()>) -> impl IntoView {
     let close = Callback::new(move |()| open.set(Open::Nothing));
     let include = Memo::new(move |_| ed.script.with(|s| s.scenes.get(ed.scene.get()).map(|s| s.include.clone()).unwrap_or_default()));
     view! {
+        <h2 class="unseen">"The pictures"</h2>
         <Strip />
         {move || if include.get().is_empty() {
             view! {
@@ -65,6 +66,10 @@ fn change_scene(ed: Ed, f: impl FnOnce(&mut SceneSrc)) {
 fn Strip() -> impl IntoView {
     let ed = expect_context::<Ed>();
     let n = Memo::new(move |_| ed.script.with(|s| s.scenes.len()));
+    Effect::new(move |_| {
+        ed.scene.track();
+        crate::app::in_sight(".strip .shot.on");
+    });
     let shift = move |by: isize| {
         let i = ed.scene.get_untracked();
         let to = i as isize + by;
@@ -81,7 +86,7 @@ fn Strip() -> impl IntoView {
     view! {
         <div class="strip">
             <For each=move || 0..n.get() key=|i| *i let:i>
-                <button class="shot" class:on=move || ed.scene.get() == i title=move || scene_name(ed, i) on:click=move |_| ed.look(i, Moment::Start)>
+                <button class="shot" class:on=move || ed.scene.get() == i aria-pressed=move || (ed.scene.get() == i).to_string() title=move || scene_name(ed, i) on:click=move |_| ed.look(i, Moment::Start)>
                     <img src=move || shot(i) alt="" /><i>{i + 1}</i>
                 </button>
             </For>
@@ -92,7 +97,12 @@ fn Strip() -> impl IntoView {
             <button class="quiet" disabled=move || ed.scene.get() == 0 on:click=move |_| shift(-1)>"Earlier"</button>
             <button class="quiet" disabled=move || { ed.scene.get() + 1 >= n.get() } on:click=move |_| shift(1)>"Later"</button>
             <button class="quiet" on:click=move |_| add_scene(ed, ed.scene.get_untracked() + 1)>"New scene after it"</button>
-            <button class="quiet" disabled=move || { n.get() < 2 } on:click=move |_| { let i = ed.scene.get_untracked(); ed.here.set(Moment::Start); ed.change(|s| drop(s.scenes.remove(i))) }>"Remove scene"</button>
+            <button class="quiet" disabled=move || { n.get() < 2 } on:click=move |_| {
+                let i = ed.scene.get_untracked();
+                ed.here.set(Moment::Start);
+                ed.change(|s| drop(s.scenes.remove(i)));
+                ed.app.offer(format!("Scene {} is removed.", i + 1), "Undo", move || ed.undo());
+            }>"Remove scene"</button>
         </div>
     }
 }
@@ -161,7 +171,7 @@ fn Moments() -> impl IntoView {
                 let dots = |v: &[Cue]| { let mut k: Vec<_> = v.iter().map(sign).collect(); k.dedup(); k.truncate(4); k.into_iter().map(|k| view! { <i class=k></i> }).collect_view() };
                 let tips = |v: &[Cue]| v.iter().map(|c| say(&sc, c)).collect::<Vec<_>>().join("\n");
                 let chip = |m: Moment, t: String, v: &[Cue], extra: &'static str| view! {
-                    <button class=format!("word {extra}") class:on=move || ed.here.get() == m class:now=move || now.get() == Some((i, m)) title=tips(v) on:click=move |_| ed.look(i, m)>{t}<span class="dots">{dots(v)}</span></button>
+                    <button class=format!("word {extra}") class:on=move || ed.here.get() == m class:now=move || now.get() == Some((i, m)) title=tips(v) aria-pressed=move || (ed.here.get() == m).to_string() aria-label=(extra == "after").then_some("After the last word") on:click=move |_| ed.look(i, m)>{t}<span class="dots">{dots(v)}</span></button>
                 };
                 view! {
                     <div class="line">{chip(Moment::Start, "Before the first word".into(), &sc.setup, "start")}</div>
@@ -234,7 +244,7 @@ fn Here(open: RwSignal<Open>) -> impl IntoView {
                             <li>
                                 <i class=sign(c)></i>
                                 <button class="text" on:click=move |_| if id.is_some() { ed.thing.set(id.clone()) }>{say(&sc, c)}</button>
-                                {gain.map(|g| view! { <input type="range" title="How loud" min="0.1" max="1.6" step="0.1" value=g on:change=move |e| volume(k, event_target_value(&e)) /> })}
+                                {gain.map(|g| view! { <input type="range" title="How loud" aria-label="How loud" min="0.1" max="1.6" step="0.1" value=g on:change=move |e| volume(k, event_target_value(&e)) /> })}
                                 <button class="round" title="Remove this" on:click=move |_| remove(k)>"\u{2715}"</button>
                             </li>
                         }
@@ -349,7 +359,7 @@ fn Inspector(open: RwSignal<Open>) -> impl IntoView {
             view! {
                 <div class="inspect">
                     <header>
-                        <h4>{name}</h4>
+                        <h3>{name}</h3>
                         {move || (ed.here.get() != Moment::Start).then(|| view! {
                             <div class="flip words">
                                 <button class:on=move || whole.get() on:click=move |_| whole.set(true)>"In the whole scene"</button>
@@ -371,7 +381,7 @@ fn Inspector(open: RwSignal<Open>) -> impl IntoView {
                         <LookGrid options=catalog::FACES arg="face" none="neutral" args=Signal::derive(move || it.get().map(|i| i.2).unwrap_or_default()) pick=Callback::new(move |v| put("face", v)) />
                         <div class="label">"What it does"</div>
                         <LookGrid options=catalog::POSES arg="pose" none="stand" args=Signal::derive(move || it.get().map(|i| i.2).unwrap_or_default()) pick=Callback::new(move |v| put("pose", v)) />
-                        <div class="row tight">
+                        <div class="row tight hand">
                             <span class="label">"In the hand"</span>
                             <button class="second" on:click=move |_| open.set(Open::Hold)>{move || { let h = val("hold").get(); if h.is_empty() || h == "0" { "Give it something".to_string() } else { catalog::name_of(&h) } }}</button>
                             {move || { let h = val("hold").get(); (!h.is_empty() && h != "0").then(|| view! { <button class="quiet" on:click=move |_| put("hold", if whole.get_untracked() { String::new() } else { "0".into() })>"Take it away"</button> }) }}
@@ -563,8 +573,8 @@ fn ShowDialog(close: Callback<()>) -> impl IntoView {
     view! {
         <Dialog title="What should appear?" close=close wide=true>
             <div class="row tight">
-                <div class="tabs">{TABS.iter().enumerate().map(|(i, t)| view! { <button class:on=move || tab.get() == i on:click=move |_| tab.set(i)>{*t}</button> }).collect_view()}</div>
-                <input type="search" placeholder="Search" prop:value=move || find.get() on:input=move |e| find.set(event_target_value(&e)) />
+                <div class="tabs">{TABS.iter().enumerate().map(|(i, t)| view! { <button class:on=move || tab.get() == i aria-pressed=move || (tab.get() == i).to_string() on:click=move |_| tab.set(i)>{*t}</button> }).collect_view()}</div>
+                <input type="search" aria-label="Search" placeholder="Search" prop:value=move || find.get() on:input=move |e| find.set(event_target_value(&e)) />
             </div>
             <div class="tiles">{list}</div>
         </Dialog>
@@ -589,7 +599,7 @@ fn HoldDialog(close: Callback<()>) -> impl IntoView {
     });
     view! {
         <Dialog title="What should it hold?" close=close wide=true>
-            <input type="search" placeholder="Search" prop:value=move || find.get() on:input=move |e| find.set(event_target_value(&e)) />
+            <input type="search" aria-label="Search" placeholder="Search" prop:value=move || find.get() on:input=move |e| find.set(event_target_value(&e)) />
             <div class="tiles">
                 {move || { let q = find.get().to_lowercase(); ed.app.boot.with(|b| b.things.iter().chain(&b.icons).filter(|n| q.is_empty() || catalog::name_of(n).to_lowercase().contains(&q)).take(120).map(|n| { let k = n.clone(); view! {
                     <button class="mini named" on:click=move |_| pick.run(k.clone())><img loading="lazy" src=portrait(n, "", &ed.style(), 160) alt="" /><span>{catalog::name_of(n)}</span></button>
@@ -664,13 +674,25 @@ fn PlaceDialog(close: Callback<()>) -> impl IntoView {
         change_scene(ed, |s| move_to(s, "photo".into(), [("file".to_string(), k.file), ("credit".to_string(), k.credit.replace('"', "'"))].into()));
         close.run(());
     });
-    view! {
-        {move || photo.get().then(|| view! { <PhotoDialog close=close pick=picked /> })}
-        <Dialog title="Where does it happen?" close=close wide=true>
-            <div class="go"><button class="second" on:click=move |_| photo.set(true)>"Use a real picture"</button></div>
-            <div class="places">
-                {catalog::PLACES.iter().map(|(p, n)| view! { <button on:click=move |_| pick(p)><img loading="lazy" src=format!("/api/place?bg={}&style={}", api::enc(p), ed.style()) alt="" /><span>{*n}</span></button> }).collect_view()}
-            </div>
-        </Dialog>
+    let find = RwSignal::new(String::new());
+    let list = move || {
+        let q = find.get().trim().to_lowercase();
+        catalog::PLACES.iter().filter(|p| q.is_empty() || p.1.to_lowercase().contains(&q)).map(|(p, n)| view! {
+            <button on:click=move |_| pick(p)><img loading="lazy" src=format!("/api/place?bg={}&style={}", api::enc(p), ed.style()) alt="" /><span>{*n}</span></button>
+        }).collect_view()
+    };
+    // one window at a time: closing the pictures leads back to the places
+    move || if photo.get() {
+        view! { <PhotoDialog close=Callback::new(move |()| photo.set(false)) pick=picked /> }.into_any()
+    } else {
+        view! {
+            <Dialog title="Where does it happen?" close=close wide=true>
+                <div class="find">
+                    <input type="search" aria-label="Search" placeholder="Search" prop:value=move || find.get() on:input=move |e| find.set(event_target_value(&e)) />
+                    <button class="second" on:click=move |_| photo.set(true)>"Use a real picture"</button>
+                </div>
+                <div class="places">{list}</div>
+            </Dialog>
+        }.into_any()
     }
 }

@@ -5,9 +5,18 @@ use serde::{Serialize, de::DeserializeOwned};
 /// The error is a sentence for the user.
 pub type Res<T> = Result<T, String>;
 
+/// Nobody is there. Everything else that goes wrong was said by the studio itself.
+pub const GONE: &str = "The studio does not answer. Is it still running?";
+
 async fn answer(r: Result<Response, gloo_net::Error>) -> Res<Response> {
-    let r = r.map_err(|_| "The studio does not answer. Is it still running?".to_string())?;
-    if r.ok() { Ok(r) } else { Err(r.text().await.ok().filter(|t| !t.is_empty()).unwrap_or_else(|| "That did not work.".into())) }
+    let r = r.map_err(|_| GONE.to_string())?;
+    if r.ok() { Ok(r) } else { Err(r.text().await.ok().filter(|t| !t.is_empty()).map_or_else(|| "That did not work.".into(), sentence)) }
+}
+
+/// Starts with a capital letter.
+fn sentence(t: String) -> String {
+    let mut c = t.chars();
+    c.next().map_or(String::new(), |f| f.to_uppercase().chain(c).collect())
 }
 
 fn odd(e: gloo_net::Error) -> String {
@@ -44,6 +53,11 @@ pub async fn post_for_bytes(url: &str, body: &impl Serialize) -> Res<Vec<u8>> {
 
 pub async fn delete(url: &str) -> Res<()> {
     change(Method::DELETE, url, &()).await.map(|_| ())
+}
+
+/// Takes something away and reads what the server says about it.
+pub async fn take_away<T: DeserializeOwned>(url: &str) -> Res<T> {
+    change(Method::DELETE, url, &()).await?.json().await.map_err(odd)
 }
 
 pub async fn put_text<T: DeserializeOwned>(url: &str, body: &str) -> Res<T> {

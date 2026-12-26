@@ -83,8 +83,13 @@ fn SceneText(i: usize, count: Memo<usize>) -> impl IntoView {
                 <b>{format!("Scene {}", i + 1)}</b>
                 <span>{place}</span>
                 <span class="grow"></span>
-                {(i > 0).then(|| view! { <button class="quiet" on:click=move |_| ed.change(|s| edit::join_scene(s, i))>"Join with the scene above"</button> })}
-                <button class="quiet" disabled=move || { count.get() < 2 } on:click=move |_| ed.change(|s| if s.scenes.len() > 1 { s.scenes.remove(i); })>"Remove"</button>
+                <Menu label=format!("More for scene {}", i + 1)>
+                    {(i > 0).then(|| view! { <button on:click=move |_| ed.change(|s| edit::join_scene(s, i))>"Join with the scene above"</button> })}
+                    <button class="danger" disabled=move || { count.get() < 2 } on:click=move |_| {
+                        ed.change(|s| if s.scenes.len() > 1 { s.scenes.remove(i); });
+                        ed.app.offer(format!("Scene {} is removed.", i + 1), "Undo", move || ed.undo());
+                    }>"Remove this scene"</button>
+                </Menu>
             </header>
             {move || {
                 let v = include.get();
@@ -194,23 +199,25 @@ fn SentenceBox(i: usize, l: usize) -> impl IntoView {
         }
     };
     let now = move || ed.playing.get() && ed.moment_at(ed.t.get()) == (i, ed.moment_at(ed.t.get()).1) && matches!(ed.moment_at(ed.t.get()).1, Moment::Word(x, _) if x == l);
+    // its tools stay in sight where there is no mouse
+    let chosen = move || ed.scene.get() == i && matches!(ed.here.get(), Moment::Word(x, _) if x == l);
     view! {
-        <div class="sentence" class:now=now class:talks=move || !people.with(Vec::is_empty)>
+        <div class="sentence" class:now=now class:chosen=chosen class:talks=move || !people.with(Vec::is_empty)>
             <button class="round" title="Play from here" on:click=move |_| { ed.playing.set(false); ed.t.set(ed.starts(i, l)); request_animation_frame(move || ed.playing.set(true)) }>"\u{25b6}"</button>
             {move || { let v = people.get(); (!v.is_empty()).then(|| view! {
-                <select class="who" title="Who says this" on:change=move |e| { let v = event_target_value(&e); with(&|sc| if let Some(x) = sc.lines.get_mut(l) { x.who = v.clone() }) }>
+                <select class="who" title="Who says this" aria-label="Who says this" on:change=move |e| { let v = event_target_value(&e); with(&|sc| if let Some(x) = sc.lines.get_mut(l) { x.who = v.clone() }) }>
                     <option value="" selected=move || who.get().is_empty()>"Storyteller"</option>
                     {v.into_iter().map(|(id, n)| { let k = id.clone(); view! { <option value=id selected=move || who.get() == k>{n}</option> } }).collect_view()}
                 </select>
             }) }}
-            <textarea id=format!("s{i}-{l}") rows="1" node_ref=node placeholder="Write a sentence\u{2026}" prop:value=move || text.get()
+            <textarea id=format!("s{i}-{l}") rows="1" aria-label=format!("Scene {}, sentence {}", i + 1, l + 1) node_ref=node placeholder="Write a sentence\u{2026}" prop:value=move || text.get()
                 on:input=move |_| fit()
                 on:focus=move |_| if !ed.playing.get_untracked() { ed.look(i, Moment::Word(l, 0)) }
                 on:keydown=key
                 on:change=move |_| commit()></textarea>
             <div class="side">
-                <button class="quiet" title="Let the writer say it in another way" on:click=move |_| { ways.update(|w| *w = !*w); offers.set(None) }>"Rewrite"</button>
-                <select title="Silence after this sentence" on:change=move |e| { let v = event_target_value(&e).parse().unwrap_or(0.12); with(&|sc| if let Some(x) = sc.lines.get_mut(l) { x.pause = v }) }>
+                <button class="quiet" title="Let the writer say it in another way" aria-expanded=move || ways.get().to_string() on:click=move |_| { ways.update(|w| *w = !*w); offers.set(None) }>"Rewrite"</button>
+                <select title="Silence after this sentence" aria-label="Silence after this sentence" on:change=move |e| { let v = event_target_value(&e).parse().unwrap_or(0.12); with(&|sc| if let Some(x) = sc.lines.get_mut(l) { x.pause = v }) }>
                     {PAUSES.iter().map(|(v, n)| view! { <option value=v.to_string() selected=move || (line.get().1 - v).abs() < 0.08>{*n}</option> }).collect_view()}
                     {move || (!PAUSES.iter().any(|p| (p.0 - line.get().1).abs() < 0.08)).then(|| view! { <option selected=true value=line.get().1.to_string()>{format!("{:.1} seconds", line.get().1)}</option> })}
                 </select>
@@ -236,8 +243,7 @@ fn Restage() -> impl IntoView {
     let ed = expect_context::<Ed>();
     let sure = RwSignal::new(false);
     let busy = RwSignal::new(false);
-    let run = move |_| {
-        sure.set(false);
+    let run = move |()| {
         busy.set(true);
         spawn_local(async move {
             // what was typed last must be saved first
@@ -255,10 +261,8 @@ fn Restage() -> impl IntoView {
     view! {
         <button class="second" disabled=move || busy.get() on:click=move |_| sure.set(true)>{move || if busy.get() { "Choosing\u{2026} (up to a minute)" } else { "Choose all pictures again" }}</button>
         {move || sure.get().then(|| view! {
-            <Dialog title="Choose all pictures again?" close=Callback::new(move |()| sure.set(false))>
-                <p>"The studio reads your words again and picks new faces, movements, things and sounds. Places and people stay. Your own changes to the pictures are replaced. You can undo it."</p>
-                <div class="go"><button class="big" on:click=run>"Yes, choose again"</button><button class="quiet" on:click=move |_| sure.set(false)>"No"</button></div>
-            </Dialog>
+            <Sure title="Choose all pictures again?" yes="Yes, choose again" close=Callback::new(move |()| sure.set(false)) act=Callback::new(run)
+                text="The studio reads your words again and picks new faces, movements, things and sounds. Places and people stay. Your own changes to the pictures are replaced. You can undo it." />
         })}
     }
 }
@@ -297,7 +301,7 @@ fn Raw() -> impl IntoView {
         <div class="panel raw">
             <button class="quiet" on:click=move |_| open.update(|o| *o = !*o)>{move || if open.get() { "Hide the script" } else { "For experts: the whole script as text" }}</button>
             {move || open.get().then(|| view! {
-                <textarea rows="24" spellcheck="false" prop:value=move || text.get() on:input=move |e| text.set(event_target_value(&e))></textarea>
+                <textarea rows="24" spellcheck="false" aria-label="The whole script" prop:value=move || text.get() on:input=move |e| text.set(event_target_value(&e))></textarea>
                 <div class="go"><button class="second" on:click=save>"Save the text"</button></div>
             })}
         </div>

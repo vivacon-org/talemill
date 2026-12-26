@@ -20,7 +20,7 @@ impl Studio {
     fn track_dir(&self, channel: &str) -> Result<PathBuf> {
         Ok(self.root.join("channels").join(safe(channel).context("only videos of a channel have subtitles in other languages")?).join("subtitles"))
     }
-    fn track_file(&self, channel: &str, slug: &str, lang: &Language) -> Result<PathBuf> {
+    pub(crate) fn track_file(&self, channel: &str, slug: &str, lang: &Language) -> Result<PathBuf> {
         Ok(self.track_dir(channel)?.join(format!("{}.{}.toml", safe(slug)?, lang.code)))
     }
     /// The files of a video in all languages, to move or copy them with it.

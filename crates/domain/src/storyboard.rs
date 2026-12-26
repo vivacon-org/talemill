@@ -32,6 +32,29 @@ pub struct Scene {
     pub said: Vec<Said>,
 }
 
+impl Scene {
+    /// Whom the camera follows at this moment, and how near it is.
+    pub fn camera_at(&self, t: f32) -> (Option<&str>, f32) {
+        let (mut whom, mut near) = (None, 1.0);
+        for k in self.camera.iter().filter(|k| k.at <= t) {
+            if let Some(z) = k.args.get("zoom").and_then(|z| z.parse().ok()) {
+                if !k.args.contains_key("auto") {
+                    whom = k.args.get("on").map(String::as_str).filter(|id| self.actors.iter().any(|a| a.id == *id && a.enter <= k.at + 0.05));
+                    near = z;
+                } else if whom.is_none() {
+                    near = z;
+                }
+            }
+            if k.args.contains_key("reset") {
+                (whom, near) = (None, 1.0);
+            }
+        }
+        // what must be seen whole is never shown from near
+        let whole = self.bg == "chat" || self.actors.iter().any(|a| a.kind == "quiz") || !crate::catalog::knobs(&self.bg, "").is_empty();
+        if whole { (None, 1.0) } else { (whom, near) }
+    }
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Said {
     /// The one who speaks; empty = the storyteller.
@@ -181,5 +204,20 @@ mod tests {
             b.meta.insert("thumb".into(), text.into());
             assert_eq!(b.thumb(), (7.7, text.trim_matches('"').into()));
         }
+    }
+
+    fn key(at: f32, args: &[(&str, &str)]) -> CameraKey {
+        CameraKey { at, args: args.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect() }
+    }
+
+    #[test]
+    fn the_camera_follows_until_it_goes_back() {
+        let cat = ActorTrack { id: "cat".into(), ..Default::default() };
+        let mut s = Scene { actors: vec![cat], camera: vec![key(1.0, &[("on", "cat"), ("zoom", "1.5")]), key(2.0, &[("auto", "1"), ("zoom", "1.1")]), key(3.0, &[("reset", "1")])], ..Default::default() };
+        assert_eq!(s.camera_at(0.5), (None, 1.0));
+        assert_eq!(s.camera_at(2.5), (Some("cat"), 1.5));
+        assert_eq!(s.camera_at(3.0), (None, 1.0));
+        s.bg = "chat".into();
+        assert_eq!(s.camera_at(2.5), (None, 1.0));
     }
 }

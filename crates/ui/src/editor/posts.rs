@@ -66,11 +66,9 @@ pub fn Posts() -> impl IntoView {
             }
         });
     };
-    let remove = move |id: u64, counted: bool| {
-        // numbers were typed in by hand; they do not come back
-        if counted && !window().confirm_with_message("Remove this post and all its numbers?").unwrap_or(false) {
-            return;
-        }
+    // numbers were typed in by hand and do not come back: ask first
+    let sure = RwSignal::new(None::<u64>);
+    let remove = move |id: u64| {
         spawn_local(async move {
             match api::delete(&ed.url(&format!("/posts/{id}"))).await {
                 Ok(()) => load(),
@@ -104,7 +102,7 @@ pub fn Posts() -> impl IntoView {
                                 <small>{format!("since {}", p.posted_on)}</small>
                                 {(!p.link.is_empty()).then(|| view! { <a class="quiet" href=p.link.clone() target="_blank" rel="noreferrer">"Open"</a> })}
                                 <button class="quiet" on:click=move |_| typing.update(|t| *t = if *t == Some(id) { None } else { Some(id) })>"Type in the numbers"</button>
-                                <button class="quiet danger" on:click=move |_| remove(id, counted)>"Remove"</button>
+                                <button class="quiet danger" on:click=move |_| if counted { sure.set(Some(id)) } else { remove(id) }>"Remove"</button>
                             </div>
                             {p.numbers.as_ref().map(|n| view! { <p>{reached(n)}</p> })}
                             {move || (typing.get() == Some(id)).then(|| view! { <Count id=id set=count /> })}
@@ -118,6 +116,9 @@ pub fn Posts() -> impl IntoView {
                     <Line label="Address of the video, if you have it" hint="https://" value=link set=Callback::new(move |v: String| link.set(v)) />
                     <button class="second" on:click=add>"I posted it"</button>
                 </div>
+            })}
+            {move || sure.get().map(|id| view! {
+                <Sure title="Remove this post?" text="All its numbers go with it. They do not come back." yes="Remove it" close=Callback::new(move |()| sure.set(None)) act=Callback::new(move |()| remove(id)) />
             })}
             // from before the studio remembered places
             {move || (!old.get().is_empty()).then(|| view! { <Switch label="I posted this video" on=true set=Callback::new(move |v: bool| if !v { ed.meta("posted", String::new()) }) /> })}

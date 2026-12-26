@@ -149,7 +149,7 @@ fn KnobRow(bg: String, mut knob: catalog::Knob, value: Memo<(String, Args)>) -> 
     view! {
         <div class="label">{knob.label}{(most > 1).then(|| format!(" (up to {most})"))}</div>
         <div class="chips" class:many=crowded>
-            {knob.options.into_iter().map(|(v, n)| { let k = v.clone(); view! { <button class="chip" class:on=move || on(&k) on:click=move |_| pick(v.clone())>{n}</button> } }).collect_view()}
+            {knob.options.into_iter().map(|(v, n)| { let k = v.clone(); view! { <Chip on=Signal::derive(move || on(&k)) pick=Callback::new(move |()| pick(v.clone()))>{n}</Chip> } }).collect_view()}
         </div>
     }.into_any()
 }
@@ -211,7 +211,7 @@ pub fn PhotoDialog(close: Callback<()>, pick: Callback<Kept>) -> impl IntoView {
         <Dialog title="Choose a picture" close=close wide=true>
             {search.then(|| view! {
                 <div class="row">
-                    <input type="search" placeholder="For example: Paris street 1890" prop:value=move || words.get() on:input=move |e| words.set(event_target_value(&e)) on:keydown=move |e| if e.key() == "Enter" { load() } />
+                    <input type="search" aria-label="What should be in the picture?" placeholder="For example: Paris street 1890" prop:value=move || words.get() on:input=move |e| words.set(event_target_value(&e)) on:keydown=move |e| if e.key() == "Enter" { load() } />
                     <button class="second" on:click=move |_| load()>"Search"</button>
                 </div>
                 <p class="hint">"Only pictures that Wikimedia Commons marks as public domain or CC0. Look at the page of the picture when you are not sure."</p>

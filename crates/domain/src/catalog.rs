@@ -130,12 +130,16 @@ fn reach(tall: bool) -> (f32, f32) {
 }
 
 /// The free place "0.3,0.5" that is moved by (dx, dy) pixels from a slot.
-/// Closer to the ground than "snap" means on the ground.
-pub fn moved(tall: bool, from: &str, dx: f32, dy: f32, snap: f32) -> String {
+/// Closer to the ground than "snap" means on the ground. "wide": how wide a thing is that
+/// is always drawn whole; its place must say where it is drawn, because the camera looks there.
+pub fn moved(tall: bool, from: &str, dx: f32, dy: f32, snap: f32, wide: f32) -> String {
     let ((x, y), (half, up)) = (slot(tall, from), reach(tall));
     let y = y + dy;
     let y = if y.abs() < snap { 0.0 } else { y };
-    format!("{:.2},{:.2}", ((x + dx) / half).clamp(-1.6, 1.6), (-y / up).clamp(-0.3, 1.1)).replace("-0.00", "0.00")
+    let (x, screen) = (x + dx, if tall { 1080.0 } else { 1920.0 });
+    let side = ((screen - wide) / 2.0 - 12.0f32).max(0.0);
+    let x = if wide > 0.0 && x.abs() < screen * 0.45 { x.clamp(-side, side) } else { x };
+    format!("{:.2},{:.2}", (x / half).clamp(-1.6, 1.6), (-y / up).clamp(-0.3, 1.1)).replace("-0.00", "0.00")
 }
 
 /// Background and options of an entry of PLACES.
@@ -236,7 +240,27 @@ pub fn name_of(kind: &str) -> String {
     if let Some(c) = CARDS.iter().find(|c| c.0 == kind) {
         return c.1.to_string();
     }
-    let w = kind.trim_start_matches("icon:").replace(['-', '_'], " ");
+    let mut w = kind.trim_start_matches("icon:").replace(['-', '_'], " ");
+    // the second farmer: "farmer2"
+    let end = w.trim_end_matches(|c: char| c.is_ascii_digit()).len();
+    if (1..w.len()).contains(&end) && !w[..end].ends_with(' ') {
+        w.insert(end, ' ');
+    }
     let mut c = w.chars();
     c.next().map_or(String::new(), |f| f.to_uppercase().collect::<String>() + c.as_str())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_pulled_thing_stays_whole_in_the_picture() {
+        // someone may leave the picture, a wide thing is held at the side
+        assert_eq!(moved(true, "l", -168.0, 0.0, 45.0, 0.0), "-0.97,0.00");
+        assert_eq!(moved(true, "l", -168.0, 0.0, 45.0, 480.0), "-0.61,0.00");
+        assert_eq!(moved(true, "c", 47.0, -490.0, 45.0, 480.0), "0.10,0.50");
+        // far away means: out of the picture
+        assert_eq!(moved(true, "c", 700.0, 0.0, 45.0, 480.0), "1.49,0.00");
+    }
 }

@@ -17,11 +17,17 @@ const FAMILIES: &[Named] = &[("anime", "Anime"), ("3d", "3D cartoon"), ("documen
 pub fn StyleCards(#[prop(into)] value: Signal<String>, pick: Callback<String>, #[prop(optional, into)] shot: Option<Signal<String>>) -> impl IntoView {
     let app = app();
     let editing = RwSignal::new(None::<Style>);
-    // in a row that scrolls, the chosen one must be in sight
-    let first = StoredValue::new(if shot.is_none() { value.get_untracked() } else { String::new() });
+    // what is chosen comes first, but nothing jumps when another one is clicked
+    let first = RwSignal::new(value.get_untracked());
+    Effect::new(move |_| {
+        let v = value.get();
+        if first.with_untracked(String::is_empty) && !v.is_empty() {
+            first.set(v);
+        }
+    });
     let sorted = move || {
         let mut v = app.boot.with(|b| b.styles.clone());
-        v.sort_by_key(|s| (s.id != first.get_value(), FAMILIES.iter().position(|f| f.0 == s.family).unwrap_or(FAMILIES.len())));
+        v.sort_by_key(|s| (first.with(|f| s.id != *f), FAMILIES.iter().position(|f| f.0 == s.family).unwrap_or(FAMILIES.len())));
         v
     };
     let family = |s: &Style| FAMILIES.iter().find(|f| f.0 == s.family).map_or("Drawings on paper", |f| f.1);
@@ -38,7 +44,7 @@ pub fn StyleCards(#[prop(into)] value: Signal<String>, pick: Callback<String>, #
                 let own = s.id.starts_with("my-");
                 view! {
                     <div class="style" class:on=move || value.get() == a>
-                        <button class="pick" title=s.about.clone() on:click=move |_| pick.run(b.clone())>
+                        <button class="pick" title=s.about.clone() aria-pressed=move || (value.get() == id.get_value()).to_string() on:click=move |_| pick.run(b.clone())>
                             <img loading="lazy" src=src alt="" />
                             {real.then(|| view! { <em>{group}</em> })}
                             <b>{s.name.clone()}</b>
@@ -140,7 +146,7 @@ fn StyleEditor(start: Style, close: Callback<()>, saved: Callback<String>) -> im
                     </div>
                 </div>
                 <div class="knobs">
-                    <h4>"Drawing"</h4>
+                    <h3>"Drawing"</h3>
                     <Chips options=BODIES value=word(|s| &s.figure) pick=write(|s| &mut s.figure) />
                     <div class="label">"Made of"</div>
                     <Chips options=MEDIUMS value=Signal::derive(move || s.with(|s| if s.medium.is_empty() { "flat".into() } else { s.medium.clone() })) pick=write(|s| &mut s.medium) />
@@ -154,7 +160,7 @@ fn StyleEditor(start: Style, close: Callback<()>, saved: Callback<String>) -> im
                     <Slide label="White paper edge" min=0.0 max=16.0 step=0.5 value=num(|s| s.edge) set=set(|s| &mut s.edge) />
                     <Slide label="Shadow" min=0.0 max=2.0 step=0.05 value=num(|s| s.shadow) set=set(|s| &mut s.shadow) />
                     <Slide label="Smooth movement" min=4.0 max=30.0 step=1.0 value=num(|s| s.poses) set=set(|s| &mut s.poses) />
-                    <h4>"Colours"</h4>
+                    <h3>"Colours"</h3>
                     <Slide label="Strength" min=0.0 max=2.0 step=0.05 value=num(|s| s.saturation) set=set(|s| &mut s.saturation) />
                     <Slide label="Brightness" min=0.6 max=1.4 step=0.02 value=num(|s| s.light) set=set(|s| &mut s.light) />
                     <Slide label="One colour over everything" min=0.0 max=1.0 step=0.02 value=num(|s| s.tint_strength) set=set(|s| &mut s.tint_strength) />
@@ -163,7 +169,7 @@ fn StyleEditor(start: Style, close: Callback<()>, saved: Callback<String>) -> im
                         {color("Paper", |s| &s.paper, |s| &mut s.paper)}
                         {color("Colour over everything", |s| &s.tint, |s| &mut s.tint)}
                     </div>
-                    <h4>"Whole picture"</h4>
+                    <h3>"Whole picture"</h3>
                     <Slide label="Dark corners" min=0.0 max=3.0 step=0.1 value=num(|s| s.vignette) set=set(|s| &mut s.vignette) />
                     <Slide label="Paper grain" min=0.0 max=4.0 step=0.1 value=num(|s| s.grain) set=set(|s| &mut s.grain) />
                     <Slide label="Print dots" min=0.0 max=1.0 step=0.05 value=num(|s| s.dots) set=set(|s| &mut s.dots) />
@@ -177,7 +183,7 @@ fn StyleEditor(start: Style, close: Callback<()>, saved: Callback<String>) -> im
                         _ => { s.pixel = if v == "glass" { 120 } else if s.pixel < 2 || s.pixel > 40 { 10 } else { s.pixel }; s.cell = v }
                     })) />
                     <Slide label="Size of one" min=0.0 max=140.0 step=1.0 value=num(|s| s.pixel as f32) set=Callback::new(move |v: f32| s.update(|s| s.pixel = v as _)) />
-                    <h4>"Letters"</h4>
+                    <h3>"Letters"</h3>
                     <div class="label">"Words in the picture"</div>
                     <Chips options=FONTS value=word(|s| &s.title_font) pick=write(|s| &mut s.title_font) />
                     <div class="label">"Captions"</div>

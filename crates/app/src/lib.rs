@@ -34,6 +34,7 @@ mod staging;
 mod store;
 pub mod story;
 pub mod subtitles;
+mod trash;
 pub mod viewer;
 mod wording;
 pub mod write;

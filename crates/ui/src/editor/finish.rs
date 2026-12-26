@@ -63,6 +63,8 @@ pub fn Finish(job: Memo<Option<Job>>) -> impl IntoView {
     let busy = move || starting.get() || job.with(|j| j.as_ref().is_some_and(|j| !j.over));
     let ready = move || card.get().map(|c| c.ready).unwrap_or_default();
     let stale = move || !ready().is_empty() && key.get().1;
+    // the first thing that somebody should look at before the video is made
+    let open = move || check.with(|c| c.as_ref().map_or(0, |c| c.findings.iter().filter(|f| !f.ok).count()));
     view! {
         <div class="panel intro">
             <h2>{move || if stale() { "You changed something" } else if ready().is_empty() { "Ready to make the video" } else { "Your video is ready" }}</h2>
@@ -70,6 +72,7 @@ pub fn Finish(job: Memo<Option<Job>>) -> impl IntoView {
             <Formats value=formats />
             <div class="go">
                 <button class=move || if stale() || ready().is_empty() { "big" } else { "second" } disabled=busy on:click=make>{move || if busy() { "Working on it\u{2026}" } else if ready().is_empty() { "Make the video" } else if stale() { "Update the video" } else { "Make it again" }}</button>
+                {move || (open() > 0 && !busy() && (stale() || ready().is_empty())).then(|| view! { <span class="hint">{format!("The check below found {} to look at first.", if open() == 1 { "one thing".to_string() } else { format!("{} things", open()) })}</span> })}
             </div>
             {move || job.get().filter(|j| !j.over || !j.error.is_empty()).map(|j| view! { <Steps job=j /> })}
             {move || job.get().filter(|j| j.over && j.error.is_empty()).map(|j| view! {
@@ -84,18 +87,45 @@ pub fn Finish(job: Memo<Option<Job>>) -> impl IntoView {
                 {ready().into_iter().map(|a| {
                     let name = format!("/file/{}-{a}.mp4", card.get_untracked().map(|c| c.slug).unwrap_or_default());
                     let v = format!("{}?v={}", ed.url(&name), key.get().0);
+                    let still = format!("{}?a={a}&w=480&v={}", ed.url("/poster"), key.get().0);
                     view! {
                         <figure class=a.clone()>
-                            <video controls preload="metadata" src=v></video>
-                            <a class="second" href=format!("{}?save=true", ed.url(&name)) download>{if a == "tall" { "Download tall video" } else { "Download wide video" }}</a>
+                            <video controls preload="none" poster=still src=v aria-label=if a == "tall" { "The tall video" } else { "The wide video" }></video>
+                            <a class=move || if stale() { "second" } else { "big" } href=format!("{}?save=true", ed.url(&name)) download>{if a == "tall" { "Download tall video" } else { "Download wide video" }}</a>
                         </figure>
                     }
                 }).collect_view()}
             </div>
-            <Posts />
         })}
+        <div class="panel">
+            <h3>"Quality check"</h3>
+            {move || match check.get() {
+                None => view! { <p class="hint busy">"Looking at the whole video\u{2026}"</p> }.into_any(),
+                Some(c) => {
+                    let (good, bad): (Vec<_>, Vec<_>) = c.findings.into_iter().partition(|f| f.ok);
+                    let improved = c.improved;
+                    view! {
+                        <div class="score-line"><b>{format!("{:.0}", c.score)}</b><span>{format!("out of 100. {}", match bad.len() { 0 => "Nothing to change.".to_string(), 1 => "One thing to look at:".to_string(), n => format!("{n} things to look at:") })}</span></div>
+                        <ul class="findings">
+                            {bad.into_iter().map(|f| view! { <li class="bad"><span>{f.text}</span>{f.at.map(|t| view! { <button class="quiet" on:click=move |_| { ed.playing.set(false); ed.t.set(t); ed.stopped() }>{format!("Show me ({})", clock(t))}</button> })}</li> }).collect_view()}
+                        </ul>
+                        {(!good.is_empty()).then(|| view! {
+                            <details class="took">
+                                <summary>{format!("{} things are right", good.len())}</summary>
+                                <ul class="findings">{good.into_iter().map(|f| view! { <li><span>{f.text}</span></li> }).collect_view()}</ul>
+                            </details>
+                        })}
+                        {(!improved.is_empty()).then(|| view! {
+                            <details class="took">
+                                <summary>"What the studio corrected by itself"</summary>
+                                <ul class="findings">{improved.into_iter().map(|t| view! { <li><span>{t}</span></li> }).collect_view()}</ul>
+                            </details>
+                        })}
+                    }.into_any()
+                }
+            }}
+        </div>
         <Thumbnail made=Signal::derive(move || !ready().is_empty()) />
-        <Languages busy=Signal::derive(busy) />
         <div class="panel">
             <h3>"Text for the upload"</h3>
             <div class="row"><Line label="Title" value=ed.get("title") set=Callback::new(move |v: String| ed.meta("title", v.trim().to_string())) /><button class="second" on:click=move |_| { copy_text(&ed.get("title").get_untracked()); ed.app.say("Title copied.") }>"Copy"</button></div>
@@ -106,33 +136,17 @@ pub fn Finish(job: Memo<Option<Job>>) -> impl IntoView {
             <pre class="post">{move || text.get()}</pre>
             <button class="second" on:click=move |_| { copy_text(&text.get_untracked()); ed.app.say("Description copied.") }>"Copy the description"</button>
         </div>
+        <Languages busy=Signal::derive(busy) />
+        {move || (!ready().is_empty()).then(|| view! { <Posts /> })}
         <div class="panel">
             <h3>"Will it earn?"</h3>
             <p class="hint">"What the payment rules of YouTube, TikTok and Meta say about this video. Nobody can promise views or money."</p>
-            <ul class="findings">
-                {move || check.get().map(|c| c.earning).unwrap_or_default().into_iter().map(|n| view! { <li class:bad=!n.ok><span>{n.text}<small>{n.why}</small></span></li> }).collect_view()}
-            </ul>
-        </div>
-        <div class="panel">
-            <h3>"Quality check"</h3>
-            {move || match check.get() {
-                None => view! { <p class="hint">"Looking at the whole video\u{2026}"</p> }.into_any(),
-                Some(c) => {
-                    let (good, bad): (Vec<_>, Vec<_>) = c.findings.into_iter().partition(|f| f.ok);
-                    let improved = c.improved;
-                    view! {
-                        {(!improved.is_empty()).then(|| view! {
-                            <details class="took">
-                                <summary>"What the studio corrected by itself"</summary>
-                                <ul class="findings">{improved.into_iter().map(|t| view! { <li><span>{t}</span></li> }).collect_view()}</ul>
-                            </details>
-                        })}
-                        <div class="score-line"><b>{format!("{:.0}", c.score)}</b><span>"out of 100"</span></div>
-                        <ul class="findings">
-                            {bad.into_iter().map(|f| view! { <li class="bad"><span>{f.text}</span>{f.at.map(|t| view! { <button class="quiet" on:click=move |_| { ed.playing.set(false); ed.t.set(t); ed.stopped() }>{format!("Show me ({})", clock(t))}</button> })}</li> }).collect_view()}
-                            {good.into_iter().map(|f| view! { <li><span>{f.text}</span></li> }).collect_view()}
-                        </ul>
-                    }.into_any()
+            {move || {
+                let (good, bad): (Vec<_>, Vec<_>) = check.get().map(|c| c.earning).unwrap_or_default().into_iter().partition(|n| n.ok);
+                let row = |n: studio_api::domain::earning::Note| view! { <li class:bad=!n.ok><span>{n.text}<small>{n.why}</small></span></li> };
+                view! {
+                    <ul class="findings">{bad.into_iter().map(row).collect_view()}</ul>
+                    {(!good.is_empty()).then(|| view! { <details class="took"><summary>{format!("{} rules are fine", good.len())}</summary><ul class="findings">{good.into_iter().map(row).collect_view()}</ul></details> })}
                 }
             }}
         </div>

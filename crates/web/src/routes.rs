@@ -83,6 +83,7 @@ pub fn router(s: Srv) -> Router {
         .route("/api/channels/{c}/ideas", get(ideas).post(new_ideas))
         .route("/api/channels/{c}/variety", get(variety))
         .route("/api/videos/{c}/{v}", get(video).put(save_video).delete(remove_video))
+        .route("/api/trash/{c}/{name}", post(bring_back))
         .route("/api/videos/{c}/{v}/make", post(make))
         .route("/api/videos/{c}/{v}/subtitles", get(languages))
         .route("/api/videos/{c}/{v}/subtitles/{lang}", post(translate).put(correct).delete(remove_language))
@@ -270,7 +271,10 @@ async fn save_channel(State(s): State<Srv>, Json(c): Json<Channel>) -> Answer<Js
 }
 
 fn open(s: &Server, c: &str, v: &str) -> anyhow::Result<Episode> {
-    s.studio.open(&s.studio.video_file(c, v)?)
+    let f = s.studio.video_file(c, v)?;
+    ensure!(f.exists(), "this video does not exist, or not any more");
+    // the page shows what is wrong, not where the folders of this computer are
+    s.studio.open(&f).map_err(|e| anyhow::anyhow!("{}", format!("{e:#}").replace(&f.display().to_string(), &format!("{v}.vs"))))
 }
 
 fn card(s: &Server, c: &str, v: &str, posted: &BTreeSet<String>) -> anyhow::Result<Card> {
@@ -292,12 +296,13 @@ fn card(s: &Server, c: &str, v: &str, posted: &BTreeSet<String>) -> anyhow::Resu
         seconds: words as f32 / 2.8,
         stamp: u64::from_str_radix(&key[..12], 16).unwrap_or(0),
         published: posted.contains(v) || !sc.get("posted").is_empty(),
+        broken: String::new(),
     })
 }
 
 async fn videos(State(s): State<Srv>, Path(c): Path<String>) -> Answer<Json<Vec<Card>>> {
     let list = slow(&s, move |s| {
-        let broken = |v: &str, e: anyhow::Error| Card { slug: v.into(), title: v.replace('-', " "), series: format!("{e:#}"), ..Default::default() };
+        let broken = |v: &str, e: anyhow::Error| Card { slug: v.into(), title: v.replace('-', " "), broken: format!("{e:#}"), ..Default::default() };
         let posted = s.studio.posted(&c);
         Ok(s.studio.videos(&c)?.iter().map(|v| card(s, &c, v, &posted).unwrap_or_else(|e| broken(v, e))).collect())
     });
@@ -383,25 +388,17 @@ async fn save_video(State(s): State<Srv>, Path((c, v)): Path<(String, String)>, 
     Ok(Json(p.await?))
 }
 
-/// Moves a video to channels/<channel>/.trash; nothing is really deleted.
-async fn remove_video(State(s): State<Srv>, Path((c, v)): Path<(String, String)>) -> Answer<()> {
-    slow(&s, move |s| {
+/// Moves a video to the trash and tells its name there, for "Undo".
+async fn remove_video(State(s): State<Srv>, Path((c, v)): Path<(String, String)>) -> Answer<Json<String>> {
+    let name = slow(&s, move |s| {
         ensure!(!s.jobs.busy(&c, &v), "this video is being made; stop it first");
-        let f = s.studio.video_file(&c, &v)?;
-        let out = open(s, &c, &v).map(|e| e.out).ok();
-        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)?.as_secs();
-        let trash = s.studio.root.join("channels").join(&c).join(".trash").join(format!("{v}-{now}"));
-        std::fs::create_dir_all(&trash)?;
-        std::fs::rename(&f, trash.join(format!("{v}.vs")))?;
-        for (l, f) in s.studio.track_files(&c, &v) {
-            std::fs::rename(f, trash.join(format!("{v}.{}.toml", l.code)))?;
-        }
-        if let Some(o) = out.filter(|o| o.exists()) {
-            std::fs::rename(o, trash.join("output"))?;
-        }
-        s.studio.forget_video(&c, &v)
-    })
-    .await
+        s.studio.throw_away(&c, &v)
+    });
+    Ok(Json(name.await?))
+}
+
+async fn bring_back(State(s): State<Srv>, Path((c, name)): Path<(String, String)>) -> Answer<Json<String>> {
+    Ok(Json(slow(&s, move |s| s.studio.bring_back(&c, &name)).await?))
 }
 
 /// Where the video was posted, with its newest numbers.
