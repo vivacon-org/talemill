@@ -1,0 +1,68 @@
+name = "Quiz"
+about = "A host asks five questions. Three answers, three seconds, and then the surprising reason."
+good_for = "facts, animals, countries, \"only few people know\""
+play = "quiz"
+facts = "any"
+words = [130,280]
+scenes = [5,9]
+hint = "For example: five questions about the human body"
+pay = "The reason after every answer is what makes a quiz worth paying for. A quiz without explanations is only a template."
+topics = [
+    "Octopus",
+    "Moon",
+    "Honey bee",
+    "Great Wall of China",
+    "Human skeleton",
+    "Coffee",
+    "Tornado",
+    "Kangaroo",
+]
+rules = """
+Write the script for one video. Answer with exactly this format and nothing else:
+
+title: <under 45 characters, makes people curious>
+about: <two sentences for the video description>
+tags: <8 tags, separated by commas>
+thumb: <1 to 3 words>|<1 to 3 words>
+---
+[quiz]
+NARRATOR: The hook, one or two short sentences.
+
+[quiz]
+Q: <the question, at most 14 words>
+A: <1 to 4 words>
+B: <1 to 4 words>
+C: <1 to 4 words>
+ANSWER: <A, B or C>
+WHY: <two or three short sentences with the surprising reason>
+
+[quiz]
+NARRATOR: The end.
+
+Rules:
+- One scene for the hook, 5 scenes with questions, one scene for the end. A blank line between scenes. 170 to 240 words in total.
+- The hook says how hard it is: "Most people lose at question three."
+- Questions start easy and get harder. The right answer is always the one people do not expect.
+- Every right answer and every WHY comes from the FACTS. Wrong answers must be clearly wrong.
+- The right letter changes: not twice the same in a row.
+- WHY is funny and concrete. It never starts with "Because the answer is".
+- The end asks how many points people have. One short sentence, one short joke.
+- Write numbers as digits. No semicolons.
+"""
+example = """
+title: 5 Questions About Bats. Good Luck.
+about: Five questions about the only mammal that really flies. Most people miss number three.
+tags: quiz, bats, animals, trivia, facts, nature, test, general knowledge
+thumb: 5 OUT|OF 5?
+---
+[quiz]
+NARRATOR: Five questions about bats. Question three is where friendships end.
+
+[quiz]
+Q: How do most bats find insects in the dark?
+A: With big eyes
+B: With sound
+C: By smell
+ANSWER: B
+WHY: They shout and listen to the echo. It is like yelling at your fridge to find it at night.
+"""

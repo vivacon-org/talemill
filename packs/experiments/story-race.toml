@@ -1,0 +1,104 @@
+sources = ["Brachistochrone curve", "Tautochrone curve", "Cycloid"]
+# one of these words, or a name or number, stands in the first sentence
+hook = "slide slides straight balls ball way"
+title = ["The straight line loses", "The fastest slide is not straight", "Longer way, faster ball", "Why the short way is slow"]
+about = [
+  "Three tracks, the same start, the same finish. The straight one is the shortest, and it comes last. A simulation of a very old puzzle.",
+  "The shortest way is not the fastest. A ball on a curve beats the ball on the straight line by {line.time-best.time}, although it travels farther.",
+]
+tags = "physics, brachistochrone, race, math, puzzle, curve, simulation, science"
+thumb = ["STRAIGHT|LOSES", "LONGER WAY|FASTER", "WHICH ONE|WINS?"]
+
+[[part]]
+kind = "ask"
+text = """
+[sim {main}]
+Three slides, one finish. Which one is the fastest? / Which slide wins, the straight one or the bent one? / What is the fastest way down?
+^Not the one you picked. / The straight line is the shortest. And it loses. / Sorry, straight line.
+"""
+[[part]]
+kind = "tell"
+text = """
+[sim {main}]
+^The shortest way just came last. / The straight line loses this race.
+The winner went the long way. / The ball on the detour got there first.
+That is not a mistake in the drawing. / And nobody pushed it.
+"""
+[[part]]
+kind = "bet"
+text = """
+[{set}] {host}
+You have to build a slide. The fastest one possible. / Imagine a race for lazy balls. They only roll.
+Same height, same start, same finish. / Everybody starts at the top, and nobody pushes.
+Straight, or with a curve? / Would you build it straight?
+@guess
+"""
+[[part]]
+kind = "guess"
+text = """
+[{set}] {host}
+The straight track is {line.long} long. / {line.long}: that is the short way.
+The curved one is {best.long}. That is longer. / The deep curve needs {best.long} of track.
+So the straight one must win, right? / Any map would send you down the straight one.
+@guess
+"""
+[[part]]
+kind = "run"
+text = """
+[sim {main}]
+@answer
+The curve drops away at once. / On the curve, the ball falls first and travels later.
+The straight one is still warming up. / On the straight track, nothing happens for a while.
+^The deep curve wins, after {best.time}. / {best.time}, and the curve is home.
+The straight line arrives at {line.time}. / And the straight one? {line.time}. Last place.
+"""
+[[part]]
+kind = "why"
+text = """
+[{set}] {host}
+The curve goes down steeply at the beginning. / The trick is the start.
+So the ball gets fast early, and stays fast. / Speed that you get early works for you all the way.
+A fast ball on a long road beats a slow one on a short road. / Then a longer way does not matter any more.
+"""
+[[part]]
+kind = "why"
+text = """
+[{set}] {host}
+This puzzle is more than three hundred years old. / A professor sent this puzzle to all the clever people of his time.
+Isaac Newton solved it in one night, after work. / Newton needed one evening for it. He was a bit annoyed.
+The answer is the curve that a point on a rolling wheel draws. / A pebble in a bicycle tire draws the same curve.
+"""
+[[part]]
+kind = "twist"
+runs = { s = "race same=1" }
+text = """
+[sim {s}]
+@again
+Take the winning curve, and start from four different heights. / Now four balls on the same curve, all from different places.
+One has a long way. One is almost there. / The top one has a real trip. The low one could walk.
+^They all arrive together, after {s:quick}. / {s:quick} for everybody. No matter where they start.
+That is not fair, and it is exactly right. / The late ones hurry. The near ones take it easy.
+"""
+[[part]]
+kind = "twist"
+text = """
+[{set}] {host}
+And the third track, steep and then flat? / What if you drop even steeper, and then roll flat?
+It comes in a hair later. Close, but no. / Second place, by a hair.
+Too much of a good idea is also slower. / You can overdo it. The best curve is in between.
+"""
+[[part]]
+kind = "aside"
+text = """
+[{set}] {host}
+Skaters know this without any math. / Ask anybody with a skateboard. They know.
+A good ramp is never a straight board. / Down first, then forward.
+Nobody ever got a medal for the shortest way. / Your navigation app will not like it.
+"""
+[[part]]
+kind = "close"
+text = """
+[{set}] {host}
+So the short way is not always the quick way. / The detour wins by {line.time-best.time}.
+Tell that to your boss when you are late. / I took the long way on purpose, officer. / Finally, a good reason for every detour.
+"""

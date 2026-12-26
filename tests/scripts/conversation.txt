@@ -1,0 +1,18 @@
+title: The Dishes Are Soaking
+about: A pan has been soaking since Tuesday. Today it is the pan's birthday.
+tags: couples, funny, relationship humor, dishes, roommates, relatable, comedy, home
+thumb: IT IS|SOAKING
+who: MIA = young woman|DAN = young man
+---
+[kitchen]
+MIA (suspicious): Why does the pan have a name?
+DAN (calm): Because we live together now.
+MIA (annoyed): You said you would wash it.
+DAN (smug): It is soaking.
+MIA (angry): Since Tuesday!
+DAN (calm): It was a very hard Tuesday.
+
+[living]
+NARRATOR: Ten minutes later.
+MIA (thinking): What if I just throw it away?
+DAN (shocked): Throw away Gerald?

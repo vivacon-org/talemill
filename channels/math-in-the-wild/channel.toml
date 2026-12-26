@@ -1,0 +1,17 @@
+name = "Math in the Wild"
+handle = ""
+show_handle = false
+about = "Math that is already in your day: in the car, on a roller coaster, in a rumor."
+tone = "a funny friend who loves math and never uses a formula without a story"
+topics = ["derivatives","pi","chance","doubling","waves"]
+starters = ["Coastline paradox","Braess's paradox","Traffic wave","Prisoner's dilemma","Pi","Golden ratio","Simpson's paradox","Four color theorem","Parabola","Regression toward the mean"]
+face = "teacher"
+color = "23408f"
+style = "notebook"
+kind = "how-it-works"
+voice = "af_heart"
+speed = 1.1
+music = ["curious","happy","warm"]
+formats = ["tall", "wide"]
+footer = ""
+tags = "math, calculus, explained, real life, study, animation"

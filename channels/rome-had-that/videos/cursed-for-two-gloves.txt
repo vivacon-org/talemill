@@ -1,0 +1,36 @@
+title: Cursed for Stealing 2 Gloves
+about: Romans lost their clothes at the baths and wrote furious letters to a goddess. About 130 of them were found in one spring in England.
+tags: ancient rome, roman baths, history, curse, funny history, england, archaeology, daily life
+thumb: STOLE|2 GLOVES
+source: Wikipedia, "Bath curse tablets" (CC BY-SA 4.0) https://en.wikipedia.org/wiki/Bath_curse_tablets
+source: Wikipedia, "Ancient Roman bathing" (CC BY-SA 4.0) https://en.wikipedia.org/wiki/Ancient_Roman_bathing
+---
+[thermae] baker, matrona
+Somebody stole 2 gloves. So the owner asked a goddess to take the thief's mind and eyes.
+
+[city] romanyou, senator
+Romans love baths. The city of Rome alone has 952 of them. Today you go to one.
+
+[thermae] romanyou, tutor
+At the door you take off your clothes and leave them there. Remember that. It will be important.
+
+[thermae dusk] romanyou, baker
+First the warm room, then the hot room, then the cold one. Then somebody rubs you with oil and scrapes it off with a metal blade. Romans call this a nice afternoon.
+
+[city] romanyou, matrona
+You come back to the door. *NO CLOAK* Your cloak is gone. There is no camera. But there is a goddess.
+
+[desk] tutor
+So you take a thin sheet of lead, and you write a complaint. A man called Solinus did exactly that.
+
+[thermae] tutor, matrona
+He gave the stolen cloak to the goddess Sulis Minerva. Very clever. Now it was her cloak. And her problem.
+
+[dark] baker, romanyou
+Until it came back, the thief should have no sleep and no health. Man or woman, slave or free. Solinus wanted to be fair.
+
+[lab] scientist, worker
+In 1979, archaeologists dug under a bath in the English city of Bath. *130 CURSES* In the old spring they found about 130 of these angry letters.
+
+[thermae] romanyou, baker
+Nobody knows if the gloves ever came back. But maybe, long ago, a thief with very warm hands slept very badly.

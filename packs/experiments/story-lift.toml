@@ -1,0 +1,107 @@
+sources = ["Elevator", "Free fall", "Weightlessness", "1945 Empire State Building B-25 crash"]
+normal = { from = "empire", jump = "3.12928" }
+# one of these words, or a name or number, stands in the first sentence
+hook = "elevator cable"
+title = ["Can you jump in a falling elevator?", "The elevator trick that fails", "Jump at the last moment?", "The cable breaks. Now what?"]
+about = [
+  "The cable of an elevator breaks at {place}. Can you save yourself with a jump at the last moment? We worked it out, and the answer is not nice.",
+  "Everybody has thought about it: jump just before the elevator hits the ground. A simulation shows what it changes.",
+]
+tags = "elevator, physics, free fall, gravity, what if, myth, simulation, science"
+thumb = ["JUMP?|{speed-jump|brief}", "LAST SECOND|JUMP", "THE CABLE|BREAKS"]
+
+[[part]]
+kind = "ask"
+text = """
+[sim {main} slow=8]
+The elevator cable breaks. Can you jump at the last moment? / Can a jump save you in a falling elevator? / You are in an elevator, and the cable snaps.
+Everybody has thought about this between two floors. / Admit it. You had this plan since you were a child.
+^So, jump! / Now! / Ready? Go!
+"""
+[[part]]
+kind = "tell"
+text = """
+[sim {main} slow=8]
+Somebody has a plan for a broken elevator. / This person knows an elevator trick from the internet.
+Jump at the last moment, and be safe. / The plan is to jump just before the ground.
+^Now it is {speed-jump} instead of {speed}. / It changes {speed} into {speed-jump}.
+Congratulations, I guess. / It is a plan. It is not a good plan.
+"""
+[[part]]
+kind = "bet"
+text = """
+[{set}] {host}
+Two people wait for the elevator. One has a theory. / There is always one person who knows the elevator trick.
+Just jump before it hits the ground, he says. / You simply jump at the end, and you float, he says.
+@guess
+"""
+[[part]]
+kind = "guess"
+text = """
+[{set}] {host}
+We start at the top of {place}. / Our elevator hangs as high as {place}.
+That is {height} of empty shaft. / Below you are {height} of nothing.
+@guess
+"""
+[[part]]
+kind = "run"
+text = """
+[sim {main} slow=8]
+Snap. The scale under your feet shows zero. / The cable goes, and you weigh nothing.
+You float, and so does your coffee. / For a moment you are an astronaut.
+It lasts {time}. / You have {time} to enjoy it.
+^You jump, at the perfect moment. / Then you jump, better than anybody ever did.
+You land at {speed-jump}. Without the jump it was {speed}. / The floor comes at {speed}. Your jump turns it into {speed-jump}.
+"""
+[[part]]
+kind = "why"
+text = """
+[{set}] {host}
+You are falling as fast as the elevator. / The elevator falls, and you fall with it.
+Your legs give you {jump} in the other direction. / A very good jump makes {jump}.
+So you go down at {speed}, minus {jump}. / Take {jump} away from {speed}. That is all you get.
+? You also have no weight, so just try to stand. / And while you float, you cannot even push off well.
+"""
+[[part]]
+kind = "twist"
+text = """
+[{set}] {host}
+So what did the jump save? / Let us be fair and count what it gives you.
+It is like a fall from {like} instead of {height}. / Now it feels like {like}, not {height}.
+You saved {height-like}. The rest is still there. / Thank you, legs. That was {height-like} of help.
+"""
+[[part]]
+kind = "twist"
+text = """
+[{set}] {host}
+Now the good news. This does not happen. / Relax. Real elevators are not like in the movies.
+They hang on several cables, and one is enough. / There are many cables, and each one can hold it alone.
+And if all of them fail, brakes grab the rails. / There are brakes that need no power at all.
+So you are safer in there than in the kitchen, probably. / The worst thing in there is the music.
+"""
+[[part]]
+kind = "twist"
+runs = { m = "lift from={from} on=moon jump={jump}" }
+text = """
+[sim {m} slow=8]
+@again
+Put the same elevator on the Moon. / Now the elevator is on the Moon.
+The fall takes {m:time} there. / You have {m:time} to think about it.
+^You land at {m:speed-m:jump}. / The jump gets you down to {m:speed-m:jump}.
+Better, but the building was very expensive. / Still not good. But the view is nice.
+"""
+[[part]]
+kind = "aside"
+text = """
+[{set}] {host}
+One woman really fell down a shaft like this, and lived. / It happened once, in the Empire State Building.
+Her name was Betty Lou Oliver, and she ran an elevator there. / Betty Lou Oliver fell many floors, and she survived.
+She did not jump. / The air in the shaft made the end softer. No jump was needed.
+"""
+[[part]]
+kind = "close"
+text = """
+[{set}] {host}
+So do not jump. It is only embarrassing. / The jump does not save you, but it looks sporty.
+Take the stairs. Or better, do not. / And please stop pushing the button twice.
+"""

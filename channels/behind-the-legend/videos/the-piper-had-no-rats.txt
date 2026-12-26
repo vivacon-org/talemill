@@ -1,0 +1,32 @@
+title: The Pied Piper Had No Rats
+about: Everybody knows the rats, the river and the man with the pipe. The oldest papers of Hamelin only talk about 130 missing children.
+tags: history, legend, pied piper, hamelin, middle ages, mystery, folklore, true story
+thumb: 130|MISSING
+source: Wikipedia, "Pied Piper of Hamelin" (CC BY-SA 4.0) https://en.wikipedia.org/wiki/Pied_Piper_of_Hamelin
+---
+[city era=medieval] mother, townsman
+In 1284, 130 children left a small German town. They never came back.
+
+[city era=medieval] mayor, rat
+You know the fairy tale. The town has too many rats. A man with a pipe leads them into the river. The mayor does not pay him.
+
+[city era=medieval night] piper
+So the piper comes back, and plays another song. This time, the children follow him.
+
+[dark] scientist
+But the oldest papers say nothing about rats. *NO RATS* The rats came into the story around 1559. That is almost 300 years later.
+
+[palace] noble, townsman
+There was a church window, made around the year 1300. It showed a man in bright clothes, and children in white. It was destroyed in 1660.
+
+[desk] clerk
+And in the town records, there is said to be one line from 1384. It is 100 years since our children left. Nothing else.
+
+[farm] townsman, mother
+So what happened? Some think of an illness, or an accident. Others think they were young people who moved east, because the oldest son got all the land. Nobody knows.
+
+[city era=medieval] piper, police
+One street in Hamelin is called the Street Without Drums. The children were last seen there. To this day, music is not allowed on it.
+
+[city era=medieval] mayor, piper
+For 700 years, the town told everyone that the piper was not paid. Now he brings the tourists. So in the end, he paid them.

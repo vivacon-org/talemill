@@ -1,0 +1,30 @@
+title: Astronauts Don't Float. They Fall.
+about: There is plenty of gravity on the space station. So why does everybody float? An apple, a feather and a broken elevator explain it.
+tags: gravity, physics, space, astronauts, einstein, moon, science, explained
+thumb: THEY ARE|FALLING
+source: Wikipedia, "Weightlessness" (CC BY-SA 4.0) https://en.wikipedia.org/wiki/Weightlessness
+source: Wikipedia, "International Space Station" (CC BY-SA 4.0) https://en.wikipedia.org/wiki/International_Space_Station
+source: Wikipedia, "Apollo 15" (CC BY-SA 4.0) https://en.wikipedia.org/wiki/Apollo_15
+source: Wikipedia, "Equivalence principle" (CC BY-SA 4.0) https://en.wikipedia.org/wiki/Equivalence_principle
+source: Wikipedia, "Gravity of Earth" (CC BY-SA 4.0) https://en.wikipedia.org/wiki/Gravity_of_Earth
+---
+[fall lift]
+Astronauts do not float. They fall, all day long.
+
+[fall earth moon jupiter]
+Start with an apple. Drop it from 10 meters, on 3 worlds. On Earth, it needs 1.4 seconds. On the Moon, 3 and a half. On Jupiter, not even 1.
+
+[fall feather]
+And heavy things do not fall faster. The feather is only slow because of the air. Take the air away, and both land together. In 1971, an astronaut tried it on the Moon, with a hammer and a falcon feather. *SAME TIME*
+
+[fall lift]
+Now stand in an elevator, and cut the cable. You fall. The floor falls. Your phone falls right next to your face. Nothing pushes against your feet, so you float.
+
+[orbit cannon]
+The space station is that elevator. It is only 250 miles up. Gravity is still almost 90 percent as strong there. But the station also races sideways, at 17,500 miles per hour. It falls, and the ground curves away below it.
+
+[fall space]
+Einstein went one step further. He said, mass bends space. Things that fall just follow the bend.
+
+[bedroom] you
+So jump on your bed. For half a second, you are an astronaut. After that, you need a new bed.

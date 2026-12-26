@@ -1,0 +1,63 @@
+//! Talking to the server.
+use gloo_net::http::{Method, RequestBuilder, Response};
+use serde::{Serialize, de::DeserializeOwned};
+
+/// The error is a sentence for the user.
+pub type Res<T> = Result<T, String>;
+
+async fn answer(r: Result<Response, gloo_net::Error>) -> Res<Response> {
+    let r = r.map_err(|_| "The studio does not answer. Is it still running?".to_string())?;
+    if r.ok() { Ok(r) } else { Err(r.text().await.ok().filter(|t| !t.is_empty()).unwrap_or_else(|| "That did not work.".into())) }
+}
+
+fn odd(e: gloo_net::Error) -> String {
+    format!("The studio gave a strange answer: {e}")
+}
+
+pub async fn get<T: DeserializeOwned>(url: &str) -> Res<T> {
+    answer(RequestBuilder::new(url).send().await).await?.json().await.map_err(odd)
+}
+
+pub async fn text(url: &str) -> Res<String> {
+    answer(RequestBuilder::new(url).send().await).await?.text().await.map_err(odd)
+}
+
+pub async fn bytes(url: &str) -> Res<Vec<u8>> {
+    answer(RequestBuilder::new(url).send().await).await?.binary().await.map_err(odd)
+}
+
+async fn change(method: Method, url: &str, body: &impl Serialize) -> Res<Response> {
+    answer(RequestBuilder::new(url).method(method).header("x-studio", "1").json(body).map_err(odd)?.send().await).await
+}
+
+pub async fn put<T: DeserializeOwned>(url: &str, body: &impl Serialize) -> Res<T> {
+    change(Method::PUT, url, body).await?.json().await.map_err(odd)
+}
+
+pub async fn post<T: DeserializeOwned>(url: &str, body: &impl Serialize) -> Res<T> {
+    change(Method::POST, url, body).await?.json().await.map_err(odd)
+}
+
+pub async fn post_for_bytes(url: &str, body: &impl Serialize) -> Res<Vec<u8>> {
+    change(Method::POST, url, body).await?.binary().await.map_err(odd)
+}
+
+pub async fn delete(url: &str) -> Res<()> {
+    change(Method::DELETE, url, &()).await.map(|_| ())
+}
+
+pub async fn put_text<T: DeserializeOwned>(url: &str, body: &str) -> Res<T> {
+    let r = RequestBuilder::new(url).method(Method::PUT).header("x-studio", "1").body(body.to_string()).map_err(odd)?;
+    answer(r.send().await).await?.json().await.map_err(odd)
+}
+
+/// Sends a file of the user as it is.
+pub async fn upload<T: DeserializeOwned>(url: &str, file: &web_sys::File) -> Res<T> {
+    let r = RequestBuilder::new(url).method(Method::POST).header("x-studio", "1").body(wasm_bindgen::JsValue::from(file)).map_err(odd)?;
+    answer(r.send().await).await?.json().await.map_err(odd)
+}
+
+/// For the parts of an address.
+pub fn enc(s: &str) -> String {
+    js_sys::encode_uri_component(s).into()
+}

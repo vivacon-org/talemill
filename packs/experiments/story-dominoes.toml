@@ -1,0 +1,125 @@
+sources = ["Dominoes", "Domino toppling", "Empire State Building", "Mount Everest"]
+
+# one of these words, or a name or number, stands in the first sentence
+hook = "domino finger"
+title = [
+  "How dominoes knock down a tower",
+  "One finger, {mass}",
+  "{n} dominoes, one finger",
+  "The domino that hits like a truck",
+  "Dominoes that grow",
+]
+about = [
+  "Every domino is one and a half times as large as the one before. The first is as small as a coin, the last weighs {mass}. We simulated the whole chain, block by block.",
+  "One small push, {n} dominoes, and the last one is {last} tall. A simulation shows how far a tiny push can go.",
+]
+tags = "dominoes, physics, chain reaction, what if, energy, growth, simulation, science"
+thumb = ["{mass|brief}|ONE FINGER", "{n} DOMINOES|{last|brief}", "ONE PUSH|{last|brief}"]
+normal = { grow = "1.5", n = "13", on = "earth" }
+
+[[part]]
+kind = "ask"
+text = """
+[sim {main} near=1]
+How big a thing can one finger knock over? / Can a finger push over {mass}? / What is the largest thing you can push over with one finger?
+^This one weighs {mass}. / {mass} of block say hello.
+The trick is to let other blocks do the work. / You only need a little help, from {n} friends. / You do not need muscles. You need a plan.
+"""
+[[part]]
+kind = "tell"
+text = """
+[sim {main} near=1]
+^A block of {mass} falls over. / {mass}, flat on the floor. / That was {mass}.
+Nobody hit it with a car. / No machine did that.
+It started with a push that would not wake a cat. / The whole thing began with one lazy finger.
+"""
+[[part]]
+kind = "bet"
+text = """
+[{set}] {host}
+You have one finger and a very small domino. / I give you a domino as tall as a coin. / This bet starts with a domino as small as a coin.
+Knock over something as tall as a house. / The target is {last} tall. / Your job is to topple {mass}.
+@guess
+"""
+[[part]]
+kind = "guess"
+text = """
+[{set}] {host}
+The first domino is {first} tall. / We start with {first}. Cute.
+Each one is {grow} as large as the one before. / Every next one is {grow} the size.
+@guess
+"""
+[[part]]
+kind = "run"
+text = """
+[sim {main}]
+@answer
+Each domino is {grow} as large as the one before. / The next one is always {grow} the size.
+The first ones click like a clock. / At the start you hardly hear them. / For a while it looks like a toy.
+Then they become doors. Then walls. / Then furniture. Then architecture. / Around number ten you stop smiling.
+^Number {n} is {last} tall, and it falls. / Down goes number {n}, all {last} of it.
+"""
+[[part]]
+kind = "run"
+text = """
+[sim {main}]
+@answer
+Tick. Tick. Tick. Nothing to worry about. / It begins small enough to lose under a couch.
+But every hit is stronger than the last one. / Each one falls with more than it was given.
+Somebody should move the furniture. / The floor starts to take it personally.
+^After {time} the last one goes down. All {last}. / {time}, and {mass} hit the floor.
+"""
+[[part]]
+kind = "why"
+text = """
+[{set}] {host}
+A standing domino stores energy, just by standing. / Lifting a domino costs energy. Standing up, it keeps it.
+A tiny push sets all of it free. / The push only opens the door.
+The last one lets go of {times} the energy of your push. / At the end there is {times} more energy than your finger gave.
+? It was all put there by whoever set them up. / Somebody paid for it with a sore back.
+"""
+[[part]]
+kind = "twist"
+text = """
+[{set}] {host}
+@again
+Do not stop at {n}. Keep building. / Now imagine that nobody stops us.
+Number {to_eiffel} is taller than the Eiffel Tower. / With number {to_eiffel} you pass the Eiffel Tower.
+And number {to_everest} is taller than Mount Everest. / A few more, and number {to_everest} looks down on Mount Everest.
+One finger still starts it. / Please check with the neighbors first.
+"""
+[[part]]
+kind = "twist"
+runs = { g = "dominoes grow=2 n=6" }
+when = "#g:fell < #g:n"
+text = """
+[sim {g} rate=0.25]
+@again
+What if every domino is {g:grow} the size? / Let us be greedy: {g:grow} the size at every step.
+The first one leans over and does its best. / The small one throws itself at the big one.
+^And nothing. The next one does not even wobble. / It stops right there. Greedy is over.
+The step was too big. That works for people, too. / Small steps win. Your mother was right.
+"""
+[[part]]
+kind = "aside"
+text = """
+[{set}] {host}
+The first one weighs {first_mass}. / {first_mass}. That is all you start with.
+The last one weighs {mass}. / And at the end stands {mass}.
+Nobody added a motor. / Same shape, same idea, more consequences.
+"""
+[[part]]
+kind = "close"
+text = """
+[{set}] {host}
+So big things do fall because of small ones. / A small push is enough, if the row is right.
+Now somebody has to set them up again. / The hard part is setting them up again. / And who stands them up again? Not the finger.
+"""
+[[part]]
+kind = "close"
+text = """
+[sim {main} near=1]
+One more time, because it is fun. / Again, in full size.
+^{mass}. One finger. / All that, from one finger.
+Do not lean on anything today. / Be careful what you touch at work. / Tidying up takes a little longer.
+"""

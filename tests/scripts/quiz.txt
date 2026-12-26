@@ -1,0 +1,26 @@
+title: 2 Questions About Emus
+about: A short quiz about a bird that won a war.
+tags: test
+thumb: 2 OUT|OF 2?
+---
+[quiz]
+NARRATOR: Two questions about emus. The second one is where friendships end.
+
+[quiz]
+Q: Who won the war of 1932?
+A: The army
+B: The emus
+C: The farmers
+ANSWER: B
+WHY: The birds ran in every direction. The army went home.
+
+[quiz]
+Q: How fast can an emu run?
+A: 50 kilometres an hour
+B: Like a turtle
+C: It never runs
+ANSWER: A
+WHY: That is as fast as a car in town. The emu needs no licence.
+
+[quiz]
+NARRATOR: Two points? Then you may join the emus.

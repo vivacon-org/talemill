@@ -1,0 +1,45 @@
+title: 5 Things Invented by Accident
+about: A melted candy bar, a glue that failed and a bottle that should have been empty. Five mistakes that are now in your kitchen.
+tags: inventions, history, accidents, science, facts, microwave, super glue, post-it
+thumb: INVENTED BY|ACCIDENT
+source: Wikipedia, "Post-it note" (CC BY-SA 4.0) https://en.wikipedia.org/wiki/Post-it_note
+source: Wikipedia, "Play-Doh" (CC BY-SA 4.0) https://en.wikipedia.org/wiki/Play-Doh
+source: Wikipedia, "Polytetrafluoroethylene" (CC BY-SA 4.0) https://en.wikipedia.org/wiki/Polytetrafluoroethylene
+source: Wikipedia, "Cyanoacrylate" (CC BY-SA 4.0) https://en.wikipedia.org/wiki/Cyanoacrylate
+source: Wikipedia, "Microwave oven" (CC BY-SA 4.0) https://en.wikipedia.org/wiki/Microwave_oven
+---
+[kitchen] scientist, you
+Your kitchen is full of mistakes. Here are 5 of them.
+
+[lab] scientist
+*#5 THE STICKY NOTE* Number five. In 1968, a chemist wanted a super strong glue. He got a super weak one.
+
+[office] scientist, clerk
+For 5 years he told everybody about it. Nobody cared. Then a colleague needed a bookmark that does not fall out of his hymn book.
+
+[living] housewife
+*#4 PLAY-DOH* Number four. It was made to clean walls. People heated with coal, and the wallpaper got black.
+
+[classroom] teacher, kid
+Then gas heating came, and nobody needed it any more. So they sold the wall cleaner to schools. The kids never cleaned anything with it.
+
+[lab] scientist, worker
+*#3 THE NON-STICK PAN* Number three. In 1938, a chemist wanted a new gas for refrigerators. One bottle seemed empty, but it was too heavy.
+
+[lab] scientist
+Inside was a white powder. Almost nothing sticks to it. Today it is on your pan.
+
+[lab] scientist, soldier
+*#2 SUPER GLUE* Number two. In 1942, a team looked for clear plastic for gun sights. They found something that stuck to everything.
+
+[office] boss, scientist
+So they rejected it. It took until 1958 before somebody sold it as glue.
+
+[lab] engineer
+*#1 THE MICROWAVE* Number one. In 1945, an engineer worked on a radar. Then he noticed something in his pocket. His candy bar was melting.
+
+[kitchen] engineer, worker
+So he tried popcorn. That worked. Then he tried an egg. It exploded in the face of a colleague.
+
+[kitchen] engineer, you
+And that is still the first rule of the microwave. No eggs.

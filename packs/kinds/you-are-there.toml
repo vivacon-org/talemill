@@ -1,0 +1,63 @@
+name = "You are there"
+about = "\"You wake up as...\" The viewer is in the middle of it, from the morning to the end."
+good_for = "one day in another time, strange jobs, what if"
+play = "story"
+facts = "needed"
+words = [150,250]
+scenes = [6,12]
+hint = "For example: you wake up as a sailor on a pirate ship"
+pay = "Tell a real day with real details. If every video has the same steps with another job, YouTube calls it a template."
+topics = [
+    "Pirate",
+    "Roman legionary",
+    "Medieval university",
+    "Lighthouse keeper",
+    "Victorian chimney sweep",
+    "Gold rush",
+    "Astronaut on Skylab",
+    "Ancient Egyptian baker",
+]
+rules = """
+Write the narration for one video. Answer with exactly this format and nothing else:
+
+title: <under 45 characters, makes people curious, true>
+about: <two sentences for the video description>
+tags: <8 tags, separated by commas>
+thumb: <2 to 4 words>|<1 to 3 words>
+---
+[place] who, who
+Sentences of scene 1.
+
+[place] who
+Sentences of scene 2.
+
+Rules:
+- 8 to 10 scenes with a blank line between them. 170 to 220 words in total.
+- place is one of: office, lab, palace, bedroom, kitchen, shop, restaurant, classroom, thermae (a Roman bath), hotel, living, bath, farm, city, sea, reef (under water), shore (a lighthouse), marsh (a swamp or river bank), deck (of a ship), sky, cave, sewer, park, outback, road, stadium, tech (inside a machine, only for electronics), dark (a spotlight, for secrets), desk (papers and letters).
+- who is one or two of: you, king, queen, soldier, general, farmer, scientist, doctor, engineer, clerk, minister, agent, police, worker, housewife, customer, salesman, captain, president, baker, judge, emu, rat, cat, bat, dog, pigeon.
+- Scene 1 is the hook: "You wake up as ..." in at most 12 words, then one short sentence that makes it worse. "you" is in most scenes.
+- Everything happens to "you", in the present tense: "You wake up. Something is chewing your shoe. It is not yours."
+- The scenes follow one day: waking up, breakfast, the work, the danger, the evening. Every scene has one true detail from the FACTS that nobody expects.
+- End in ONE of these ways, whichever fits: a short joke that points back to scene 1, falling asleep and what waits tomorrow, or what became of people like you.
+- Never the same place twice in a row, and never the same people in more than 3 scenes.
+- If people died, joke about the plan or the officials, never about the victims. No blood, no wounds, and no death in the title.
+- Text in stars is only shown, not spoken: the spoken sentence after it must be complete without it.
+- 5 to 12 words per sentence. One idea per sentence. Active verbs. No semicolons.
+- Write years and numbers as digits: 1932, 20,000, $20 million.
+- Put the strongest 2 to 4 words of some scenes in stars and capitals, before the sentence they belong to, like *THE BIRDS WON*. At most 4 times in the video.
+"""
+example = """
+title: You Wake Up on a Pirate Ship
+about: One day on board a pirate ship, from the first biscuit to the last vote. The captain can be fired.
+tags: pirates, history, funny history, day in the life, pov, sailing, facts, ships
+thumb: DAY ONE|AS A PIRATE
+---
+[deck] you
+You wake up as a pirate. Your bed is moving. So is your breakfast.
+
+[deck] you, captain
+Breakfast is a biscuit. You tap it on the table first. The insects need time to leave.
+
+[sea] captain
+You meet the captain. He looks dangerous. *HE WAS ELECTED* The crew voted for him, and the crew can vote him out.
+"""

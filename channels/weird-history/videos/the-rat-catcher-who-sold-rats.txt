@@ -1,0 +1,33 @@
+title: The Rat Catcher Who Sold Rats
+about: Jack Black hunted rats in Queen Victoria's London. The pretty ones he kept, and he started something that is still here today.
+tags: history, victorian, rats, weird jobs, queen victoria, pets, true story, weird history
+thumb: HE KEPT|THE PRETTY ONES
+source: Wikipedia, "Jack Black (rat catcher)" (CC BY-SA 4.0) https://en.wikipedia.org/wiki/Jack_Black_(rat_catcher)
+source: Wikipedia, "Fancy rat" (CC BY-SA 4.0) https://en.wikipedia.org/wiki/Fancy_rat
+---
+[city era=victorian] ratcatcher, rat
+This man was the most famous enemy of rats in London. And he is the reason you can buy one as a pet.
+
+[city era=victorian] ratcatcher
+His name was *JACK BLACK* Jack Black. Green coat, red vest, and a belt with metal rats on it. He made the uniform himself. He said he worked for Queen Victoria.
+
+[park] ratcatcher, rat
+As a boy he caught wild rats with his bare hands. He let them run around inside his shirt, while people watched.
+
+[city era=victorian] ratcatcher, dog
+His method was simple. A ferret finds the rat. A dog does the rest. He also tried a raccoon, and a badger named Polly. And a monkey. The monkey, he said, didn't do much.
+
+[room style=lab] ratcatcher, doctor
+It was a dangerous job. He said that rats had bitten him nearly everywhere. Even where he could not name it.
+
+[room style=kitchen] ratcatcher, housewife
+He even ate one. He said it was moist as rabbit, and quite as nice. His wife did not know.
+
+[room style=shop] ratcatcher, rat
+But sometimes he caught a rat with a strange color. Those he did not kill. He bred them, put a ribbon on them, and sold them to young ladies.
+
+[palace] queen, rat
+It became a fashion. Rich ladies kept rats in golden cages. Even Queen Victoria had some.
+
+[room style=living] you, rat
+So the pet rat of today began with a rat catcher. (0.2) Best business plan ever. First you sell the cure. Then you sell the problem.

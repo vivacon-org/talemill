@@ -1,0 +1,148 @@
+//! Subtitles in other languages: choose, look, correct, take along.
+use super::Ed;
+use crate::api;
+use crate::parts::*;
+use leptos::prelude::*;
+use leptos::task::spawn_local;
+use studio_api::domain::subtitle::{LANGUAGES, language};
+use studio_api::{Job, NewLine, SubLine, Subtitles};
+
+#[component]
+pub fn Languages(busy: Signal<bool>) -> impl IntoView {
+    let ed = expect_context::<Ed>();
+    let all = RwSignal::new(Vec::<Subtitles>::new());
+    let shown = RwSignal::new(None::<String>);
+    // the language that is being translated right now
+    let working = RwSignal::new(None::<String>);
+    let key = Memo::new(move |_| (ed.plan.with(|p| p.key.clone()), busy.get()));
+    let load = move || {
+        spawn_local(async move {
+            if let Ok(v) = api::get::<Vec<Subtitles>>(&ed.url("/subtitles")).await {
+                all.try_set(v);
+            }
+        })
+    };
+    Effect::new(move |_| {
+        drop(key.get());
+        load();
+    });
+    let url = move |code: &str| ed.url(&format!("/subtitles/{code}"));
+    let translate = move |code: String| {
+        working.set(Some(code.clone()));
+        shown.set(Some(code.clone()));
+        spawn_local(async move {
+            match api::post::<Vec<Subtitles>>(&url(&code), &()).await {
+                Ok(v) => drop(all.try_set(v)),
+                Err(e) => ed.app.oops(e),
+            }
+            working.try_set(None);
+        });
+    };
+    let correct = move |code: String, line: NewLine| {
+        spawn_local(async move {
+            match api::put::<Vec<Subtitles>>(&url(&code), &line).await {
+                Ok(v) => drop(all.try_set(v)),
+                Err(e) => ed.app.oops(e),
+            }
+        })
+    };
+    let remove = move |code: String| {
+        spawn_local(async move {
+            match api::delete(&url(&code)).await {
+                Ok(()) => {
+                    shown.try_set(None);
+                    load();
+                }
+                Err(e) => ed.app.oops(e),
+            }
+        })
+    };
+    let make = move |code: String| {
+        spawn_local(async move {
+            match api::post::<Job>(&format!("{}/make", url(&code)), &()).await {
+                Ok(j) => {
+                    ed.app.jobs.update(|l| if !l.iter().any(|x| x.id == j.id) { l.push(j) });
+                    ed.app.say("The video with these words is being made.");
+                }
+                Err(e) => ed.app.oops(e),
+            }
+        })
+    };
+    let has = move |code: &str| all.with(|a| a.iter().any(|s| s.code == code));
+    view! {
+        <div class="panel tongues">
+            <h3>"Subtitles in other languages"</h3>
+            <p class="hint">"Upload the file on YouTube under Subtitles, and viewers see your video in their language. TikTok and Reels take no such file: for them, make the tall video with the words in the picture. The voice and the signs stay English."</p>
+            <div class="chips">
+                {LANGUAGES.iter().map(|l| {
+                    let state = move || {
+                        if working.get().as_deref() == Some(l.code) {
+                            return "\u{2026}".to_string();
+                        }
+                        all.with(|a| a.iter().find(|s| s.code == l.code).map_or(String::new(), |s| if s.open > 0 { format!("{} open", s.open) } else { "\u{2713}".into() }))
+                    };
+                    view! {
+                        <button class="chip" class:on=move || shown.get().as_deref() == Some(l.code) class:have=move || has(l.code) title=l.english disabled=move || working.get().is_some()
+                            on:click=move |_| if has(l.code) { shown.update(|s| *s = if s.as_deref() == Some(l.code) { None } else { Some(l.code.into()) }) } else { translate(l.code.into()) }>
+                            {l.name}<small>{state}</small>
+                        </button>
+                    }
+                }).collect_view()}
+            </div>
+            {move || working.get().and_then(|c| language(&c)).map(|l| view! { <p class="busy">{format!("Translating into {}. A model on this computer needs a minute or two.", l.english)}</p> })}
+            {move || {
+                let code = shown.get()?;
+                let s = all.with(|a| a.iter().find(|s| s.code == code).cloned())?;
+                let l = language(&code)?;
+                let c = StoredValue::new(code.clone());
+                let wrong = s.lines.iter().filter(|x| !x.to.is_empty() && !x.mistakes.is_empty()).count();
+                let text = s.lines.iter().filter(|x| !x.what.is_empty()).map(|x| x.to.clone()).collect::<Vec<_>>().join("\n\n");
+                let film = ed.url(&format!("/file/{}-tall-{code}.mp4?save=true", ed.slug.get_value()));
+                Some(view! {
+                    <div class="tongue">
+                        <p>{match (s.open, wrong) {
+                            (0, 0) => "Every line is translated, and the checks found nothing. The checks know numbers, length and letters, not whether a joke works.".to_string(),
+                            (0, n) => format!("{n} lines to look at."),
+                            (n, _) => format!("{n} lines are not translated yet."),
+                        }}</p>
+                        <div class="row tight">
+                            {(s.open > 0).then(|| view! { <button class="big" disabled=move || working.get().is_some() on:click=move |_| translate(c.get_value())>"Translate them"</button> })}
+                            <a class="second" href=format!("{}/srt", url(&code)) download>"Download subtitles"</a>
+                            <button class="quiet" on:click=move |_| { copy_text(&text); ed.app.say("Copied.") }>"Copy title and description"</button>
+                            {l.drawable().then(|| view! { <button class="quiet" disabled=move || busy.get() on:click=move |_| make(c.get_value())>{if s.video && !s.old { "Make the tall video again" } else { "Make a tall video with these words" }}</button> })}
+                            {s.video.then(|| view! { <a class="quiet" href=film.clone() download>{if s.old { "Download the old one" } else { "Download the tall video" }}</a> })}
+                            <button class="quiet danger" on:click=move |_| remove(c.get_value())>"Remove"</button>
+                        </div>
+                        <ol class="sublines">
+                            {s.lines.iter().cloned().map(|x| view! { <OneLine line=x lang=l.tag set=Callback::new(move |n: NewLine| correct(c.get_value(), n)) /> }).collect_view()}
+                        </ol>
+                    </div>
+                })
+            }}
+        </div>
+    }
+}
+
+/// English on the left, the other language on the right, ready to be changed.
+#[component]
+fn OneLine(line: SubLine, lang: &'static str, set: Callback<NewLine>) -> impl IntoView {
+    let en = StoredValue::new(line.en.clone());
+    let when = match line.what.as_str() {
+        "title" => "Title".to_string(),
+        "about" => "Text".to_string(),
+        _ => clock(line.start),
+    };
+    let to = line.to.clone();
+    let rows = 1 + line.to.chars().count().max(line.en.chars().count()) / 46;
+    view! {
+        <li class:wrong=!line.mistakes.is_empty()>
+            <small>{when}</small>
+            <p>{line.en.clone()}</p>
+            <div>
+                <textarea lang=lang dir="auto" rows=rows aria-label=format!("Translation of: {}", line.en) prop:value=to on:change=move |e| set.run(NewLine { en: en.get_value(), to: event_target_value(&e) })></textarea>
+                {line.own.then(|| view! { <small>"yours"</small> })}
+                {line.mistakes.iter().map(|m| view! { <small class="error">{format!("This line {m}.")}</small> }).collect_view()}
+            </div>
+        </li>
+    }
+}

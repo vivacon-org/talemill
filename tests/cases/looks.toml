@@ -1,0 +1,5 @@
+# Guards the look of every style: two moments with people, words and a caption.
+styles = ["all"]
+seconds = [5, 15]
+shows = ["the plan", "1932"]
+pictures = [2.2, 5.6]

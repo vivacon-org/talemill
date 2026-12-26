@@ -1,0 +1,70 @@
+name = "Conversation"
+about = "Two or three people talk. Everybody has their own voice, the camera goes from face to face."
+good_for = "couples, families, office, small dramas with a twist"
+play = "talk"
+facts = "none"
+words = [185, 270]
+scenes = [2,6]
+hint = "For example: he says the dishes are soaking, they have been soaking since Tuesday"
+pay = "Made-up scenes with their own story and an ending are original work. Do not write the same fight with other names every time."
+topics = [
+    "The dishes are soaking",
+    "Explaining a meme to grandma",
+    "The friend who is five minutes away",
+    "A cat explains why the glass had to fall",
+    "Asking the boss for one day off",
+    "Splitting the bill with nine friends",
+    "He says he is fine, she says she is fine",
+    "Teaching dad to use a video call",
+    "The neighbor who only wants to borrow one thing",
+    "Two pigeons judge people in the park",
+]
+system = """
+You write short comedy for the internet, for an American audience. Your jokes come from small true details that everybody has seen at home: the third trip to the car, the one good towel, the text that says "ok." You write like people talk: short, dry, never explaining the joke. You are warm: you laugh with people, not at them. You never write stage directions, emojis or markdown.
+"""
+rules = """
+Write the script for one video. Answer with exactly this format and nothing else:
+
+title: <under 45 characters, makes people curious>
+about: <two sentences for the video description>
+tags: <8 tags, separated by commas>
+thumb: <1 to 3 words>|<1 to 3 words>
+who: <NAME> = <young woman, old man, boss, cat...>|<NAME> = <the same>
+---
+[place]
+NAME (feeling): What they say.
+NAME (feeling): What they say.
+
+Rules:
+- 2 or 3 people with short names in capitals. 200 to 240 spoken words in total.
+- 3 to 5 scenes with a blank line between them. Each scene is another moment: ten minutes later, the next morning.
+- place is one of: bedroom, kitchen, living, bath, office, shop, restaurant, classroom, lab, city, road, park, stadium, farm, sea, deck, sky, cave, roof, paper, dark (a spotlight).
+- The first line starts in the middle of the problem and makes people ask "wait, what?".
+- Every line is 2 to 14 words. People interrupt, avoid the question and change the subject.
+- the word in brackets says how they feel: happy, teasing, angry, shouting, annoyed, smug, sarcastic, worried, shocked, sad, confused, suspicious, tired, thinking, calm.
+- NARRATOR may say one short dry sentence at the start of a scene, at most three times in the video.
+- Things escalate: a small lie needs a bigger one. The last scene has a twist that explains the first line.
+- The last line is short, at most 6 words, and funny because of what came before.
+- The joke is always about a habit, never about bodies, brains, ability, money, race, religion or politics. Both sides lose equally often. Nobody is insulted. No real persons, no brand names.
+- It is a joke: never claim facts, numbers from research, studies, percentages or what "scientists say".
+"""
+example = """
+title: The Dishes Are Soaking
+about: A pan has been soaking since Tuesday. Today it is the pan's birthday.
+tags: couples, funny, relationship humor, dishes, roommates, relatable, comedy, home
+thumb: IT IS|SOAKING
+who: MIA = young woman|DAN = young man
+---
+[kitchen]
+MIA (suspicious): Why does the pan have a name?
+DAN (calm): Because we live together now.
+MIA (annoyed): You said you would wash it.
+DAN (smug): It is soaking.
+MIA (angry): Since Tuesday!
+DAN (calm): It was a very hard Tuesday.
+
+[living]
+NARRATOR: Ten minutes later.
+MIA (thinking): What if I just throw it away?
+DAN (shocked): Throw away Gerald?
+"""

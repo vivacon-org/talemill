@@ -1,0 +1,35 @@
+title: A Dog Found the Stolen World Cup
+about: In March 1966, a thief took the World Cup trophy from a stamp show in London. The police had no idea. A dog called Pickles did.
+tags: soccer, football, world cup, 1966, history, dog, true story, sports
+thumb: STOLEN|WORLD CUP
+source: Wikipedia, "Pickles (dog)" (CC BY-SA 4.0) https://en.wikipedia.org/wiki/Pickles_(dog)
+---
+[stadium grass] official, dog
+In 1966, somebody stole the World Cup. A dog found it.
+
+[palace] official
+It was March. The tournament in England was 4 months away. The golden trophy stood in a glass case, at a stamp show in London.
+
+[dark] spy
+The stamps in that room were worth 3 million pounds. The thief walked past all of them. He only wanted the cup.
+
+[office] official, clerk
+Then the phone rang. A man called Jackson wanted 15,000 pounds. To prove it, he sent a piece of the trophy.
+
+[road] police, gangster
+The police caught the man who sent it. He said, I am only the man in the middle. The real thief is someone called The Pole. Nobody ever found The Pole.
+
+[park] leo, dog
+7 days after the theft, David Corbett took his dog for a walk in south London. The dog was called Pickles. Pickles ran to a parked car, and sniffed at a parcel. It was wrapped in old newspaper.
+
+[park] leo, dog
+Corbett tore the paper open. *THE WORLD CUP*
+
+[office] police, leo
+He took it to the police. And the police asked him where he was on the day of the theft.
+
+[stadium grass] official, dog
+But he was innocent. He got almost 5,000 pounds, and bought a house. England won the World Cup. And Pickles was invited to the dinner.
+
+[dark] gangster
+In 1983, the cup was stolen again, in Brazil. This time, it never came back. They forgot to ask a dog.

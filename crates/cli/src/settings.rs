@@ -1,0 +1,186 @@
+//! studio.toml: which plug-in does which job, and how.
+use anyhow::{Context, Result};
+use serde::Deserialize;
+use std::path::Path;
+
+#[derive(Deserialize, Clone, Default)]
+#[serde(default, deny_unknown_fields)]
+pub struct Config {
+    pub plugins: Plugins,
+    pub video: Video,
+    pub kokoro: Kokoro,
+    pub whisper: Whisper,
+    pub ollama: Ollama,
+    pub claude: Claude,
+    pub server: Server,
+    pub gemini: Online,
+    pub groq: Online,
+    pub openrouter: Online,
+    pub anthropic: Online,
+}
+
+#[derive(Deserialize, Clone)]
+#[serde(default, deny_unknown_fields)]
+pub struct Plugins {
+    pub voice: String,
+    pub listener: String,
+    pub writer: String,
+    /// Goes on when the writer cannot answer.
+    pub standin: String,
+    pub translator: String,
+    pub facts: String,
+    pub pictures: String,
+    pub encoder: String,
+}
+
+#[derive(Deserialize, Clone)]
+#[serde(default, deny_unknown_fields)]
+pub struct Video {
+    pub fps: u32,
+    /// "auto", "chip" or "x264".
+    pub codec: String,
+    pub quality: u32,
+    pub preset: String,
+}
+
+#[derive(Deserialize, Clone)]
+#[serde(default, deny_unknown_fields)]
+pub struct Kokoro {
+    pub dir: String,
+    pub threads: usize,
+}
+
+#[derive(Deserialize, Clone)]
+#[serde(default, deny_unknown_fields)]
+pub struct Whisper {
+    pub model: String,
+}
+
+#[derive(Deserialize, Clone)]
+#[serde(default, deny_unknown_fields)]
+pub struct Ollama {
+    pub model: String,
+    pub url: String,
+}
+
+#[derive(Deserialize, Clone)]
+#[serde(default, deny_unknown_fields)]
+pub struct Claude {
+    pub model: String,
+}
+
+#[derive(Deserialize, Clone)]
+#[serde(default, deny_unknown_fields)]
+pub struct Server {
+    pub url: String,
+    pub model: String,
+}
+
+/// A service on the internet that needs a key; "" = the model we would take.
+#[derive(Deserialize, Clone, Default)]
+#[serde(default, deny_unknown_fields)]
+pub struct Online {
+    pub model: String,
+}
+
+impl Config {
+    pub fn online(&mut self, id: &str) -> Option<&mut Online> {
+        Some(match id {
+            "gemini" => &mut self.gemini,
+            "groq" => &mut self.groq,
+            "openrouter" => &mut self.openrouter,
+            "anthropic" => &mut self.anthropic,
+            _ => return None,
+        })
+    }
+}
+
+impl Default for Plugins {
+    fn default() -> Self {
+        Self { voice: "kokoro".into(), listener: "whisper".into(), writer: "ollama".into(), standin: "none".into(), translator: "same".into(), facts: "wikipedia".into(), pictures: "commons".into(), encoder: "ffmpeg".into() }
+    }
+}
+impl Default for Video {
+    fn default() -> Self {
+        Self { fps: 30, codec: "auto".into(), quality: 18, preset: "faster".into() }
+    }
+}
+impl Default for Kokoro {
+    fn default() -> Self {
+        Self { dir: "models/kokoro".into(), threads: 8 }
+    }
+}
+impl Default for Whisper {
+    fn default() -> Self {
+        Self { model: "models/whisper/ggml-small.en.bin".into() }
+    }
+}
+impl Default for Ollama {
+    fn default() -> Self {
+        Self { model: "gemma4:12b".into(), url: "http://127.0.0.1:11434".into() }
+    }
+}
+impl Default for Claude {
+    fn default() -> Self {
+        Self { model: "sonnet".into() }
+    }
+}
+impl Default for Server {
+    fn default() -> Self {
+        Self { url: "http://127.0.0.1:1234/v1".into(), model: String::new() }
+    }
+}
+
+pub fn read(root: &Path) -> Result<Config> {
+    Ok(match std::fs::read_to_string(root.join("studio.toml")) {
+        Ok(t) => toml::from_str(&t).context("studio.toml")?,
+        Err(_) => Config::default(),
+    })
+}
+
+/// Changes one line of studio.toml; everything else in it stays as it is.
+pub fn note(root: &Path, section: &str, name: &str, value: &str) -> Result<()> {
+    let file = root.join("studio.toml");
+    let old = std::fs::read_to_string(&file).unwrap_or_default();
+    let new = changed(&old, section, name, value)?;
+    let part = file.with_extension("toml.part");
+    std::fs::write(&part, new)?;
+    Ok(std::fs::rename(part, file)?)
+}
+
+/// studio.toml with one value changed; comments and order stay.
+fn changed(toml: &str, section: &str, name: &str, value: &str) -> Result<String> {
+    let mut doc: toml_edit::DocumentMut = toml.parse().context("studio.toml")?;
+    let table = doc.entry(section).or_insert_with(toml_edit::table).as_table_mut().context("studio.toml")?;
+    match table.get_mut(name).and_then(|i| i.as_value_mut()) {
+        Some(old) => {
+            let look = old.decor().clone();
+            *old = value.into();
+            *old.decor_mut() = look;
+        }
+        None => table[name] = toml_edit::value(value),
+    }
+    Ok(doc.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_change_keeps_the_comments_of_studio_toml() {
+        let old = "# which does what\n[plugins]\nwriter = \"ollama\"     # writes narration\nfacts = \"wikipedia\"\n\n[video]\nfps = 30\n";
+        let new = changed(old, "plugins", "writer", "claude").unwrap();
+        assert_eq!(new, old.replace("\"ollama\"", "\"claude\""));
+        // a section that was not there comes at the end
+        let new = changed(&new, "claude", "model", "opus").unwrap();
+        assert!(new.starts_with("# which does what") && new.trim_end().ends_with("[claude]\nmodel = \"opus\""), "{new}");
+        let c: Config = toml::from_str(&new).unwrap();
+        assert_eq!((c.plugins.writer.as_str(), c.claude.model.as_str(), c.video.fps), ("claude", "opus", 30));
+    }
+
+    #[test]
+    fn the_studio_toml_of_the_project_is_read() {
+        read(Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."))).unwrap();
+    }
+}

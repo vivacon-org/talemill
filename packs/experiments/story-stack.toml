@@ -1,0 +1,106 @@
+sources = ["Block-stacking problem", "Harmonic series (mathematics)", "Center of mass"]
+normal = { n = "5" }
+# one of these words, or a name or number, stands in the first sentence
+hook = "books book"
+title = ["How far can a stack lean?", "The books that should fall", "{n} books over the edge", "A stack that looks like a mistake", "Lean without glue"]
+about = [
+  "{n} books on a table, no glue, and the top one hangs completely over the edge. We stacked them in a simulation and let gravity check.",
+  "How far can a stack of books lean over a table? Farther than you think, and in theory without any limit.",
+]
+tags = "physics, balance, stacking, math, puzzle, books, gravity, simulation, science"
+thumb = ["NO GLUE|{n} BOOKS", "WILL IT|FALL?", "OVER THE|EDGE"]
+
+[[part]]
+kind = "ask"
+text = """
+[sim {main}]
+How far can a stack of books lean over a table? / Can a book hang in the air with no hands and no glue? / Will this stack of books fall?
+^The top book is not above the table any more. / Look at the top one. There is nothing below it but air.
+And it stays. / No glue. No nails. No mercy from us.
+"""
+[[part]]
+kind = "tell"
+text = """
+[sim {main}]
+There is no glue between these books. / These {n} books are not a trick photo.
+^The top book is completely off the table. / The highest book hangs over nothing.
+It stands because somebody did the math. / And the stack does not mind.
+"""
+[[part]]
+kind = "bet"
+text = """
+[{set}] {host}
+You need a table, {n} books, and a brave face. / Take {n} books that you will never read.
+Push the top one as far out as you can. / The goal: get the top book away from the table.
+@guess
+"""
+[[part]]
+kind = "guess"
+text = """
+[{set}] {host}
+One book can hang over by half of itself. Everybody knows that. / A single book falls when more than half is over the edge.
+So how far do you get with {n}? / Now you may use {n}.
+@guess
+"""
+[[part]]
+kind = "run"
+text = """
+[sim {main}]
+@answer
+The top book goes out by a half. / Start at the top. That one may stick out by half.
+The next only by a quarter, then less, then less. / Each one below may move a little less than the one above.
+? It already looks like a mistake. / Your hands want to catch it.
+^Together that makes {widths} the width of a book. / {over} over the edge. It holds.
+"""
+[[part]]
+kind = "why"
+text = """
+[{set}] {host}
+A stack falls when its middle hangs over nothing. / Everything has a middle where its weight seems to sit.
+So keep the middle of the weight above the edge. / As long as that point is above the table, it stays.
+Every book is balanced by the ones on top of it. / Every new book at the bottom carries the whole mess above.
+"""
+[[part]]
+kind = "twist"
+runs = { f = "stack n={n} more=0.04" }
+text = """
+[sim {f}]
+@again
+Now push every book a tiny bit farther. / The same stack, only a little greedier.
+Just {f:more} more. / {f:more} too much. That is nothing, right?
+^Gravity says no. / And there goes the library.
+"""
+[[part]]
+kind = "twist"
+text = """
+[{set}] {host}
+@again
+You want the top book two whole books out? / Go for two full books of distance.
+Then you need {need2} books. / That takes {need2} of them.
+Three books out needs {need3}. / And for three, you need {need3}.
+This hobby gets expensive. / The librarian has started to ask questions.
+"""
+[[part]]
+kind = "twist"
+text = """
+[{set}] {host}
+In theory there is no limit. None. / The math says you can go on forever.
+For ten books out, you need {need10} of them. / Ten widths take {need10} books.
+That stack would be {high10} high. / It would reach {high10} into space.
+Use thin books. / Bring a ladder, and no wind.
+"""
+[[part]]
+kind = "aside"
+text = """
+[{set}] {host}
+@wow
+Builders of old stone bridges knew this well. / People built stone roofs like this, long before the math.
+They also had no glue, but more helmets. / They only had one try, though.
+"""
+[[part]]
+kind = "close"
+text = """
+[{set}] {host}
+So the books hold each other, and nobody falls. / Balance is only a lot of small promises.
+Finally a good use for the cookbooks. / Now please put them back on the shelf. / Do not sneeze.
+"""

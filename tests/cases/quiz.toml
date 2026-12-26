@@ -1,0 +1,4 @@
+kind = "quiz"
+seconds = [15, 60]
+shows = ["Who won the war of 1932?", "The farmers"]
+pictures = [8]

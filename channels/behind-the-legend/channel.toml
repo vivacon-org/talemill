@@ -1,0 +1,17 @@
+name = "Behind the Legend"
+handle = ""
+show_handle = false
+about = "What the oldest papers really say about famous legends, told in coloured glass."
+tone = "a storyteller by a fire: quiet, precise, a little dark"
+topics = ["fairy tales","the Middle Ages","monsters","lost towns"]
+starters = ["Dancing plague of 1518","Green children of Woolpit","William Tell","Lady Godiva","Robin Hood","Loch Ness Monster","El Dorado","Flying Dutchman","Prester John","King Arthur"]
+face = "piper"
+color = "c08a2e"
+style = "glass"
+kind = "story"
+voice = "bm_george"
+speed = 1.04
+music = ["medieval","sneaky"]
+formats = ["tall", "wide"]
+footer = ""
+tags = "legend, history, middle ages, mystery, folklore, true story"

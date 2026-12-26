@@ -1,0 +1,37 @@
+title: Something Huge Is Pulling Our Galaxy
+about: Our galaxy is drifting, and part of the pull comes from a region that our own stars hide from us. Seven astronomers found the Great Attractor by measuring how 400 galaxies move.
+tags: space, great attractor, galaxy, milky way, universe, gravity, astronomy, explained
+thumb: WHAT IS|PULLING US?
+source: Wikipedia, "Great Attractor" (CC BY-SA 4.0) https://en.wikipedia.org/wiki/Great_Attractor
+source: Wikipedia, "Zone of Avoidance" (CC BY-SA 4.0) https://en.wikipedia.org/wiki/Zone_of_Avoidance
+source: Wikipedia, "Shapley Supercluster" (CC BY-SA 4.0) https://en.wikipedia.org/wiki/Shapley_Supercluster
+---
+[park night] you
+Something huge is pulling our galaxy, and our own stars hide it. And you are coming along.
+
+[orbit planets]
+The Earth moves around the sun. That is a small trip. The whole galaxy is moving too.
+
+[lab] scientist, scientist2
+In the 1980s, 7 astronomers measured about 400 galaxies. People called them the Seven Samurai. They compared how far away each galaxy is with how fast it moves.
+
+[river valley]
+Space is growing, so distant galaxies should move apart. But these galaxies were also streaming in one direction, like water in a valley.
+
+[office] scientist, engineer
+Nobody knew the place they were heading for. *THE GREAT ATTRACTOR* One of the 7, Alan Dressler, called it the Great Attractor.
+
+[fall space]
+It is not a monster, and it is not one single thing. It is a huge region full of matter. And a lot of matter pulls a lot.
+
+[city night] you, scientist
+So why not just look at it? Because the Milky Way is in the way. Its stars, gas and dust hide that region. Astronomers call it the Zone of Avoidance.
+
+[tech] scientist2
+X-rays and radio waves get through the dust better. Behind it, astronomers found the Norma Cluster, about 220 million light-years away.
+
+[river delta]
+But the Great Attractor is moving too. It drifts towards something further away and even bigger, the Shapley Supercluster.
+
+[bedroom] you
+So where is your life going? Towards something huge. You just cannot see it from here.

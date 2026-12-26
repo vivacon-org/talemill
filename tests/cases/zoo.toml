@@ -1,0 +1,9 @@
+# People, clothes, animals and places in all variations.
+script = "tests/scripts/zoo.vs"
+seconds = [20, 60]
+scenes = 16
+# "One two three" to show pictures: too slow for a real video, and that is all right here.
+words_per_second = [1, 3.3]
+score = 60
+allow = ["sentence length", "speaking pace"]
+pictures = [1, 5, 9, 13, 17, 21, 25, 29]

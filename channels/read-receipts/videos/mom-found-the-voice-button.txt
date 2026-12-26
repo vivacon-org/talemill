@@ -1,0 +1,48 @@
+title: Mom Got a Smartphone
+about: Mom has had this phone for one hour. It has already asked her if she is a robot. She took it personally.
+tags: funny texts, mom, texting, family, relatable, comedy, chat story, parents
+thumb: MOM|IS TYPING
+who: MOM = grandma|DAN = young man
+own: fun
+---
+[chat]
+MOM (calm): Hello Dan this is your mother.
+DAN (tired): I know, Mom. It says Mom.
+MOM (shocked): It says that to everyone?
+DAN (tired): Only to me.
+MOM (suspicious): Then who is Dan's phone?
+
+[living]
+NARRATOR: She has had this phone for one hour.
+DAN (worried): I should not have shown her the camera.
+
+[chat]
+MOM (happy): I sent you a picture.
+DAN (confused): That is your thumb.
+MOM (smug): It is a good thumb.
+DAN (calm): What was it supposed to be?
+MOM (calm): Your father.
+MOM (worried): He is behind the thumb.
+
+[chat]
+MOM (suspicious): The phone asks if I am a robot.
+DAN (calm): Just say no, Mom.
+MOM (angry): I told it. Loudly.
+DAN (tired): You have to press the button.
+MOM (smug): That is what a robot would say.
+
+[bedroom night=1]
+NARRATOR: Two in the morning. The phone lights up eleven times.
+DAN (shocked): Something happened. Something terrible happened.
+
+[chat]
+MOM (calm): Dan.
+MOM (worried): Dan.
+MOM (worried): Are you awake?
+DAN (shocked): Mom! What is wrong?
+MOM (happy): Nothing. I found a button with a little moon.
+MOM (calm): It says do not disturb.
+DAN (tired): Did you press it?
+MOM (shocked): No. I did not want to disturb it.
+DAN (tired): Good night, Mom.
+MOM (happy): Good night, Dan's phone.

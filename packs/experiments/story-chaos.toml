@@ -1,0 +1,105 @@
+sources = ["Double pendulum", "Chaos theory", "Butterfly effect"]
+# one of these words, or a name or number, stands in the first sentence
+hook = "pendulum pendulums arms"
+title = ["Almost the same is not the same", "{gap} changes everything", "Two twins, two lives", "Why nobody can predict this", "Chaos starts with {gap}"]
+about = [
+  "Two double pendulums start with a difference of {gap}. For a few seconds they are twins. Then they never agree again. A simulation of real chaos.",
+  "Chaos does not mean random. It means that a tiny difference grows until it is everything. We show it with two arms on a hinge.",
+]
+tags = "chaos, physics, double pendulum, butterfly effect, math, weather, simulation, science"
+thumb = ["{gap|brief}|CHAOS", "TWINS?|WAIT FOR IT", "SAME START|OTHER END"]
+
+[[part]]
+kind = "ask"
+text = """
+[sim {main}]
+What does a difference of {gap} do? / Can {gap} change everything? / Two pendulums start the same. Well, almost.
+Nothing, you would say. You cannot even see it. / Your eye sees one pendulum. There are two.
+^Wait for it. / And there goes the friendship.
+"""
+[[part]]
+kind = "tell"
+text = """
+[sim {main}]
+These two pendulums started together. / A moment ago, these pendulums were twins.
+^After {apart} they have nothing in common. / Then, after {apart}, each goes its own way.
+The difference at the start was {gap}. / Only {gap} stood between them.
+"""
+[[part]]
+kind = "bet"
+text = """
+[{set}] {host}
+Here are two swinging arms, built the same way. / Imagine a pendulum with another pendulum hanging on it.
+One starts {gap} higher than the other. / We move one of them by {gap}. That is less than a hair.
+How long do they stay together? / How long until you can tell them apart?
+@guess
+"""
+[[part]]
+kind = "guess"
+text = """
+[{set}] {host}
+Normal things forgive small mistakes. / If you miss the bus by a second, you take the next one.
+Some things do not forgive. / This machine remembers every one of them.
+@guess
+"""
+[[part]]
+kind = "run"
+text = """
+[sim {main}]
+@answer
+At first they move like one. / They dance together, step for step.
+You could swear there is only one. / Not a hair fits between them.
+^After {apart} they split, and they never meet again. / Then it happens, after {apart}. One turns left, the other turns over.
+From here on, each one tells its own story. / From now on they do not even greet each other.
+"""
+[[part]]
+kind = "why"
+text = """
+[{set}] {host}
+There is no luck in this machine. None. / Nothing here is random. Every move follows a rule.
+But every swing makes the difference a little bigger. / The small gap grows, and then the bigger gap grows too.
+Small times a bit more, again and again, becomes huge. / Like a rumor, it doubles, and doubles, and gets louder.
+? The weather does the same thing. That is why your picnic got wet. / Weather works like this. Forgive the man with the map.
+"""
+[[part]]
+kind = "twist"
+runs = { m = "chaos n=20 gap=0.001" }
+text = """
+[sim {m}]
+@again
+Now {m:n} pendulums, and only {m:gap} between them. / We take {m:n} of them, each {m:gap} apart.
+They hold together a bit longer. / For a while they behave.
+^After {m:apart} the band breaks up. / Then, after {m:apart}, it looks like spaghetti.
+A hundred times more careful bought us almost no time. / Being more exact helps a little. It never saves you.
+"""
+[[part]]
+kind = "twist"
+text = """
+[{set}] {host}
+So measure better, you say. / You could buy a better ruler, of course.
+Every better ruler buys you a few seconds. / Then you know a little more, for a little longer.
+A perfect one does not exist. / And nobody sells a perfect ruler.
+"""
+[[part]]
+kind = "aside"
+text = """
+[{set}] {host}
+People call it the butterfly effect. / You know this as the butterfly effect.
+Nobody has ever caught the butterfly. / The butterfly has a very good lawyer.
+It only means this: small things can grow. / It is not magic. It is a small thing with time.
+"""
+[[part]]
+kind = "close"
+text = """
+[{set}] {host}
+So you were only a minute late. / If you missed your train today, think of these two.
+Somewhere, a pendulum has just turned the other way. / In another life you had the window seat.
+"""
+[[part]]
+kind = "close"
+text = """
+[sim {main}]
+Same start, almost. / They began as neighbors.
+^{apart} of peace. That is more than most families get. / {apart} together, and then never again.
+They still send each other a card. / Both of them say the other one started it.
+"""

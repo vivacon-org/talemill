@@ -1,0 +1,116 @@
+sources = ["Bouncing ball", "Coefficient of restitution"]
+normal = { what = "superball", on = "earth" }
+title = [
+  "{a} that will not stop",
+  "{bounces} bounces",
+  "How often does {a} bounce?",
+  "{the} refuses to stop",
+  "Drop it once, hear it {bounces|bare} times",
+]
+about = [
+  "We drop {a} from {height} and count every bounce until it lies still. How often, how long, and how far does it travel? A simulation knows.",
+  "{bounces} bounces in {time}: why some balls stop and others do not want to.",
+]
+tags = "physics, bounce, ball, {short}, what if, energy, simulation, science"
+thumb = ["{bounces|bare} BOUNCES|ONE DROP", "IT WON'T STOP|{time|brief}"]
+
+[[part]]
+kind = "ask"
+text = """
+[sim {main}]
+^Drop {a} once. How often does it bounce? / How many times does {a} bounce before it lies still? / You drop {a}. When does it finally shut up?
+Your neighbors downstairs want to know. / Nobody ever counts to the end. We did. / It is more than you have patience for.
+"""
+[[part]]
+kind = "tell"
+text = """
+[sim {main}]
+^One drop, {bounces} bounces. / {bounces}. That is how often {the} hits the floor. / {the} bounces {bounces|bare} times.
+We only let go of it once. / Nobody touched it again.
+It took {time} to calm down. / After {time} it finally gave up.
+"""
+[[part]]
+kind = "bet"
+text = """
+[{set}] {host}
+How long until {a} stops by itself? / Drop {a} from {height}. How long can it go on?
+Every office has somebody who does this while thinking. / This is the toy that every teacher takes away.
+@guess
+"""
+[[part]]
+kind = "guess"
+text = """
+[{set}] {host}
+We drop it from {height}. / The start is {height} above the floor.
+No push, no spin, just gravity. / You only open your hand.
+@guess
+"""
+[[part]]
+kind = "run"
+text = """
+[sim {main} hit=2]
+@answer
+^The first bounce brings it back to {first}. / After the first hit it climbs to {first} again.
+Every bounce is a little smaller and a little quicker. / Each one is lower, and the next one comes sooner.
+? {joke}
+It stops after {time} and {bounces} bounces. / {bounces} bounces later, after {time}, it lies still.
+"""
+[[part]]
+kind = "why"
+text = """
+[{set}] {host}
+A ball is a spring with good marketing. / When it hits the floor, the ball gets flat for a moment.
+Then it pushes itself back up, but never with everything. / It gives most of the energy back, and keeps a small tax.
+Half of the height is gone after {half} bounces. / It takes {half} bounces to lose half of the height.
+The missing part becomes sound and a tiny bit of heat. / The rest is the noise that you hear.
+"""
+[[part]]
+kind = "twist"
+when = "what!=basketball & !pair"
+runs = { k = "bounce what={what}|basketball on={on}" }
+text = """
+[sim {k} hit=2]
+@again
+^Next to it, we drop a basketball. / A basketball joins, from the same height.
+It gives up after {k:b.time}. / The basketball is done after {k:b.bounces} bounces.
+{the} goes on {k:time/k:b.time} longer. / {the} bounces {k:bounces/k:b.bounces} as often.
+The basketball has bills to pay. / One is a toy. The other has a job.
+"""
+[[part]]
+kind = "twist"
+when = "pair"
+text = """
+[sim {main} hit=2]
+Did you forget the second ball? / There was a second ball, by the way.
+^Now look at {b.the}. / This time, watch {b.the}.
+It gives up after {b.time}. / {b.the} is done after {b.bounces} bounces.
+{the} goes on {time/b.time} longer. / {the} bounces {bounces/b.bounces} as often.
+Same height, same floor, another character. / One is a toy. The other has a job.
+"""
+[[part]]
+kind = "twist"
+when = "on=earth"
+runs = { m = "bounce what={what} on=moon" }
+text = """
+[sim {m} hit=2]
+@again
+^Now we drop it on the Moon. / The same ball, but on the Moon.
+It goes on for {m:time}. / Here it needs {m:time} to calm down.
+The pull is weak, so every hop takes longer. / Everything is slower there, even being annoying.
+? The neighbors up there never complain. / Good that nobody lives below.
+"""
+[[part]]
+kind = "aside"
+text = """
+[{set}] {host}
+Add up all the ways up and down. / Now measure the whole way, up and down.
+That is {way}, without going anywhere. / It traveled {way} and is still in the same room.
+? Some meetings are like that. / Many careers work this way.
+"""
+[[part]]
+kind = "close"
+text = """
+[{set}] {host}
+So: one drop, {bounces} bounces, and one angry neighbor. / {bounces} bounces, and then, at last, silence.
+{punch}
+"""

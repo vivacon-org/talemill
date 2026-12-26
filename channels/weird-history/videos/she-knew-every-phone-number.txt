@@ -1,0 +1,33 @@
+title: She Knew Every Phone Number in Town
+about: The first telephone operators were teenage boys. It went so badly that one woman got the job, and changed it forever.
+tags: history, telephone, emma nutt, boston, weird jobs, women in history, true story, technology
+thumb: HELLO?|THIS IS EMMA
+source: Wikipedia, "Emma Nutt" (CC BY-SA 4.0) https://en.wikipedia.org/wiki/Emma_Nutt
+source: Wikipedia, "Switchboard operator" (CC BY-SA 4.0) https://en.wikipedia.org/wiki/Switchboard_operator
+---
+[room style=office] prankster, prankster
+In 1878, a phone call started with a teenage boy. And sometimes he was cursing at you.
+
+[room style=office] prankster
+Early phones had no numbers to press. You picked up, and a person connected you. The phone company in Boston hired boys for that.
+
+[room style=living] minister, prankster
+The boys were quick. They were also rude. They played pranks, and they cursed at the customers. It was a prank call, but you were the one who paid for it.
+
+[room style=office] operator, minister
+So on the first of September, 1878, the company tried something new. *EMMA NUTT* Emma Nutt. The first woman in the world to do this job.
+
+[room style=office] operator, teacher
+A few hours later, the second one started. Her sister Stella.
+
+[room style=living] customer, operator
+The customers loved it. A calm voice. A lot of patience. No cursing. Soon the boys were gone, and women did the job everywhere.
+
+[room style=office] operator
+She worked 54 hours a week, for ten dollars a month. And people said that she knew every number in the phone book. By heart.
+
+[room style=office] operator, clock
+She stayed for more than thirty years. Then machines learned to connect the calls.
+
+[tech] you
+Today a computer picks up. One of those systems got a name, in her honor. (0.2) It is called Emma. And it is still more polite than the boys.

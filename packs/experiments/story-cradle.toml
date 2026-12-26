@@ -1,0 +1,98 @@
+sources = ["Newton's cradle", "Momentum", "Conservation of energy"]
+# one of these words, or a name or number, stands in the first sentence
+hook = "ball balls"
+title = ["One in, one out", "The balls that can count", "How do they know?", "The office toy that knows physics", "The desk toy with a secret"]
+about = [
+  "{n} steel balls on strings. Lift one, and one flies out on the other side. Lift three, and three fly out. How do they know? A simulation of every knock.",
+  "The clicking toy from the office desk hides two laws of physics. We take it apart, ball by ball.",
+]
+tags = "newton's cradle, physics, momentum, energy, office toy, collision, simulation, science"
+thumb = ["ONE IN|ONE OUT", "HOW DO|THEY KNOW?", "CLICK|CLICK"]
+
+[[part]]
+kind = "ask"
+text = """
+[sim {main} hit=2.4]
+How does the last ball know how many hit the first? / Can steel balls count? / Why does only one ball jump away?
+^One goes in, one comes out. / One knocks on the left. One leaves on the right.
+The ones in the middle do nothing. Like in any office. / The middle ones just stand there. We all know the type.
+"""
+[[part]]
+kind = "tell"
+text = """
+[sim {main} hit=2.0]
+^One ball comes in, and one ball leaves. / A ball hits the row, and only the last one goes.
+Never two. Never half of one. / It never makes a mistake.
+And nobody told them the number. / There is no brain in there. Only steel.
+"""
+[[part]]
+kind = "bet"
+text = """
+[{set}] {host}
+{n} steel balls hang on every boss's desk. / You know the toy with the {n} steel balls. It clicks until somebody screams.
+Lift one ball, and one flies away. Fine. / With one ball, everybody knows what happens.
+But what if you lift three out of {n}? / Now lift three. There are only {n} in total.
+@guess
+"""
+[[part]]
+kind = "guess"
+text = """
+[{set}] {host}
+There are {n} balls, and all of them are the same. / {n} balls in a row, all equal.
+Maybe one flies away, but three times as fast? / One fast ball, or many slow ones?
+@guess
+"""
+[[part]]
+kind = "run"
+runs = { t = "cradle up=3" }
+text = """
+[sim {t} hit=3.4]
+@answer
+We lift three. / Three go up on the left.
+^And {t:out} go out on the right. / {t:out} leave on the other side.
+The one in the middle works in both teams. / One of them has to swing with both sides. Overtime.
+Three in, three out. Always. / It counts better than some people at the bar.
+"""
+[[part]]
+kind = "why"
+text = """
+[{set}] {host}
+Two things must stay the same in every knock. / Nature keeps two books here, and both must be right.
+One is the push. The other is the energy. / The push has to match, and the energy has to match.
+One fast ball would have the right push, but too much energy. / Half the balls at double speed? The energy would not fit.
+Only one answer fits both: same number, same speed. / So there is only one way out. The same number leaves.
+"""
+[[part]]
+kind = "twist"
+runs = { h = "cradle heavy=4" }
+text = """
+[sim {h} hit=3]
+@again
+Make the first ball four times as heavy. / One ball gets fat. Four times the weight.
+^Now the whole row runs away. / And suddenly nobody can count any more.
+It keeps on pushing after the first knock. / The heavy one does not stop. It walks right in.
+So the magic was only this: all of them were equal. / The trick works only between equals.
+"""
+[[part]]
+kind = "twist"
+text = """
+[{set}] {host}
+Why does it stop at some point? / A perfect one would click forever.
+Because every click is a sound, and sound costs energy. / But each knock loses a little, and you can hear it leave.
+So the thing that annoys you is the thing that ends it. / The noise is the toy, slowly dying. You are welcome.
+"""
+[[part]]
+kind = "aside"
+text = """
+[{set}] {host}
+Newton did not invent this toy, by the way. / It has Newton's name, but he never owned one.
+He was busy with apples. / He would have liked the noise. Nobody else does.
+Pool players use the same rule every night. / You see the same thing on every pool table.
+"""
+[[part]]
+kind = "close"
+text = """
+[{set}] {host}
+So steel can count, if everybody is equal. / They do not count. They just cannot do anything else.
+Please stop clicking now. / Somebody in the office has hidden it again. / And that is why your boss gets nothing done.
+"""

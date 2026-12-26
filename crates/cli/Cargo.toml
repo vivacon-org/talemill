@@ -1,0 +1,33 @@
+[package]
+name = "studio"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[dependencies]
+studio-domain.workspace = true
+studio-app.workspace = true
+studio-art.workspace = true
+studio-art3d = { path = "../art3d" }
+studio-audio.workspace = true
+studio-sim = { path = "../sim" }
+studio-web = { path = "../web" }
+studio-testkit = { path = "../testkit" }
+voice-kokoro = { path = "../../plugins/voice-kokoro" }
+asr-whisper = { path = "../../plugins/asr-whisper" }
+encoder-ffmpeg = { path = "../../plugins/encoder-ffmpeg" }
+anyhow.workspace = true
+clap = { version = "4.6", features = ["derive"] }
+toml = "1"
+toml_edit = "0.25"
+sha2 = "0.10"
+ureq = { version = "3.6", features = ["json"] }
+serde_json.workspace = true
+writer-ollama = { path = "../../plugins/writer-ollama" }
+writer-claude = { path = "../../plugins/writer-claude" }
+writer-server = { path = "../../plugins/writer-server" }
+source-wikipedia = { path = "../../plugins/source-wikipedia" }
+source-wikisource = { path = "../../plugins/source-wikisource" }
+source-review = { path = "../../plugins/source-review" }
+pictures-commons = { path = "../../plugins/pictures-commons" }
+serde.workspace = true

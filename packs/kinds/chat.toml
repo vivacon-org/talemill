@@ -1,0 +1,69 @@
+name = "Phone chat"
+about = "A story in text messages. The messages are read aloud and the people react next to the phone."
+good_for = "mom, friends, dating, wrong numbers"
+play = "chat"
+facts = "none"
+words = [140, 240]
+scenes = [2,6]
+hint = "For example: mom gets a smartphone and finds the voice messages"
+pay = "Careful: YouTube names scrolling text without a story as something it does not pay for. That is why this kind has voices, reactions and at least one scene outside the phone."
+topics = [
+    "Mom discovers voice messages",
+    "Texting the wrong number for a week",
+    "The group chat plans one dinner",
+    "A dad who signs every message",
+    "The dog got a phone",
+    "He typed for ten minutes and sent ok",
+    "Asking a friend to help me move",
+    "The landlord and the small leak",
+]
+system = """
+You write short comedy for the internet, for an American audience. Your jokes come from small true details that everybody has seen at home: the third trip to the car, the one good towel, the text that says "ok." You write like people talk: short, dry, never explaining the joke. You are warm: you laugh with people, not at them. You never write stage directions, emojis or markdown.
+"""
+rules = """
+Write the script for one video. Answer with exactly this format and nothing else:
+
+title: <under 45 characters, makes people curious>
+about: <two sentences for the video description>
+tags: <8 tags, separated by commas>
+thumb: <1 to 3 words>|<1 to 3 words>
+who: <NAME> = <old woman, boss, dog...>|<NAME of the one who holds the phone> = <young man...>
+---
+[chat]
+NAME (feeling): One message.
+NAME (feeling): One message.
+
+[place]
+NARRATOR: One short sentence.
+NAME (feeling): What they say aloud.
+
+Rules:
+- 2 people with short names in capitals. The second one holds the phone. 160 to 210 words in total.
+- 3 to 5 scenes with a blank line between them. Most are [chat], and at least one is a real place where the owner of the phone says something aloud.
+- place is one of: bedroom, kitchen, living, bath, office, shop, restaurant, classroom, lab, city, road, park, stadium, farm, sea, deck, sky, cave, roof, paper, dark (a spotlight).
+- A message has 1 to 12 words. People send three short messages instead of one long one.
+- the word in brackets says how they feel: happy, teasing, angry, shouting, annoyed, smug, sarcastic, worried, shocked, sad, confused, suspicious, tired, thinking, calm.
+- The first message already sounds strange. A misunderstanding grows and grows.
+- The last message is at most 5 words and turns everything around.
+- No emojis: they are read aloud. No links, no phone numbers.
+- The joke is always about a habit, never about bodies, brains, ability, money, race, religion or politics. Both sides lose equally often. Nobody is insulted. No real persons, no brand names.
+- It is a joke: never claim facts, numbers from research, studies, percentages or what "scientists say".
+"""
+example = """
+title: Mom Found the Voice Button
+about: Mom has a new phone and one question. It takes her eleven messages.
+tags: funny texts, mom, texting, family, relatable, comedy, chat story, parents
+thumb: MOM|IS TYPING
+who: MOM = old woman|DAN = young man
+---
+[chat]
+MOM (calm): Hello Dan this is your mother.
+DAN (tired): I know, Mom. It says Mom.
+MOM (shocked): It says that to everyone?
+DAN (tired): Only to me.
+MOM (suspicious): Then who is Dan's phone?
+
+[kitchen]
+NARRATOR: She has had this phone for one hour.
+DAN (worried): I should not have shown her the camera.
+"""

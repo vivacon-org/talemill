@@ -1,0 +1,43 @@
+title: Things That Move by Themselves
+about: Every moving drawing once.
+tags: test
+own: 1
+---
+[globe june paris]
+The Earth leans to one side. In June the north looks at the sun.
+
+[daylight june paris singapore]
+So Paris has a long evening. Singapore never does.
+
+[orbit seasons]
+One trip around the sun takes a year. The lean stays the same.
+
+[moon full]
+The moon shows us one side. The sun does the lighting.
+
+[river delta]
+A river ends where it began to be useful. It leaves its mud there.
+
+[map paris]
+Paris lies on a river. That was the plan.
+
+[fall moon earth]
+On the moon everything falls slowly. It is still falling.
+
+[curve car]
+Speed is how steep the road of time is. Your car knows that.
+
+[kick bend]
+A ball that spins bends its way. The keeper is not amused.
+
+[pitch 4-3-3]
+Four, three and three make a team. The one in goal is not counted.
+
+[wave chord]
+Three notes fit together. Their waves meet again and again.
+
+[traffic]
+Nobody caused this jam. Everybody is in it.
+
+[birthday 23]
+Two people here share a birthday. It is more likely than not.

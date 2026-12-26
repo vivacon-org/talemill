@@ -1,0 +1,47 @@
+title: The Dishes Are Soaking
+about: A pan has been soaking since Tuesday. By Friday it has a name, a character and a friend.
+tags: couples, funny, dishes, roommates, relatable, comedy, home, relationship humor
+thumb: IT IS|SOAKING
+who: MIA = young woman|DAN = young man
+own: fun
+---
+[kitchen]
+MIA (suspicious): Why does the pan have a name?
+DAN (calm): Because we live together now.
+MIA (annoyed): You said you would wash it.
+DAN (smug): It is soaking.
+MIA (angry): Since Tuesday!
+DAN (calm): It was a very hard Tuesday.
+
+[living]
+NARRATOR: Ten minutes later.
+MIA (thinking): What if I just throw it away?
+DAN (shocked): Throw away Gerald?
+MIA (confused): You called the pan Gerald?
+DAN (calm): He looks like a Gerald.
+MIA (sarcastic): He looks like lasagna.
+DAN (sad): That is his inner life.
+
+[kitchen]
+NARRATOR: Thursday. The water has changed color.
+MIA (worried): Dan. Something in there moved.
+DAN (happy): Good. That means he is happy.
+MIA (angry): Wash the pan or sleep in the sink.
+DAN (worried): The sink is taken.
+MIA (sarcastic): My mother is coming on Friday.
+DAN (happy): Perfect. She can meet him.
+
+[kitchen night=1]
+NARRATOR: Midnight. One light is on.
+DAN (suspicious): Mia? Are you washing him?
+MIA (sad): I only wanted to look.
+DAN (shocked): You are crying.
+MIA (sad): He was just getting soft.
+
+[kitchen]
+NARRATOR: The next morning, the pan is clean.
+DAN (sad): So shiny. I do not even recognize him.
+MIA (calm): And who washes the pot?
+DAN (smug): Nobody. The pot is soaking.
+MIA (suspicious): Does the pot have a name?
+DAN (happy): Her name is Linda.

@@ -1,0 +1,77 @@
+//! Everything around the film: captions, thumbnails, and the text to paste when it is uploaded.
+use crate::Episode;
+use anyhow::Result;
+use studio_domain::ports::{Artist, ImageFiles, SoundMixer};
+use studio_domain::storyboard::{Aspect, Storyboard};
+
+pub struct Publisher<'a> {
+    pub artist: &'a dyn Artist,
+    pub images: &'a dyn ImageFiles,
+    pub mixer: &'a dyn SoundMixer,
+}
+
+impl Publisher<'_> {
+    pub fn package(&self, e: &Episode, b: &Storyboard) -> Result<()> {
+        std::fs::write(e.out.join("captions.srt"), srt(b))?;
+        for a in [Aspect::Wide, Aspect::Tall] {
+            self.images.save_image(&self.artist.thumbnail(b, a, 1.0)?, &e.out.join(format!("thumbnail-{}.jpg", a.name())))?;
+        }
+        Ok(std::fs::write(e.out.join("upload.txt"), self.upload_text(e, b))?)
+    }
+
+    /// Title, description and tags, ready to paste.
+    pub fn upload_text(&self, e: &Episode, b: &Storyboard) -> String {
+        let s = &e.script;
+        format!("TITLE\n{}\n\nDESCRIPTION\n{}\n\nTAGS\n{}\n", s.get("title"), self.description(e, b), s.get("tags"))
+    }
+
+    pub fn description(&self, e: &Episode, b: &Storyboard) -> String {
+        let s = &e.script;
+        let mut t = format!("{}\n", s.get("about"));
+        let marks: Vec<_> = b.scenes.iter().filter_map(|s| s.args.get("chapter").map(|c| (s.start as u32, c))).collect();
+        if !marks.is_empty() {
+            t += "\n0:00 Intro\n";
+            for (at, name) in marks {
+                t += &format!("{}:{:02} {name}\n", at / 60, at % 60);
+            }
+        }
+        if !s.sources.is_empty() {
+            t += "\nSources:\n";
+            for x in &s.sources {
+                t += &format!("- {x}\n");
+            }
+        }
+        // only music whose licence asks for it; the library that comes with the studio does not
+        let credits = self.mixer.credits(b);
+        if !credits.is_empty() {
+            t += &format!("\nMusic:\n{}\n", credits.join("\n"));
+        }
+        let real = b.scenes.iter().any(|s| s.bg == "photo");
+        t += if real { "\nThe narration is a computer voice. The pictures are real and free to use." } else { "\nThe voices are computer voices and the animation is made with code." };
+        if !e.channel.footer.is_empty() {
+            t += &format!("\n\n{}", e.channel.footer);
+        }
+        t
+    }
+}
+
+fn srt(b: &Storyboard) -> String {
+    let stamp = |t: f32| {
+        let ms = (t * 1000.0) as u64;
+        format!("{:02}:{:02}:{:02},{:03}", ms / 3_600_000, ms / 60_000 % 60, ms / 1000 % 60, ms % 1000)
+    };
+    let (mut out, mut n, mut from) = (String::new(), 0, 0);
+    for (i, w) in b.words.iter().enumerate() {
+        let (part, next) = (&b.words[from..=i], b.words.get(i + 1));
+        let len: usize = part.iter().map(|w| w.text.len() + 1).sum();
+        if next.is_none() || (w.breaks && len > 24) || len > 60 || w.text.ends_with(['.', '!', '?']) {
+            n += 1;
+            let text = part.iter().map(|w| w.text.as_str()).collect::<Vec<_>>().join(" ");
+            // a player shows two captions at once when one is still there as the next one comes
+            let end = next.map_or(w.end + 0.1, |x| x.start.min(w.end + 0.1));
+            out += &format!("{n}\n{} --> {}\n{text}\n\n", stamp(part[0].start), stamp(end));
+            from = i + 1;
+        }
+    }
+    out
+}

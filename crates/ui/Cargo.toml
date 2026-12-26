@@ -1,0 +1,33 @@
+[package]
+name = "studio-ui"
+edition = "2024"
+version = "0.1.0"
+publish = false
+
+# not part of the workspace: this crate runs in the browser (WebAssembly)
+[workspace]
+
+[dependencies]
+studio-api = { path = "../api" }
+leptos = { version = "0.8", features = ["csr"] }
+gloo-net = { version = "0.6", default-features = false, features = ["http"] }
+gloo-timers = { version = "0.3", features = ["futures"] }
+serde = "1"
+serde_json = "1"
+console_error_panic_hook = "0.1"
+wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
+js-sys = "0.3"
+
+[dependencies.web-sys]
+version = "0.3"
+features = [
+    "Blob", "BlobPropertyBag", "CanvasRenderingContext2d", "Clipboard", "Document", "DomRect", "Element", "Event", "EventTarget", "File", "FileList", "HashChangeEvent", "HtmlAudioElement", "HtmlCanvasElement", "HtmlElement",
+    "HtmlImageElement", "HtmlInputElement", "HtmlMediaElement", "HtmlTextAreaElement", "ImageBitmap", "KeyboardEvent", "Location", "MouseEvent", "Navigator", "PointerEvent", "ScrollIntoViewOptions", "Storage", "Url", "Window",
+]
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"

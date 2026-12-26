@@ -1,0 +1,98 @@
+sources = ["Pi", "Elastic collision", "Conservation of energy"]
+normal = { digits = "3" }
+# one of these words, or a name or number, stands in the first sentence
+hook = "blocks block pi"
+title = ["Two blocks that count pi", "The blocks know pi", "{count} knocks", "Pi hides in a crash", "Why is there a circle in here?"]
+about = [
+  "A heavy block pushes a light one against a wall. Count the knocks, and you get the digits of pi. A simulation of every single hit.",
+  "{count} knocks, and no circle anywhere. How can two blocks and a wall know the number pi?",
+]
+tags = "pi, math, physics, collision, puzzle, numbers, simulation, science"
+thumb = ["{count}|KNOCKS", "WHO TOLD|THE BLOCKS?", "NO CIRCLE|STILL PI"]
+
+[[part]]
+kind = "ask"
+text = """
+[sim {main}]
+Can two blocks count? / What do two blocks and a wall know about circles? / How often do these two blocks knock?
+^{count} times. Now look at that number again. / The counter stops at {count}. Does that ring a bell?
+It is pi, without the dot. / You know it from school. It is pi.
+"""
+[[part]]
+kind = "tell"
+text = """
+[sim {main}]
+^{count} knocks. Exactly. / The answer is {count}, every time.
+Those are the first digits of pi. / Put a dot after the first digit. That is pi.
+And there is no circle in this picture. / Look around. There is nothing round here.
+"""
+[[part]]
+kind = "bet"
+text = """
+[{set}] {host}
+A small block stands between a wall and a big block. / Two blocks, one wall, and no friction.
+The big one comes closer and pushes. / The heavy one slides in, slowly.
+How often will you hear a knock? / Count the knocks. All of them.
+@guess
+"""
+[[part]]
+kind = "guess"
+text = """
+[{set}] {host}
+The small one weighs a hundred times a hundred times less. / One is a toy. The other is {mass}.
+It will be thrown back and forth like a tennis ball. / The little one is about to have a very busy day.
+@guess
+"""
+[[part]]
+kind = "run"
+text = """
+[sim {main}]
+@answer
+The first knock is polite. / It starts with one quiet knock.
+Then the little one is trapped, and it gets fast. / Then it goes back and forth like a fly in a jar.
+^{count} knocks, and the big one turns around and leaves. / It ends at {count}. The heavy block has seen enough.
+"""
+[[part]]
+kind = "why"
+text = """
+[{set}] {host}
+In every knock the energy stays the same. / No energy gets lost here, not even a little.
+Draw both speeds as a point on paper. / Now make a picture of the two speeds.
+All the points lie on a circle. / And there it is, a circle, made of speeds.
+Every knock is one step around it. So the blocks count steps on a circle. / The knocks walk around that circle, one equal step at a time.
+"""
+[[part]]
+kind = "twist"
+runs = { e = "pi digits=4" }
+text = """
+[sim {e}]
+@again
+Make the big block a hundred times heavier. / Now we take a much heavier block, {e:mass}.
+^Now it knocks {e:count} times. / {e:count} knocks. One more digit.
+Every time you add weight, pi gets longer. / A hundred times the weight buys one digit.
+"""
+[[part]]
+kind = "twist"
+runs = { o = "pi digits=1" }
+text = """
+[sim {o}]
+@again
+Now both blocks weigh the same. / Let us make them equal, {o:mass} each.
+^{o:count} knocks. That is all. / Knock, knock, knock. {o:count}.
+Even the simplest version gets the first digit right. / So it starts at the beginning, like everybody.
+"""
+[[part]]
+kind = "aside"
+text = """
+[{set}] {host}
+@wow
+It is the slowest pocket calculator in the world. / Nobody should ever work out pi like this.
+For ten digits you would need a block like a small moon. / It is beautiful, and it is completely useless.
+"""
+[[part]]
+kind = "close"
+text = """
+[{set}] {host}
+So pi is not only in circles. It is in the furniture. / Pi hides where nobody looks for it.
+If your neighbors knock, count. / Next time something knocks, count with it. / The wall still has no idea what happened.
+"""

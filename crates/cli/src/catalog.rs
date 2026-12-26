@@ -1,0 +1,182 @@
+//! The page "Plug-ins": what there is, what it costs, what it needs, and whether it works.
+use crate::hub::{Hub, WRITERS, variable};
+use crate::plugins::writer;
+use crate::settings::Config;
+use anyhow::{Context, Result, bail, ensure};
+use std::time::Instant;
+use studio_domain::ports::{Choice, Field, Part, PictureSource, FactSource, Plug};
+
+impl Hub {
+    /// The models of an online service. It is asked at most every ten minutes, and never
+    /// without a key: nobody hears about the studio because a page was opened.
+    fn offer(&self, s: &'static writer_server::Service) -> Vec<Choice> {
+        let Some(key) = self.keys.get(s.id, s.variable) else { return s.choices(&[]) };
+        let old = self.offers.lock().unwrap_or_else(|e| e.into_inner()).get(s.id).filter(|o| o.0.elapsed().as_secs() < 600).map(|o| o.1.clone());
+        let has = old.unwrap_or_else(|| {
+            let new = writer_server::Server::at(s, "", Some(key)).models();
+            self.offers.lock().unwrap_or_else(|e| e.into_inner()).insert(s.id.into(), (Instant::now(), new.clone()));
+            new
+        });
+        s.choices(&has)
+    }
+
+    /// The field for the key of a plug-in. The key itself never leaves this program.
+    fn key(&self, id: &str, link: &str) -> Field {
+        Field { id: "key".into(), name: "Key".into(), value: self.keys.about(id, variable(id)), secret: true, link: link.into(), ..Default::default() }
+    }
+
+    fn plug(&self, id: &str, c: &Config) -> Plug {
+        let model = |value: &str, options| Field { id: "model".into(), name: "Model".into(), value: value.into(), options, ..Default::default() };
+        let mut p = Plug { id: id.into(), cost: "free".into(), ..Default::default() };
+        let mut say = |name: &str, about: &str| (p.name, p.about) = (name.into(), about.into());
+        match id {
+            "ollama" => {
+                say("Ollama", "A model on this computer. Nothing leaves it, and it works without the internet.");
+                p.fields = vec![model(&c.ollama.model, writer_ollama::models())];
+                (p.problem, p.fetch) = writer_ollama::problem(&c.ollama.model);
+            }
+            "claude" => {
+                say("Claude", "Uses the Claude Code program you are logged in to. Much faster than a model on this computer; the idea, the articles and the story are sent to Anthropic.");
+                (p.online, p.cost) = (true, "uses your Claude plan".into());
+                p.fields = vec![model(&c.claude.model, writer_claude::Claude::models())];
+                p.problem = writer_claude::Claude::problem();
+            }
+            "server" => {
+                say("Another program", "LM Studio, llama.cpp, MLX or any service with the same language. It may need a key.");
+                p.online = !["127.0.0.1", "localhost", "[::1]"].iter().any(|h| c.server.url.contains(&format!("//{h}")));
+                p.cost = if p.online { "what the service asks".into() } else { "free".into() };
+                let list = writer_server::Server::new(&c.server.url, "", self.keys.get(id, variable(id))).models();
+                if list.is_empty() {
+                    p.problem = format!("Nothing answers at {}.", c.server.url);
+                } else if !list.iter().any(|m| m.id == c.server.model) {
+                    p.problem = "Choose a model.".into();
+                }
+                p.fields = vec![Field { id: "url".into(), name: "Address".into(), value: c.server.url.clone(), ..Default::default() }, model(&c.server.model, list), self.key(id, "")];
+            }
+            "same" => {
+                say("The same as the writer", "Whoever writes the story also translates it.");
+                let w = self.plug(&c.plugins.writer, c);
+                (p.online, p.cost, p.problem) = (w.online, w.cost, w.problem);
+            }
+            "whisper" => {
+                say("Whisper", "Listens to the finished video on this computer.");
+                if !asr_whisper::Whisper::new(&self.root.join(&c.whisper.model)).ready() {
+                    p.problem = "The model is missing: run ./run.sh setup once.".into();
+                }
+            }
+            "wikipedia" => {
+                say("Wikipedia", "Free articles with sources.");
+                p.online = true;
+            }
+            "books" => {
+                say("Wikipedia and old books", "Also looks for old books and newspapers on Wikisource. There is one for only a few topics, but it knows details that other videos do not tell.");
+                p.online = true;
+            }
+            "review" => {
+                say("Wikipedia and The Public Domain Review", "Adds 1,600 forgotten true stories that people have collected since 2011, and proposes them as ideas. Free, also to earn money; the author is named in the sources.");
+                p.online = true;
+            }
+            "all" => {
+                say("Wikipedia, The Public Domain Review and old books", "All sources together. It takes a little longer.");
+                p.online = true;
+            }
+            "commons" => {
+                say("Wikimedia Commons", "Photos and paintings that everybody may use, also to earn money.");
+                p.online = true;
+            }
+            "kokoro" => say("Kokoro", "11 voices on this computer."),
+            "ffmpeg" => say("FFmpeg", "Makes the video files on this computer."),
+            _ => match writer_server::service(id) {
+                Some(s) => {
+                    say(s.name, s.about);
+                    (p.online, p.cost) = (true, s.cost.into());
+                    let mine = c.clone().online(id).map(|o| o.model.clone()).filter(|m| !m.is_empty()).unwrap_or(s.models[0].0.into());
+                    p.fields = vec![self.key(id, s.keys), model(&mine, self.offer(s))];
+                    if p.fields[0].value.is_empty() {
+                        p.problem = "It needs your key.".into();
+                    }
+                }
+                None => say("Nobody", "This part is switched off."),
+            },
+        }
+        p.fetching = self.fetching.lock().unwrap_or_else(|e| e.into_inner()).get(id).cloned().unwrap_or_default();
+        p
+    }
+
+    /// Every part of the studio with the plug-ins that can do it.
+    pub fn list(&self) -> Vec<Part> {
+        let c = self.config().clone();
+        let part = |id: &str, name: &str, about: &str, chosen: &str, optional: bool, plugs: &[&str]| Part {
+            id: id.into(),
+            name: name.into(),
+            about: about.into(),
+            chosen: chosen.into(),
+            optional,
+            plugs: plugs.iter().map(|p| self.plug(p, &c)).collect(),
+        };
+        let p = &c.plugins;
+        vec![
+            part("writer", "Writer", "Finds ideas, writes the stories, checks them and proposes the pictures.", &p.writer, true, &WRITERS),
+            part("standin", "Stand-in writer", "Goes on when the writer cannot answer: its free limit is used up, or the internet is gone.", &p.standin, true, &WRITERS),
+            part("translator", "Translator", "Writes the subtitles in other languages.", &p.translator, true, &[&["same"], &WRITERS[..]].concat()),
+            part("facts", "Facts", "Where stories are looked up.", &p.facts, true, &["wikipedia", "review", "books", "all"]),
+            part("pictures", "Real pictures", "Where photos and paintings come from.", &p.pictures, true, &["commons"]),
+            part("listener", "Listener", "Hears the finished voice for the quality check.", &p.listener, true, &["whisper"]),
+            part("voice", "Voice", "Speaks the story.", &p.voice, false, &["kokoro"]),
+            part("encoder", "Video files", "Makes the files for YouTube, TikTok and Reels.", &p.encoder, false, &["ffmpeg"]),
+        ]
+    }
+
+    /// Lets a plug-in do a little work, and says in words how it went.
+    pub fn trial(&self, part: &str, plug: &str) -> Result<String> {
+        let c = self.config().clone();
+        let start = Instant::now();
+        let secs = |s: Instant| format!("{:.1} seconds", s.elapsed().as_secs_f32());
+        Ok(match (part, plug) {
+            ("writer" | "standin" | "translator", p) => {
+                let id = if p == "same" { &c.plugins.writer } else { p };
+                let w = writer(&c, &self.keys, id)?.context("Nobody does this part.")?;
+                let first = std::cell::Cell::new(None);
+                let t = w.write_live("You are a dry, clever storyteller.", "Tell the story of the war that Australia lost to emus in 1932, in 60 to 80 words.", &|t| {
+                    // a note in brackets says that the service lets us wait
+                    if first.get().is_none() && !t.is_empty() && !t.starts_with('(') {
+                        first.set(Some(start.elapsed().as_secs_f32()));
+                    }
+                    true
+                })?;
+                let n = t.split_whitespace().count();
+                ensure!(n > 5, "It answered, but with only {n} words.");
+                let (first, all) = (first.get().unwrap_or_default(), start.elapsed().as_secs_f32());
+                format!("It works: {n} words in {all:.1} seconds. The first one came after {first:.1}, then {:.0} words a second.", n as f32 / (all - first).max(0.1))
+            }
+            ("facts", "wikipedia") => {
+                let t = source_wikipedia::Wikipedia.titles(&["Emu War".into()])?;
+                ensure!(t.iter().any(Option::is_some), "Wikipedia answered, but without the article.");
+                format!("It works: found an article in {}.", secs(start))
+            }
+            ("facts", "books") => {
+                let old = source_wikisource::WithOldBooks(source_wikipedia::Wikipedia).search("Ida Lewis")?;
+                ensure!(old.iter().any(|h| h.0.starts_with("Wikisource")), "Wikipedia answered, but the old books did not.");
+                format!("It works: found an old book in {}.", secs(start))
+            }
+            ("facts", "review" | "all") => {
+                let review = self.review(source_wikipedia::Wikipedia);
+                let hits = review.search("Los Angeles Alligator Farm")?;
+                let name = hits.iter().find(|h| h.0.contains("Public Domain Review")).context("Wikipedia answered, but The Public Domain Review did not.")?;
+                review.page(&name.0)?.context("The Public Domain Review answered, but without the story.")?;
+                format!("It works: found a story about an alligator farm in {}.", secs(start))
+            }
+            ("pictures", "commons") => format!("It works: {} free pictures of the Eiffel Tower in {}.", pictures_commons::Commons.find("Eiffel Tower")?.len(), secs(start)),
+            ("listener", "whisper") => {
+                ensure!(asr_whisper::Whisper::new(&self.root.join(&c.whisper.model)).ready(), "The model is missing: run ./run.sh setup once.");
+                "The model is there.".into()
+            }
+            ("voice", "kokoro") => "The voices are loaded.".into(),
+            ("encoder", "ffmpeg") => {
+                let o = std::process::Command::new("ffmpeg").arg("-version").output().context("FFmpeg is not installed (brew install ffmpeg)")?;
+                String::from_utf8_lossy(&o.stdout).split(" Copyright").next().unwrap_or("It works.").to_string()
+            }
+            _ => bail!("there is nothing to test"),
+        })
+    }
+}

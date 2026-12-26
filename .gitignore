@@ -1,0 +1,45 @@
+# Built by cargo and trunk
+target/
+crates/ui/dist/
+*.rs.bk
+*.pdb
+
+# Made or downloaded by the studio ("./run.sh setup" gets the models and the music)
+.cache/
+models/
+output/
+pictures/
+channels/*/.trash/
+channels/*/ideas.json
+
+# Heavy files: sound, films, pictures, models
+*.mp3
+*.wav
+*.flac
+*.m4a
+*.mp4
+*.mov
+*.webm
+*.jpg
+*.jpeg
+*.png
+*.onnx
+*.gguf
+# the pictures that "./run.sh test" compares with
+!tests/golden/*.png
+
+# Keys and passwords
+.env
+.env.*
+keys.toml
+*.pem
+*.key
+
+# This computer only
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+.claude/
+HANDOFF.md

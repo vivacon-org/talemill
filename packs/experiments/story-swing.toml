@@ -1,0 +1,97 @@
+sources = ["Resonance", "Pendulum", "Mechanical resonance"]
+# one of these words, or a name or number, stands in the first sentence
+hook = "swing swings pushes"
+title = ["Tiny pushes, huge swing", "Why timing beats strength", "{pushes} small pushes", "The secret of every playground", "Push at the wrong moment"]
+about = [
+  "Two swings get the same small pushes. One flies to {angle}, the other hardly moves. The only difference is the moment. A simulation of resonance.",
+  "{pushes} tiny pushes at the right moment lift a swing to {angle}. At the wrong moment they do almost nothing.",
+]
+tags = "resonance, physics, swing, rhythm, playground, waves, simulation, science"
+thumb = ["{angle|brief}|SMALL PUSH", "TIMING|WINS", "SAME PUSH|{b.angle|brief}"]
+
+[[part]]
+kind = "ask"
+text = """
+[sim {main}]
+Can tiny pushes move something huge? / Two children, two swings, the same pushes. / Why does one swing fly while the other one sleeps?
+^One of them flies. The other one is bored. / Look at the top one. Now look at the other one.
+It is not about strength. / Nobody pushes harder. We checked.
+"""
+[[part]]
+kind = "tell"
+text = """
+[sim {main}]
+^{angle} here, and {b.angle} there. / One swing gets to {angle}. The other gets stuck at {b.angle}.
+Both got the same push. / The pushes are equal.
+Only one of them has a parent with rhythm. / One parent looks at the swing. The other looks at the phone.
+"""
+[[part]]
+kind = "bet"
+text = """
+[{set}] {host}
+This swing is heavy, and you are not strong. / The job: get a heavy swing up high, with one finger.
+You may push {pushes} times, and only a little. / You get {pushes} tiny pushes.
+@guess
+"""
+[[part]]
+kind = "guess"
+text = """
+[{set}] {host}
+One push moves the swing by {first}. / A single push gives {first}. Not impressive.
+So {pushes} pushes should give a bit more, right? / Now do that {pushes} times.
+@guess
+"""
+[[part]]
+kind = "run"
+text = """
+[sim {main}]
+@answer
+On top we push when the swing comes back. / The first parent waits for the right moment.
+Below we push whenever we like. / The second one just pushes, like people push elevator buttons.
+^After {pushes} pushes: {angle} on top, and {b.angle} below. / The top one is at {angle}. The other one is still at {b.angle}.
+That is {angle/b.angle} as far, for the same work. / Same strength, {angle/b.angle} the result.
+"""
+[[part]]
+kind = "why"
+text = """
+[{set}] {host}
+Every swing has its own beat. / A swing has a favorite rhythm, and it never changes.
+This one needs {period} for there and back. / Here one round takes {period}.
+Push on that beat, and every push adds up. / Hit the beat, and nothing gets lost.
+Push off the beat, and you brake it as often as you help. / Miss it, and one push eats the one before.
+"""
+[[part]]
+kind = "twist"
+runs = { m = "swing on=earth|moon" }
+text = """
+[sim {m}]
+@again
+Take the second swing to the Moon. / Below, we now swing on the Moon.
+There the beat is much slower, {m:b.period} for one round. / One round takes {m:b.period} up there.
+^The same small pushes bring it to {m:b.angle}. / {m:b.angle}. That child can see over the top.
+Hold on tight. / Somebody should call a parent.
+"""
+[[part]]
+kind = "twist"
+text = """
+[{set}] {host}
+This works with more than swings. / Everything that can shake has a beat like this.
+A singer can break a glass with the right note. / Hit the right note, and a wine glass gives up.
+Soldiers stop marching in step on a bridge. / That is why marching soldiers walk normally on bridges.
+The bridge has no sense of humor. / Nobody wants to be the last small push.
+"""
+[[part]]
+kind = "aside"
+text = """
+[{set}] {host}
+You learned this when you were four. / Every child knows this without a single formula.
+You moved your legs at the right moment, and up you went. / Nobody explains it. The legs just know.
+Then came school, and it got a long name. / Grown-ups call it resonance and make it sound hard.
+"""
+[[part]]
+kind = "close"
+text = """
+[{set}] {host}
+So do not push harder. Push on time. / Small things win, if they come at the right moment.
+This also works with asking for a raise. / Your little brother has always known that. / It works on parents too. Ask any child.
+"""

@@ -1,0 +1,15 @@
+name = "Hidden Engineering"
+handle = "@hiddenengineering"
+show_handle = false
+about = "The clever engineering hidden in everyday things: phones, screens, packaging, roads and kitchens. Every video answers one small 'why does it do that?'."
+tone = "a friendly engineer who explains with simple words, small comparisons and quiet jokes"
+topics = ["everyday objects", "phones and screens", "packaging", "buildings and roads", "kitchen machines"]
+face = "engineer"
+color = "2a9d8f"
+style = "sticker"
+voice = "am_michael"
+speed = 1.12
+music = ["curious", "modern", "warm"]
+formats = ["tall", "wide"]
+footer = ""
+tags = ""

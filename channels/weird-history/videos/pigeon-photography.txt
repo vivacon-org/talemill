@@ -1,0 +1,39 @@
+title: The Bird That Took the Photo
+about: In 1907, a German apothecary tried to take aerial photos using homing pigeons. The idea was so weird that the government initially thought it was impossible.
+tags: history, photography, pigeons, germany, weird history, 1900s, technology, animals
+thumb: BIRD CAM|SHOTS
+series: drafts
+source: Wikipedia, "Pigeon photography" (CC BY-SA 4.0) https://en.wikipedia.org/wiki/Pigeon_photography
+source: Wikipedia, "Homing pigeon" (CC BY-SA 4.0) https://en.wikipedia.org/wiki/Homing_pigeon
+---
+[lab] scientist, pigeon
+A man wanted to take photos from the sky. He did not have a plane.
+
+[shop] scientist
+Julius Neubronner was a German apothecary in 1903. He already used pigeons to deliver medicine. He decided to give these birds a new hobby.
+
+[tech] scientist
+He built a tiny camera with a timer. He also made a special harness for the birds. *THE BIRDS CARRIED* The birds carried the heavy equipment.
+
+[field] scientist, pigeon
+Julius took a pigeon 60 miles from its home. He strapped on the camera and let it go. The bird flew home at 100 meters high.
+
+[office] clerk
+The German patent office saw his idea in 1907. They said a pigeon could not carry a camera. They thought it was physically impossible.
+
+[lab] scientist
+Julius showed them real photos from his birds. The officials were shocked by the proof. They finally granted his patent in 1908.
+
+[city] scientist, pigeon
+He showed off his invention at big exhibitions. People watched pigeons arrive with photos. He even sold them as postcards.
+
+[stadium] scientist, pigeon
+The photos won prizes in Paris in 1911. One famous photo accidentally showed the bird's wing tips. It even appeared in a 1929 newsreel.
+
+[dark] scientist
+Military leaders liked the idea for spying. But planes became faster during World War I. The pigeon camera became a bit old-fashioned.
+
+[desk] scientist
+Julius spent 10 years on this invention. He ended up in history books. His birds just wanted to go home.
+The birds did not care about the fame.
+

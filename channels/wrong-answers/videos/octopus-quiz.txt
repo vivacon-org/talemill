@@ -1,0 +1,51 @@
+title: 5 Octopus Questions. Good Luck.
+about: Five questions about the strangest animal in the sea. Most people miss question three. Count your points and tell us.
+tags: quiz, octopus, animals, trivia, facts, ocean, test, general knowledge
+thumb: 5 OUT|OF 5?
+source: Wikipedia, "Octopus" (CC BY-SA) https://en.wikipedia.org/wiki/Octopus
+---
+[quiz]
+NARRATOR: Five questions about the octopus. It has more brain in its arms than you need for this.
+
+[quiz]
+Q: How many hearts does an octopus have?
+A: One
+B: Two
+C: Three
+ANSWER: C
+WHY: Two are for the gills and one is for the body. And the big one stops when it swims. So the octopus prefers to walk.
+
+[quiz]
+Q: What color is octopus blood?
+A: Red
+B: Blue
+C: Green
+ANSWER: B
+WHY: Our blood is full of iron. Octopus blood is full of copper. It is royal, technically.
+
+[quiz]
+Q: Where are most of its brain cells?
+A: In the arms
+B: In the head
+C: In the eyes
+ANSWER: A
+WHY: Two thirds of the nerve cells sit in the arms. An arm can make its own decisions. We all have a friend like that.
+
+[quiz]
+Q: What does the veined octopus carry around?
+A: A pet crab
+B: Its eggs
+C: A coconut shell
+ANSWER: C
+WHY: It collects old coconut shells and builds a shelter from them. It is the only animal here with a mobile home.
+
+[quiz]
+Q: How does an octopus taste its food first?
+A: With its skin
+B: With its suckers
+C: With its ink
+ANSWER: B
+WHY: The suckers taste whatever they touch. Imagine that at the supermarket. Imagine that on a door handle.
+
+[quiz]
+NARRATOR: How many did you get? Five out of five means you have at least two hearts. Write your score below.

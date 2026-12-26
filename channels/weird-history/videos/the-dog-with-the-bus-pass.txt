@@ -1,0 +1,36 @@
+title: The Navy Dog With a Bus Pass
+about: Bamse was a St. Bernard and an official member of a warship's crew. His most important job was to get everybody out of the bar.
+tags: history, dogs, st bernard, bamse, ww2, scotland, norway, true story
+thumb: HE TAKES|THE BUS
+source: Wikipedia, "Bamse (St. Bernard)" (CC BY-SA 4.0) https://en.wikipedia.org/wiki/Bamse_(St._Bernard)
+source: Angus Whitson and Andrew Orr, "Sea Dog Bamse" (2008)
+---
+[road] dog
+A very big dog waits at the bus stop. He is alone. And he has a ticket.
+
+[deck] dog, captain
+His name was *BAMSE* Bamse. It means teddy bear in Norwegian. His captain had a ship for catching whales. Then came the war, and the navy took the ship. And the dog.
+
+[deck] dog, soldier
+In February 1940, Bamse became a member of the crew. On paper. When there was a fight, he stood at the front gun. With his own helmet.
+
+[shore] dog, soldier
+The ship escaped to Scotland. There a man with a knife attacked an officer. Bamse pushed him into the sea.
+
+[shore] dog, soldier
+Another time, a sailor fell into the water. Bamse pulled him back to land.
+
+[cafe] soldier, waiter
+But his real job was harder. Somebody had to bring the sailors home from the bar.
+
+[road] dog
+So the crew bought him a bus pass. He wore it on his collar. He walked to the stop, took the bus to Dundee, and got off at the right place.
+
+[cafe] dog, soldier
+He went in, and he found his men. If two of them were fighting, he put his paws on their shoulders. And then everybody went home.
+
+[city era=1900] dog
+When he died in 1944, hundreds of people came. Schools too. He has a statue there today, near the harbor.
+
+[road] dog, you
+So if a dog sits next to you on the bus, be nice. (0.2) He may be at work.

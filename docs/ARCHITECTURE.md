@@ -1,0 +1,252 @@
+# Architecture
+
+```
+ crates/ui  (browser, WebAssembly)
+     │  crates/api: the types both sides use
+     ▼
+ crates/web  (server) ◀── crates/cli   reads studio.toml, picks plug-ins
+     │                        │
+     ▼                        ▼
+ crates/app ◀──────────── plugins/*, crates/art, crates/art3d, crates/sim, crates/audio
+     │        use cases: ideas, write, stage, plan, sound, render, check, subtitles, bench
+     ▼
+ crates/domain   the language, the compiler, the rules, the ports
+```
+
+`domain` knows nobody: no files, no network, no graphics. It is also compiled for
+the browser, so the editor changes a script with the same code that reads it.
+`app` knows only the traits in `domain/src/ports.rs`. Only `cli/src/plugins.rs`,
+`hub.rs` and `catalog.rs` know which plug-ins exist.
+
+| Crate | Job |
+|---|---|
+| `domain` | `plan` keeps what the user decided before the writing; `kind`, `play`, `length` say how a video is staged; `sky`, `physics` hold the numbers of the moving drawings; `earning` knows the rules for payment; `script` reads and prints `.vs`; `edit` changes it; `stage` is the auto-director; `catalog` has friendly names for everything; `style`, `channel`; `compile` turns script + word times into the storyboard; `director` adds camera moves; `review` scores a result; `craft` finds what is not well told; `subtitle` knows the languages, times and checks translations |
+| `app` | the use cases, one file for each ([below](#one-file-one-job)); `slot` holds a plug-in that can be exchanged while the studio runs; `clock` measures every call of a writer; `bench` compares writers |
+| `art` | `theatre` draws a frame; `look` turns a style into pens and colours; `person`, `animals`, `widgets`, `backgrounds`, `world` and `motion` (moving drawings); `cache` and `raster` make it fast |
+| `art3d` | the second drawing engine, for styles with `engine = "3d"`: rooms and people from simple shapes, light and shadow on the graphics chip; writing still comes from `art` ([3D](3D.md)) |
+| `sim` | the physics: 16 experiments, the data of worlds, places and things with their sources, and the stories told about them ([physics](PHYSICS.md)) |
+| `net` | the way to the internet for all plug-ins that ask a website: IPv4 first |
+| `audio` | makes all sound effects, cleans the voice, ducks the music, hits -14 LUFS |
+| `api` | what browser and server tell each other |
+| `web` | axum server: `guard` (who may ask), `routes`, `jobs/` (two hands: one writes, one draws, so a new idea does not wait for a long video; `queue`, `desk` = what the page sees, `order` and `chapters` = writing, `make` = drawing), `shelf` (worked-out storyboards), `pictures` |
+| `cli` | `args` (what can be typed), `commands/` (one function each), `settings` (studio.toml), `plugins` (builds the studio), `hub` (exchanges plug-ins while it runs), `catalog` (describes and tests them) |
+| `ui` | Leptos pages; own workspace, because it is built for WebAssembly by `trunk` |
+| `plugins/*` | the ports: `Voice`, `Listener`, `Writer`, `FactSource`, `PictureSource`; FFmpeg does three small ones: `Encoder` (films), `ImageFiles` (pictures), `Meter` (measures a film). Music has two: `SoundMixer` and `SoundLibrary` |
+| `testkit` | stand-ins for all plug-ins and the checks behind `studio test` ([testing](TESTING.md)) |
+
+Two plug-ins wrap others: `source-review` adds the essays of The Public Domain Review to
+Wikipedia, and `standin` in `cli` asks a second writer when the first one fails. A source can
+also have `wonders`: strange true things that people collected, from which ideas are made.
+
+## One file, one job
+
+`Studio` in `app/src/lib.rs` is only the front door: it holds the ports and hands each
+question to the part that answers it. A part gets the two or three ports it needs, not the
+whole studio, so it can be read, tested and exchanged alone:
+
+| Part | Job | Ports |
+|---|---|---|
+| `research`, `ideas` | idea to articles; topics | writer, facts |
+| `draft`, `faults`, `claims`, `editor` | articles to a true, well told story | writer |
+| `hints`, `staging`, `polish` | story to a script that moves | writer; none |
+| `viewer` | is it boring? The story as somebody hears it for the first time | writer |
+| `narrator`, `rehearsal` | words to voice; the same while the story is written | voice |
+| `film` | storyboard to frames to a file | artist, encoder |
+| `publisher` | thumbnails, captions, upload text | artist, images, mixer |
+| `inspector` | measures and judges a finished film | artist, meter, listener |
+| `production` | all files of a video; what can run side by side does | the parts above |
+
+Who follows the work implements a small trait: `Audience` hears how a story grows, `Watch`
+how far the films are. The page, the terminal and the tests each bring their own.
+
+## How the editor works
+
+The `.vs` text is the only truth. The page holds the parsed script, changes it, and
+sends it to the server, which saves it, records only the changed sentences, and
+answers with a new storyboard and a key. Pictures and sound are asked for by that key,
+so an old answer can never show up in a new version. While it plays, the page fetches
+frames in small groups ahead of the sound.
+
+## Idea to script
+
+0. If the user plans: code picks the strongest sentences of the articles, the user ticks,
+   adds, chooses the first sentence and the order. The writer must follow; the chosen
+   first sentence is put in by code, not by trust. For a long video the writer proposes
+   chapters with a reason and the user chooses; without a plan it searches, up to three
+   rounds, until the chapters are long enough. The reason must be in the article.
+1. The writer turns the idea into short searches; Wikipedia answers; the writer picks the
+   articles; code checks that they really speak about the idea. Nothing found: stop.
+2. The writer writes; code checks length, form, and every number and name against the
+   articles (`faults.rs`). What code can correct it corrects. Otherwise the writer gets only
+   the sentences that are wrong; the whole text again only when that does not help.
+3. A second reading (`claims.rs`) compares every sentence with the articles. Sentences
+   that say more than the articles are written again, only those, and checked again. What
+   is still open is shown to the user on the *Story* page. A chapter of a long video whose
+   first text was more than a third invented is thrown away: the article does not tell it.
+   A sentence that is nearly word for word in an article is never blamed. A joke or an
+   opinion without a name or a number may stay (three at most); the *Story* page names it.
+4. Then somebody reads the whole once more (`editor.rs`), because sentences that were
+   corrected one by one do not make a story. Code looks for what it can see for sure
+   (`domain/craft.rs`): the same thing said twice, three sentences that begin alike, worn-out
+   phrases, difficult words, a first sentence about somebody nobody knows yet, a lesson at
+   the end. **Only if it finds something the writer is asked, once.** It then also proposes
+   three other first sentences and chooses, and it writes a new last joke if the check took
+   the old one away. Every new sentence except that joke is compared with the articles; one
+   that fails is not taken. The *Story* page names the joke, so that you decide.
+5. The writer proposes who acts, how, and what appears in each sentence. Code uses only
+   what exists; the rules in `stage.rs` decide the rest. Without a writer the rules do it all.
+6. The plan is measured before anything is drawn (`polish.rs`), and code corrects what it
+   can: a quiet start, a long still moment, words over a face, a pace that is too slow.
+7. Somebody who knows nothing about the topic hears the finished story (`viewer.rs`) and gives
+   every sentence 0 to 3 points. Rows of sentences without points are shown under *Story* and
+   in the quality check. Nothing is changed by itself. How far this viewer can be trusted:
+   [writers](WRITERS.md#is-it-boring).
+
+The kind *What if* skips 1 to 5: the port `Teller` (`crates/sim`) works out what happens and
+tells it. The same idea gives the same numbers; another video about it gets other sentences.
+What it has no numbers for it refuses at once, with ideas that work.
+
+**Not every video the same.** Before the writer begins, `memory.rs` looks at the last videos of
+the channel and `variety.rs` (`domain`) makes a recipe from what was used least: way of telling,
+beginning, ending, camera, look, music. The recipe is a part of the question and lines in the
+header of the script, so it can be read and changed. No AI is asked for it.
+
+## Correcting in rounds
+
+The story, the facts and the plan are corrected by the same loop (`domain/improve.rs`). It
+keeps the best version it has seen, not the last one, and it always ends, for one of these
+reasons, which the user can read under *Finish*, "What the studio corrected by itself":
+
+| It stops because | Story | Facts | Plan |
+|---|---|---|---|
+| it is good enough | nothing left but small things | nothing open | 100 points |
+| the same version came back | yes | yes | yes: no idea helped |
+| it does not get better | after 2 rounds | after 1 | after 1 |
+| the rounds are used up | 3 | 3 | 16 |
+| the time is used up | 8 minutes | 5 minutes | 40 seconds |
+
+- **What the writer hears.** The mistakes of its last nine first drafts are counted
+  (`lessons.rs`, in `.cache/lessons`). The three most frequent ones are told to it before the
+  next draft. A mistake that it does not make any more disappears from the list.
+- **What a correction of the plan must prove** (`repair.rs` proposes, `polish.rs` judges): the
+  score rises, no single check gets worse, nothing is pushed out of the picture, and where it
+  says that something moves the picture really looks different. Without the last two the score
+  rises and the video gets worse: a close-up of one person hid the cat the story was about.
+- Only new videos are corrected. What you changed yourself stays; `studio improve` does it
+  when you ask.
+
+## Subtitles in other languages
+
+1. `subtitle::spoken` cuts the storyboard into sentences with their times.
+2. `app/subtitles.rs` asks the translator (a `Writer`) only for lines that are new or
+   changed, 16 at a time, each with the number of letters that can be read in its time.
+3. `subtitle::mistakes` checks each line without knowing the language. Wrong lines are
+   asked for once more with the reason; what is still wrong is shown to the user.
+4. `subtitle::subtitles` divides a line into pieces of at most two rows and shares the time
+   by length. `in_language` does the same for the captions in the picture.
+
+A translation finds its English sentence by the text, not by a number, so moving
+sentences loses nothing. One more language is one line in `LANGUAGES`.
+
+## Where the time goes
+
+Work that waits for somebody else goes on beside the work of this computer:
+
+- the voice is recorded while the story is still being written (`rehearsal.rs`): every scene
+  that is complete is spoken at once, and only sentences that change later are spoken again;
+- the thumbnails are drawn while the sound is mixed;
+- the finished sound is checked, and the first film measured, while the films are drawn;
+- the subtitles are translated while the video is drawn.
+
+The video chip of the computer compresses the films, if it has one (`codec` in
+`studio.toml`); the processor stays free for drawing. Without a chip x264 does it.
+
+All questions about one story begin with the same facts, so a model on this computer need
+not read them every time. (The MLX engine of Ollama 0.40 reads them twice before it
+remembers them; llama.cpp once.)
+
+Every job shows the seconds of each step. The calls of the writer (how long until the first
+letter, how fast it reads and writes) are saved as `writer.json` next to the video.
+`studio profile` measures the drawing side, `studio bench` the writers.
+
+## Who may open the studio
+
+Without a password it listens only to this computer and only under its own name (against
+DNS rebinding). Changes need a header that other web pages cannot send. With
+`--listen` for other computers, `STUDIO_PASSWORD` is required. Jobs live in memory:
+after a restart press *Make the video* again.
+
+## The storyboard
+
+`storyboard.json` is the technical input of the renderer: every entrance, move,
+sound and word with its time. A frame depends only on the storyboard and the time,
+so frames are drawn on all cores in any order, and the same input always gives
+the same video.
+
+## Add a plug-in
+
+1. `cargo new --lib plugins/voice-mine`, depend on `studio-domain`. A plug-in may also wrap
+   another one: `source-wikisource` adds old books to whatever facts it is given.
+2. Implement the trait from `ports.rs` (`Voice`, `Writer`, ...).
+3. Add one line to the `match` in `crates/cli/src/plugins.rs` (or `hub.rs`, if it can be
+   exchanged while the studio runs) and its settings to `settings.rs` and `studio.toml`.
+   Describe it in `catalog.rs`, and it appears on the page *Plug-ins* with its settings, its
+   test and its problems.
+
+To remove one, set it to `"none"` (listener, writer, facts), or delete the folder
+and its line.
+
+## Add a style
+
+Copy a file in `packs/styles/`, change the numbers, reload the page. Or press *Make my
+own* in the studio. Every field is explained in `crates/domain/src/style.rs`.
+
+`family` says how the picture is made, and the app lists styles by it: `anime` and
+`documentary` have their own way of drawing people, places and light (`crates/art/src/anime`),
+`3d` is another engine, everything else shares the flat drawings.
+
+## Add a kind of video
+
+A file in `packs/kinds/`: what the writer must do, an example, topics, and `play`, one of
+the ways of staging in `crates/domain/src/play.rs` (`story`, `versus`, `talk`, `chat`,
+`quiz`, `photos`).
+
+## Add art without code
+
+- **Prop:** a block `[name width height]` and SVG in `packs/core/core.props`.
+  Outlines, sticker edge and shadow are added for you. `#ff00ff` becomes `color=`.
+- **Character:** one line in `packs/core/cast.txt`.
+- **A pack of your own:** a new folder in `packs/` with the same two files.
+
+## Add music
+
+Put an MP3 into `assets/music/` and an entry into `catalog.json`. Only add music that is
+CC0 or your own; any other licence is added to the upload text as a credit.
+
+## Speed
+
+Things that do not change are drawn once and kept (`cache.rs`); people move in
+steps of 15 per second like hand-made animation, while the camera and captions run
+at 30. Sticker edges, shadows and paper grain are integer loops (`raster.rs`).
+Changed sentences only are spoken again (`.cache/voice`).
+
+**More cores, or the graphics chip?** Measured on an M5 with 10 cores, 60 s of tall film:
+
+| | |
+|---|---|
+| Drawing alone, all cores | 8.1 to 8.3 s |
+| Drawing and saving, before / now | 14.3 to 15.0 s / 12.1 to 12.2 s |
+| The video chip alone, the lower limit | about 7 s |
+| Tall and wide at the same time instead of one after the other | not faster: the cores and the chip are busy already |
+
+All cores draw and the video chip compresses; the 3D look is drawn on the graphics chip. Drawing
+the flat looks there too could save at most 5 s a film. It would change every pixel of the looks,
+and a small server has no such chip. The writer is where the time is.
+
+## On a small ARM server (Oracle A1: 2 cores, 12 GB)
+
+Everything here builds for `aarch64-linux`; build on the server or in an ARM
+container. It has **not been run there yet**. Expect it to be several times slower
+than a laptop, so render at night and set `listener = "none"` if memory is short. The voice
+takes as many threads as there are cores, and x264 replaces the video chip by itself. `write` with a 12B model fits but is slow;
+write on the laptop and let the server only build.

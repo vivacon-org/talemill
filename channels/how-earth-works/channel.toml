@@ -1,0 +1,17 @@
+name = "How Earth Works"
+handle = ""
+show_handle = false
+about = "Simple questions about our planet, answered with moving drawings: why the sun sets late, why planets do not fall, where rivers begin."
+tone = "a friendly teacher who explains with simple words, one step at a time, and a quiet joke"
+topics = ["day and night", "seasons and time zones", "planets and the moon", "rivers, mountains and weather", "maps"]
+starters = ["Midnight sun","Nile","Leap year","Time zone","Monsoon","Ring of Fire","Continental drift","Coriolis force","Aurora","Mariana Trench"]
+face = "scientist"
+color = "3b8fc9"
+style = "modern"
+kind = "how-it-works"
+voice = "bf_emma"
+speed = 1.1
+music = ["curious", "warm", "modern"]
+formats = ["tall", "wide"]
+footer = ""
+tags = "science, earth, geography, explained, facts, animation"

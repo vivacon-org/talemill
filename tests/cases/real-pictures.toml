@@ -1,0 +1,4 @@
+# The pictures are painted by the test, so nothing is downloaded.
+kind = "photos"
+seconds = [10, 60]
+pictures = [2]

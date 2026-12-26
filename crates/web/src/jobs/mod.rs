@@ -1,0 +1,15 @@
+//! Work that takes a while: idea -> script -> voice -> video. Two hands do it: one
+//! writes, one draws. So the next idea does not wait until a long video is drawn.
+mod chapters;
+mod desk;
+mod make;
+mod made;
+mod order;
+mod queue;
+mod steps;
+mod worker;
+
+pub use made::{IMPROVED, made, note_made};
+pub use queue::{Hand, Jobs, Work};
+pub use steps::formats;
+pub use worker::work;

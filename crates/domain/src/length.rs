@@ -1,0 +1,68 @@
+//! How long a video should be. The numbers come from the platforms and from
+//! studies of millions of videos (docs/EARNING.md):
+//! - TikTok pays only for videos over one minute.
+//! - Shorts and Reels: over three minutes a video is no Short any more, and
+//!   Instagram does not show it to new people. Reels of 90 to 179 seconds
+//!   reached the most people.
+//! - YouTube can put ads in the middle from eight minutes on, best at natural
+//!   breaks such as the end of a chapter.
+use crate::kind::Kind;
+use crate::script::Script;
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Length {
+    pub id: &'static str,
+    pub name: &'static str,
+    pub about: &'static str,
+    /// Where it earns or grows.
+    pub good_for: &'static str,
+    /// Seconds.
+    pub from: f32,
+    pub to: f32,
+}
+
+pub const SHORT: Length = Length { id: "short", name: "Short", about: "65 to 120 seconds, one story", good_for: "TikTok pays, and it is still a Short and a Reel", from: 65.0, to: 120.0 };
+pub const QUICK: Length = Length { id: "quick", name: "Very short", about: "20 to 35 seconds, one joke or one fact", good_for: "New viewers on Shorts and Reels. TikTok pays nothing for it", from: 18.0, to: 40.0 };
+pub const LONG: Length = Length { id: "long", name: "Long", about: "9 to 12 minutes, wide, with chapters", good_for: "YouTube with ads in the middle. Every chapter is also a Short", from: 540.0, to: 780.0 };
+pub const LENGTHS: [Length; 3] = [SHORT, QUICK, LONG];
+
+/// The length with this name; a normal short one when there is none.
+pub fn length(id: &str) -> Length {
+    LENGTHS.into_iter().find(|l| l.id == id).unwrap_or(SHORT)
+}
+
+/// How long a script will be when it is spoken, before it was spoken.
+pub fn estimate(s: &Script) -> f32 {
+    let lines = s.scenes.iter().flat_map(|x| &x.lines);
+    lines.map(|l| l.words.len() as f32 / 3.1 + l.pause + 0.12).sum()
+}
+
+/// A kind of video with rules for a very short one.
+pub fn quick(kind: &Kind) -> Kind {
+    let mut k = kind.clone();
+    k.words = (45, 110);
+    k.scenes = (1, 4);
+    let what = match k.play.as_str() {
+        "quiz" => "One scene with the hook, one question, one scene for the end",
+        "versus" => "2 rounds and a last round where both are the same",
+        "chat" => "2 scenes, 6 to 9 messages",
+        _ => "2 or 3 scenes",
+    };
+    k.rules += &format!("\n\nIMPORTANT: this video is very short. These numbers replace the ones above: 65 to 90 words in total. {what}. Only the strongest moment, no introduction. The last sentence is the surprise, and it leads back to the first one.");
+    k
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_quick_one_is_a_third() {
+        let k = quick(&Kind::default());
+        assert!(k.words.1 < Kind::default().words.0 && k.rules.contains("very short"));
+        assert_eq!(length("long").id, "long");
+        assert_eq!(length("").id, "short");
+        let s = crate::script::parse("title: X\n---\n== paper\nOne two three four five six. (1)\n").unwrap();
+        assert!((3.0..3.2).contains(&estimate(&s)), "{}", estimate(&s));
+    }
+}

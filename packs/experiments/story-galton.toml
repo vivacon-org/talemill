@@ -1,0 +1,110 @@
+sources = ["Galton board", "Normal distribution", "Central limit theorem"]
+# one of these words, or a name or number, stands in the first sentence
+hook = "ball balls"
+title = ["Luck makes a hill", "{balls} balls and one shape", "Chance is not random at all", "The board that predicts luck", "Every ball is luck. All of them are not."]
+about = [
+  "{balls} balls fall through rows of pegs. Nobody can say where one ball goes, but everybody can say what all of them do. A simulation of every single hit.",
+  "Left or right, at every peg, by pure luck. And still the same hill appears every time. We let {balls} balls fall to see why.",
+]
+tags = "statistics, bell curve, galton board, luck, physics, math, probability, simulation"
+thumb = ["{balls} BALLS|ONE SHAPE", "PURE LUCK?|LOOK AGAIN", "LUCK|HAS A SHAPE"]
+
+[[part]]
+kind = "ask"
+text = """
+[sim {main} rest=1]
+Can you predict where {balls} balls will land? / What does luck look like if you pour out {balls} balls of it? / Where does a ball go when nobody decides?
+Every ball falls through a board full of pegs. / At every peg a ball goes left or right, by luck.
+^Watch the bottom. / Do not look at one ball. Look at all of them.
+"""
+[[part]]
+kind = "tell"
+text = """
+[sim {main} rest=1]
+Nobody put these {balls} balls in order. / {balls} balls made this shape, and nobody helped.
+Each of them fell by pure luck. / Every ball went its own way.
+^And still they made a hill. / At the end there is always a hill.
+"""
+[[part]]
+kind = "bet"
+text = """
+[{set}] {host}
+You get a ball, and I get a ball. / Two people bet on a ball and a board with pegs.
+Pick the slot where yours will land. / Bet on a slot. Any slot.
+Clever people do not bet on the edge. / Your lucky number is about to have a bad day.
+@guess
+"""
+[[part]]
+kind = "guess"
+text = """
+[{set}] {host}
+At every peg the ball goes left or right. / Every peg asks one question: left or right?
+There are {rows} rows, so {ways} different ways down. / After {rows} rows there are {ways} possible ways.
+@guess
+"""
+[[part]]
+kind = "run"
+text = """
+[sim {main} rest=1]
+@answer
+Left, right, right, left. Nobody steers. / Each one bumps its way down, without a plan.
+At first it looks like a mess. / The first ones land wherever they like.
+Then the middle begins to grow. / But slowly, something shows up.
+^{part} of them end up in the three slots in the middle. / The three middle slots get {middle} of {balls}.
+"""
+[[part]]
+kind = "why"
+text = """
+[{set}] {host}
+To reach the edge, a ball must go the same way every time. / Only one way leads to the edge: left, left, left, and never right.
+To reach the middle, any mix will do. / But thousands of mixes lead to the middle.
+So the middle wins. Not by luck, but by counting. / The middle is not lucky. It just has more roads.
+? This is why almost nothing in life is extreme. / Most days are normal days for the same reason.
+"""
+[[part]]
+kind = "twist"
+runs = { s = "galton seed=8" }
+text = """
+[sim {s} rest=1]
+@again
+We empty the board and start over with new luck. / New balls, new luck, new chances.
+Every single ball takes another way. / Not one of them repeats its trip.
+^And there it is again. The same hill. / The hill does not care. It comes back.
+"""
+[[part]]
+kind = "twist"
+text = """
+[{set}] {host}
+Now the bad news for gamblers. / Casinos know this board very well.
+One game is luck. A million games are a business. / You play once. The house plays all day.
+The house lives in the middle of the hill. / Guess who owns the middle.
+"""
+[[part]]
+kind = "aside"
+text = """
+[{set}] {host}
+Look at the outer slots. / And the ones at the edge?
+{edges} ball made it there, out of {balls}. / Out of {balls}, only {edges} went all the way to the side.
+That ball will talk about it for years. / It thinks it has a system.
+"""
+[[part]]
+kind = "aside"
+text = """
+[{set}] {host}
+Your height follows this hill. So do shoe sizes. / Shoe shops know it too. They buy many middle sizes.
+Many small lucky steps, one calm big shape. / Lots of little chances add up to something you can trust.
+"""
+[[part]]
+kind = "close"
+text = """
+[{set}] {host}
+One ball is a surprise. {balls} balls are a plan. / So you cannot predict luck, but you can predict a lot of luck.
+Being average has never looked this good. / Relax. The middle is a popular place.
+"""
+[[part]]
+kind = "close"
+text = """
+[sim {main} rest=1 hit=2]
+^Look at it once more. Nobody drew this. / There it stands, a hill made of accidents.
+And you still think you had bad luck this morning. / Somewhere in there is your parking spot.
+"""

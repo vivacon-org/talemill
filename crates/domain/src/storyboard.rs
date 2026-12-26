@@ -1,0 +1,185 @@
+//! The technical input of the renderer: everything timed, nothing left to decide.
+use crate::script::Args;
+use crate::style::Style;
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Storyboard {
+    pub title: String,
+    pub series: String,
+    pub meta: Args,
+    /// The look, with every value in it.
+    pub style: Style,
+    pub duration: f32,
+    pub scenes: Vec<Scene>,
+    pub words: Vec<TimedWord>,
+    pub voice: Vec<VoiceClip>,
+    pub sfx: Vec<SfxCue>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Scene {
+    pub start: f32,
+    pub end: f32,
+    pub bg: String,
+    pub args: Args,
+    pub transition: String,
+    pub actors: Vec<ActorTrack>,
+    pub camera: Vec<CameraKey>,
+    /// What is said, line by line: for captions in the colour of the speaker
+    /// and for messages on a phone.
+    #[serde(default)]
+    pub said: Vec<Said>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Said {
+    /// The one who speaks; empty = the storyteller.
+    pub who: String,
+    pub text: String,
+    pub start: f32,
+    pub end: f32,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct ActorTrack {
+    pub id: String,
+    pub kind: String,
+    pub args: Args,
+    pub enter: f32,
+    pub exit: Option<f32>,
+    pub exit_args: Args,
+    /// True when the actor is on stage as the scene opens (no entrance).
+    pub preset: bool,
+    pub changes: Vec<Change>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Change {
+    pub at: f32,
+    pub args: Args,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct CameraKey {
+    pub at: f32,
+    pub args: Args,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct TimedWord {
+    pub text: String,
+    pub start: f32,
+    pub end: f32,
+    /// The caption breaks after this word.
+    pub breaks: bool,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct VoiceClip {
+    pub at: f32,
+    pub file: String,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct SfxCue {
+    pub at: f32,
+    pub name: String,
+    pub gain: f32,
+}
+
+impl Storyboard {
+    /// The moment and the words of the thumbnail: `2.5 "WE LOST|TO BIRDS"`, or `auto "..."`
+    /// for the moment at which there is most to see.
+    pub fn thumb(&self) -> (f32, String) {
+        let spec = self.meta.get("thumb").map_or("", |s| s.trim());
+        let (at, text) = spec.split_once(' ').map_or((spec, ""), |(a, t)| (a, t.trim()));
+        let t = match at.parse::<f32>() {
+            // "20 YEARS|LEFT" is no moment: behind a moment stand quotation marks
+            Ok(t) if text.is_empty() || text.starts_with('"') => t,
+            Err(_) if at == "auto" => self.best_moment(),
+            _ if spec.is_empty() => self.duration * 0.3,
+            _ => return (self.best_moment(), spec.trim_matches('"').to_string()),
+        };
+        (t, text.trim_matches('"').to_string())
+    }
+
+    /// A strong face, a thing in the hand, not too many people, no other words in the way.
+    fn best_moment(&self) -> f32 {
+        let mut best = (f32::MIN, self.duration * 0.3);
+        // the end is not given away
+        let scenes = &self.scenes[..if self.scenes.len() > 3 { self.scenes.len() - 1 } else { self.scenes.len() }];
+        for s in scenes {
+            let changes = s.actors.iter().flat_map(|a| std::iter::once(a.enter).chain(a.changes.iter().map(|c| c.at)));
+            for t in std::iter::once(s.start + 0.3).chain(changes).map(|t| t + 0.7).filter(|t| *t > s.start + 0.6 && *t < s.end - 0.1) {
+                let (mut score, mut living) = (-0.6 * t / self.duration.max(1.0), 0);
+                for a in s.actors.iter().filter(|a| a.enter <= t && a.exit.is_none_or(|e| e > t)) {
+                    let now = |k: &str| a.changes.iter().rev().filter(|c| c.at <= t).find_map(|c| c.args.get(k)).or_else(|| a.args.get(k)).map_or("", String::as_str);
+                    let beast = crate::stage::is_beast(&a.kind);
+                    if a.kind == "person" || beast {
+                        living += 1;
+                        score += match now("face") {
+                            "shock" | "yell" | "crazy" | "angry" => 2.0,
+                            "grin" | "sick" | "dead" | "sus" | "smug" => 1.3,
+                            "sad" | "worried" | "proud" | "tired" => 0.8,
+                            _ => 0.0,
+                        };
+                        score += f32::from(beast) + if matches!(now("hold"), "" | "0" | "none") { 0.0 } else { 1.5 };
+                    } else if a.kind == "text" || a.kind == "bubble" || crate::catalog::CARDS.iter().any(|c| c.0 == a.kind) {
+                        score -= 1.5;
+                    } else {
+                        score += 1.0;
+                    }
+                }
+                score -= match living { 0 => 3.0, 1 | 2 => 0.0, _ => 1.0 };
+                if score > best.0 {
+                    best = (score, t);
+                }
+            }
+        }
+        best.1
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Aspect {
+    Wide,
+    Tall,
+}
+
+impl Aspect {
+    pub fn size(self) -> (i32, i32) {
+        match self {
+            Aspect::Wide => (1920, 1080),
+            Aspect::Tall => (1080, 1920),
+        }
+    }
+    pub fn name(self) -> &'static str {
+        match self {
+            Aspect::Wide => "wide",
+            Aspect::Tall => "tall",
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_thumbnail_shows_the_strongest_moment() {
+        let args = |l: &[(&str, &str)]| -> Args { l.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect() };
+        let king = |enter: f32, changes: Vec<Change>| ActorTrack { id: "a".into(), kind: "person".into(), enter, changes, ..Default::default() };
+        let scene = |start: f32, a: ActorTrack| Scene { start, end: start + 5.0, actors: vec![a], ..Default::default() };
+        let crown = Change { at: 7.0, args: args(&[("face", "shock"), ("hold", "icon:crown")]) };
+        let mut b = Storyboard { duration: 10.0, scenes: vec![scene(0.0, king(0.0, vec![])), scene(5.0, king(5.0, vec![crown]))], ..Default::default() };
+        b.meta.insert("thumb".into(), "auto \"BAD|KING\"".into());
+        assert_eq!(b.thumb(), (7.7, "BAD|KING".into()));
+        b.meta.insert("thumb".into(), "2.5 \"BAD|KING\"".into());
+        assert_eq!(b.thumb().0, 2.5);
+        for text in ["20 YEARS|LEFT", "\"BAD|KING\"", "OUT|OF 5?"] {
+            b.meta.insert("thumb".into(), text.into());
+            assert_eq!(b.thumb(), (7.7, text.trim_matches('"').into()));
+        }
+    }
+}

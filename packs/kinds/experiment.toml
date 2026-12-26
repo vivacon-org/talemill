@@ -1,0 +1,52 @@
+name = "What if"
+about = "An experiment that the studio works out itself: something falls, flies, bounces, topples or breaks, with real numbers. No AI writes a word."
+good_for = "a piano from the Eiffel Tower on Mars, dominoes that grow, a tunnel through the Earth"
+play = "story"
+# "computed": the numbers and the words come from the physics engine (crates/sim), not from
+# a writer. The articles behind the numbers are named in the description of the video.
+facts = "computed"
+words = [170, 280]
+scenes = [6, 12]
+hint = "For example: drop a piano from the Eiffel Tower on Mars"
+pay = "Every video is a new experiment with its own numbers and its own drawing. Do not make the same one twice with another thing: change the question, not only the word."
+topics = [
+    "Drop a piano from the Eiffel Tower on Mars",
+    "Drop a penny from the Empire State Building",
+    "Dominoes that grow until they knock over a skyscraper",
+    "Drop a cat from the Burj Khalifa",
+    "Jump into a tunnel through the Earth",
+    "Drop a feather and a hammer from the Leaning Tower of Pisa on the Moon",
+    "Throw a baseball on the Moon",
+    "The elevator cable breaks. Can you jump at the last moment?",
+    "Throw a ball into orbit around Deimos",
+    "How far can a stack of books lean over the edge?",
+    "Bounce a rubber ball and a basketball",
+    "The fastest slide is not a straight line",
+    "Two double pendulums that start almost the same",
+    "Colliding blocks that count pi",
+    "A tennis ball on top of a basketball",
+    "Small pushes on a swing",
+    "Balls and pegs make a bell curve",
+    "Newton's cradle with a heavy ball",
+    "Fifteen pendulums dance in a wave",
+    "Jump from an airliner with a parachute",
+    "Fall from the highest cliff in the solar system",
+    "Drop a watermelon from the Leaning Tower of Pisa on Jupiter",
+    "Drop a blue whale from an airliner",
+    "Throw a golf ball on Earth and on Mars",
+]
+rules = """
+This kind needs no writer: the physics engine works out what happens, and code tells it.
+"""
+example = """
+title: A Piano on Mars
+about: What happens when a piano falls from the Eiffel Tower on Mars, worked out with real numbers.
+tags: physics, mars, gravity, piano, what if
+thumb: 110 MPH|ON MARS
+---
+[sim fall what=piano from=eiffel on=mars hit=5.2 slow=8 rate=3]
+A piano falls from the Eiffel Tower on Mars. {cam moment} It lands at 110 miles an hour.
+
+[city] scientist
+On Earth it is slower. The air is to blame.
+"""

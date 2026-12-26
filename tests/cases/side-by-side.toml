@@ -1,0 +1,3 @@
+kind = "versus"
+seconds = [10, 60]
+pictures = [2, "2 wide"]

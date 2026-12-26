@@ -1,0 +1,76 @@
+//! A channel: one audience, one look, one voice. Videos live inside it.
+use serde::{Deserialize, Serialize};
+
+/// A topic somebody could make a video about, and why anybody would watch it.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Idea {
+    pub topic: String,
+    pub hook: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Channel {
+    /// The folder name; not written into the file.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub id: String,
+    pub name: String,
+    /// @name, shown small in the corner of every video when "show_handle" is on.
+    pub handle: String,
+    pub show_handle: bool,
+    /// What the channel is about; the writer reads this.
+    pub about: String,
+    /// How it talks; the writer reads this too.
+    pub tone: String,
+    /// Kinds of stories; ideas are looked for here.
+    pub topics: Vec<String>,
+    /// Topics that can be clicked at once: names of articles.
+    pub starters: Vec<String>,
+    /// The face of the channel: a character of the studio, and the colour behind it.
+    pub face: String,
+    pub color: String,
+    pub style: String,
+    /// Other looks that take turns with "style", so that the videos do not look alike.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub looks: Vec<String>,
+    /// The kind of video it makes most (packs/kinds).
+    pub kind: String,
+    pub voice: String,
+    pub speed: f32,
+    /// Moods of music that fit; empty = all.
+    pub music: Vec<String>,
+    pub formats: Vec<String>,
+    /// Languages every new video gets subtitles in (domain::subtitle).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub subtitles: Vec<String>,
+    /// Added to the end of every description.
+    pub footer: String,
+    pub tags: String,
+}
+
+impl Default for Channel {
+    fn default() -> Self {
+        Self {
+            id: String::new(),
+            name: "My channel".into(),
+            handle: String::new(),
+            show_handle: false,
+            about: String::new(),
+            tone: "a dry, clever friend telling a story in a bar: short sentences, simple words, deadpan jokes".into(),
+            topics: vec![],
+            starters: vec![],
+            face: "you".into(),
+            color: "ffc93c".into(),
+            style: "sticker".into(),
+            looks: vec![],
+            kind: "story".into(),
+            voice: "am_michael".into(),
+            speed: 1.12,
+            music: vec![],
+            formats: vec!["tall".into(), "wide".into()],
+            subtitles: vec![],
+            footer: String::new(),
+            tags: String::new(),
+        }
+    }
+}

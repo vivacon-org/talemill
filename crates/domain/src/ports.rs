@@ -1,0 +1,258 @@
+//! What the core needs from the outside. Each trait is a plug: a crate in
+//! plugins/ implements it and crates/cli picks one from studio.toml.
+use crate::storyboard::{Aspect, Storyboard};
+use crate::style::Style;
+use anyhow::Result;
+use std::path::Path;
+
+/// Speech for one line, with the time of every word.
+#[derive(Debug, Clone, Default)]
+pub struct Speech {
+    pub samples: Vec<f32>,
+    pub sample_rate: u32,
+    /// (start, end) in seconds, one per space-separated word of the input.
+    pub words: Vec<(f32, f32)>,
+}
+
+/// Something to choose from a list: a voice or a piece of music.
+#[derive(Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Choice {
+    pub id: String,
+    pub title: String,
+    pub about: String,
+    pub tags: Vec<String>,
+    pub seconds: u32,
+}
+
+/// One job of the studio that a plug-in does, and the plug-ins that can do it.
+#[derive(Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Part {
+    /// As in studio.toml: "writer", "translator", "listener"...
+    pub id: String,
+    pub name: String,
+    pub about: String,
+    /// The plug-in that does it now; "none" = nobody.
+    pub chosen: String,
+    /// Can be switched off.
+    pub optional: bool,
+    pub plugs: Vec<Plug>,
+}
+
+/// A plug-in as the user sees it.
+#[derive(Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Plug {
+    pub id: String,
+    pub name: String,
+    pub about: String,
+    /// What it is given leaves this computer.
+    pub online: bool,
+    /// "free", "uses your Claude plan".
+    pub cost: String,
+    /// What is missing before it can work; empty = ready.
+    pub problem: String,
+    /// It can fetch what is missing by itself: what the button says ("Download, 7 GB").
+    pub fetch: String,
+    /// How far the fetching is, while it runs.
+    pub fetching: String,
+    pub fields: Vec<Field>,
+}
+
+/// One setting of a plug-in.
+#[derive(Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Field {
+    pub id: String,
+    pub name: String,
+    pub value: String,
+    /// To choose from; empty = any text.
+    pub options: Vec<Choice>,
+    /// A key: "value" is then never the key, only what is known about it ("saved").
+    #[serde(default)]
+    pub secret: bool,
+    /// Where the user gets this; empty = nothing to get.
+    #[serde(default)]
+    pub link: String,
+}
+
+/// Shows the plug-ins and changes them while the studio runs.
+pub trait Plugs: Send + Sync {
+    fn parts(&self) -> Vec<Part>;
+    /// Gives a part to another plug-in, from now on.
+    fn choose(&self, part: &str, plug: &str) -> Result<()>;
+    fn set(&self, plug: &str, field: &str, value: &str) -> Result<()>;
+    /// Lets the plug-in do something small and says how it went.
+    fn test(&self, part: &str, plug: &str) -> Result<String>;
+    /// Starts to fetch what the plug-in needs; "parts" shows how far it is.
+    fn fetch(&self, plug: &str) -> Result<()>;
+}
+
+pub trait Voice: Send + Sync {
+    fn name(&self) -> &str;
+    fn voices(&self) -> Vec<Choice>;
+    fn speak(&self, text: &str, voice: &str, speed: f32) -> Result<Speech>;
+}
+
+/// Hears a WAV file and returns the words, to check the voice.
+pub trait Listener: Send + Sync {
+    fn transcribe(&self, wav: &Path) -> Result<String>;
+}
+
+/// Writes text from a prompt (a local model, or anything else).
+pub trait Writer: Send + Sync {
+    fn name(&self) -> &str;
+    fn write(&self, system: &str, prompt: &str) -> Result<String>;
+    /// The same, showing the text while it grows; "seen" answers false to stop.
+    fn write_live(&self, system: &str, prompt: &str, seen: &dyn Fn(&str) -> bool) -> Result<String> {
+        let t = self.write(system, prompt)?;
+        seen(&t);
+        Ok(t)
+    }
+    /// The words that people will hear. A writer with several models gives this to its best one
+    /// and leaves the many small questions to the quick ones.
+    fn write_well(&self, system: &str, prompt: &str, seen: &dyn Fn(&str) -> bool) -> Result<String> {
+        self.write_live(system, prompt, seen)
+    }
+    /// The studio closes: end what this plug-in started.
+    fn stop(&self) {}
+}
+
+/// Looks up facts for a topic.
+pub trait FactSource: Send + Sync {
+    /// Returns (title, url, plain text) for the best matches.
+    fn search(&self, words: &str) -> Result<Vec<(String, String)>>;
+    /// For every name the real title of its page, or None; one question for all.
+    fn titles(&self, names: &[String]) -> Result<Vec<Option<String>>>;
+    /// The page with this name, if there is one.
+    fn page(&self, name: &str) -> Result<Option<(String, String, String)>>;
+    /// Strange and true things that somebody collected: (name of the page, what is strange
+    /// about it). Another "turn" gives other ones.
+    fn wonders(&self, _turn: usize) -> Result<Vec<(String, String)>> {
+        Ok(vec![])
+    }
+}
+
+/// A real picture that everybody may use, also to earn money.
+#[derive(Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Picture {
+    /// The name of the picture where it comes from.
+    pub id: String,
+    pub title: String,
+    pub author: String,
+    /// "Public domain", "CC0".
+    pub licence: String,
+    /// The page that says so.
+    pub page: String,
+    /// A small version, to choose from.
+    pub thumb: String,
+    pub width: u32,
+    pub height: u32,
+}
+
+/// Finds real pictures without copyright.
+pub trait PictureSource: Send + Sync {
+    /// Only pictures that are free for every use, the best match first.
+    fn find(&self, words: &str) -> Result<Vec<Picture>>;
+    /// The picture itself, large enough for a video, as JPEG or PNG.
+    fn fetch(&self, p: &Picture) -> Result<Vec<u8>>;
+    /// Where the small versions come from ("https://..."), so that the page may load them.
+    fn site(&self) -> &str;
+}
+
+/// Works out what happens and tells it, without a writer: the same idea and the same number
+/// always give the same story.
+pub trait Teller: Send + Sync {
+    /// "seed" tells it in another way; "used" are the texts of the other videos, whose
+    /// sentences should not come again. An error says in plain words what it cannot do.
+    fn tell(&self, idea: &str, seed: u64, used: &[String]) -> Result<Told>;
+    /// Ideas that work, the nearest to this one first.
+    fn ideas(&self, near: &str, n: usize) -> Vec<String>;
+}
+
+/// A finished outline, in the format of the writer.
+#[derive(Debug, Clone, Default)]
+pub struct Told {
+    pub outline: String,
+    /// What its own rules did not like.
+    pub faults: Vec<String>,
+}
+
+/// Draws one frame as RGBA. Must depend only on its input, so frames can be
+/// drawn in any order on any core.
+pub trait Artist: Send + Sync {
+    fn frame(&self, board: &Storyboard, aspect: Aspect, t: f32, scale: f32) -> Result<Frame>;
+    /// Only what lies where, for measuring a plan; an engine that can answer without drawing does so.
+    fn boxes(&self, board: &Storyboard, aspect: Aspect, t: f32) -> Result<Vec<(String, [f32; 4])>> {
+        Ok(self.frame(board, aspect, t, 0.1)?.boxes)
+    }
+    /// Can this computer draw this style? If not, the error says in plain words why.
+    fn ready(&self, _style: &Style) -> Result<()> {
+        Ok(())
+    }
+    /// Names the script may use, for checking: (actors, backgrounds).
+    fn vocabulary(&self) -> (Vec<String>, Vec<String>);
+    fn thumbnail(&self, board: &Storyboard, aspect: Aspect, scale: f32) -> Result<Frame>;
+    /// One thing alone on a transparent picture, as PNG, for lists to choose from.
+    fn portrait(&self, kind: &str, args: &crate::script::Args, style: &Style, size: u32) -> Result<Vec<u8>>;
+    fn jpeg(&self, frame: &Frame, quality: u32) -> Result<Vec<u8>>;
+}
+
+pub struct Frame {
+    pub width: i32,
+    pub height: i32,
+    pub rgba: Vec<u8>,
+    /// What was drawn where, for the quality check: (name, x0, y0, x1, y1).
+    pub boxes: Vec<(String, [f32; 4])>,
+}
+
+/// Mixes voice, music and effects into one WAV.
+pub trait SoundMixer: Send + Sync {
+    fn mix(&self, board: &Storyboard, voice_dir: &Path, out: &Path) -> Result<()>;
+    /// Credit lines the licence of the music asks for.
+    fn credits(&self, board: &Storyboard) -> Vec<String>;
+}
+
+/// The music and the sound effects there are.
+pub trait SoundLibrary: Send + Sync {
+    /// The music a script can name.
+    fn tunes(&self) -> Vec<Choice>;
+    fn tune_file(&self, id: &str) -> Option<std::path::PathBuf>;
+    /// The sound effects a script can name, and one of them as WAV bytes.
+    fn effects(&self) -> Vec<String>;
+    fn effect(&self, name: &str) -> Result<Vec<u8>>;
+}
+
+pub trait Encoder: Send + Sync {
+    /// Opens a video file; frames, packed by the same encoder, are then pushed in order.
+    fn open(&self, out: &Path, size: (i32, i32), fps: u32, audio: Option<&Path>) -> Result<Box<dyn FrameSink>>;
+    /// Gets a frame ready for "push": afterwards "rgba" holds the bytes that the file wants.
+    /// The core that drew the frame does this, so that the one that writes has little to do.
+    fn pack(&self, f: Frame) -> Frame {
+        f
+    }
+}
+
+/// Writes single pictures: thumbnails and sheets.
+pub trait ImageFiles: Send + Sync {
+    fn save_image(&self, frame: &Frame, out: &Path) -> Result<()>;
+}
+
+/// Measures a finished film.
+pub trait Meter: Send + Sync {
+    fn probe(&self, file: &Path) -> Result<MediaFacts>;
+}
+
+pub trait FrameSink: Send {
+    fn push(&mut self, frame: &Frame) -> Result<()>;
+    fn finish(self: Box<Self>) -> Result<()>;
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct MediaFacts {
+    pub duration: f32,
+    pub width: i32,
+    pub height: i32,
+    pub loudness: f32,
+    pub true_peak: f32,
+    pub black_seconds: f32,
+    pub longest_freeze: f32,
+    pub longest_silence: f32,
+}

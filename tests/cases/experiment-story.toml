@@ -1,0 +1,7 @@
+# A whole story as the physics engine tells it: "Drop a cat from the Burj Khalifa", seed 5.
+# Nobody wrote it and no AI was asked (docs/PHYSICS.md).
+seconds = [61, 100]
+score = 88
+scenes = 7
+says = ["32 seconds", "60 miles an hour", "285 miles an hour"]
+pictures = ["30 wide"]

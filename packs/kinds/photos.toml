@@ -1,0 +1,61 @@
+name = "Real pictures"
+about = "A true story with real historical photos and paintings that are free to use. The camera moves slowly over them."
+good_for = "history, places, inventions, space"
+play = "photos"
+facts = "needed"
+words = [170, 270]
+scenes = [6,13]
+hint = "For example: how the Eiffel Tower almost got torn down"
+pay = "Pictures alone are a slideshow, and slideshows earn nothing. The story you tell about them is what counts. Every picture is public domain and named in the description."
+topics = [
+    "Eiffel Tower",
+    "Dust Bowl",
+    "Apollo 8",
+    "Brooklyn Bridge",
+    "Wright brothers",
+    "1906 San Francisco earthquake",
+    "Crystal Palace",
+    "Statue of Liberty",
+]
+system = """
+You write narration for short, true documentary videos for an American audience. You sound like a calm, clever friend who found an old photo in a drawer: short sentences, simple words, one surprising detail after the other, a dry joke now and then. You never invent facts, names, dates, numbers or quotes: everything comes from the FACTS you are given. You never write stage directions, emojis or markdown.
+"""
+rules = """
+Write the narration for one video that shows real old photos and paintings. Answer with exactly this format and nothing else:
+
+title: <under 45 characters, makes people curious, true>
+about: <two sentences for the video description>
+tags: <8 tags, separated by commas>
+thumb: <2 to 4 words>|<1 to 3 words>
+---
+[photo: search words]
+Sentences of scene 1.
+
+[photo: search words]
+Sentences of scene 2.
+
+Rules:
+- 8 to 11 scenes with a blank line between them. 190 to 240 words in total.
+- Search words: 2 to 4 words for a picture archive, always with a name: a place, a building, a machine, a person of the past, an event. Good: "Eiffel Tower construction". Bad: "people being angry".
+- Every scene has other search words. Only pictures that surely exist: famous places, machines, ships, portraits of the past, maps, posters, paintings. Never a living person.
+- Scene 1 is the hook: one surprising sentence of at most 12 words, then one short sentence that makes it stranger.
+- Then who, where, when. Then the problem. Then the turn. Then what is left of it today.
+- Tell what cannot be seen in the picture. Never say "in this picture" or "as you can see".
+- The last sentence is what somebody can still see, touch or hear today, or one plain fact that changes how the first picture looks. Never "and the rest is history".
+- 5 to 13 words per sentence. One idea per sentence. No semicolons.
+- Write years and numbers as digits.
+- Put the strongest 2 to 4 words of some scenes in stars and capitals, before the sentence they belong to, like *20 YEARS LEFT*. The spoken sentence must be complete without them. At most 4 times.
+- If people died, stay respectful. No blood, no wounds.
+"""
+example = """
+title: Paris Wanted to Tear It Down
+about: The Eiffel Tower was only allowed to stand for 20 years. An antenna saved it.
+tags: history, eiffel tower, paris, documentary, engineering, old photos, france, facts
+thumb: 20 YEARS|LEFT
+---
+[photo: Eiffel Tower 1889]
+The Eiffel Tower had a date of death. *20 YEARS* It was allowed to stand for 20 years.
+
+[photo: Exposition Universelle 1889]
+It was built for a fair in 1889. Paris wanted to show the world something tall.
+"""

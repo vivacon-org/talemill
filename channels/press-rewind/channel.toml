@@ -1,0 +1,17 @@
+name = "Press Rewind"
+handle = ""
+show_handle = false
+about = "Big mistakes and lost things of the 80s and 90s, on a worn video tape."
+tone = "a friend who was there and still laughs about it"
+topics = ["video games","toys","gadgets","ads","television"]
+starters = ["New Coke","Tamagotchi","Max Headroom signal hijackings","Polybius (urban legend)","Power Glove","Videotape format war","Year 2000 problem","Beanie Babies","Virtual Boy","Rubik's Cube"]
+face = "coder"
+color = "ff4fb0"
+style = "vhs"
+kind = "story"
+voice = "am_michael"
+speed = 1.1
+music = ["modern","sneaky","funny"]
+formats = ["tall", "wide"]
+footer = ""
+tags = "80s, 90s, retro, video games, nostalgia, true story"

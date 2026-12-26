@@ -1,0 +1,9 @@
+[package]
+name = "studio-api"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[dependencies]
+studio-domain.workspace = true
+serde.workspace = true

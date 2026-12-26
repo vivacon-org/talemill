@@ -1,0 +1,75 @@
+//! The command line: reads what was typed and calls the command.
+mod args;
+mod catalog;
+mod commands;
+mod hub;
+mod keys;
+mod plugins;
+mod proof;
+mod settings;
+mod setup;
+mod standin;
+
+use anyhow::{Context, Result};
+use args::{Cli, Cmd};
+use clap::Parser;
+use commands::{channel, film, plan, profile, story, vocab, watch};
+use std::path::PathBuf;
+use studio_app::Studio;
+use studio_domain::storyboard::Aspect;
+
+fn root() -> Result<PathBuf> {
+    if let Ok(r) = std::env::var("STUDIO_ROOT") {
+        return Ok(r.into());
+    }
+    let mut d = std::env::current_dir()?;
+    loop {
+        if d.join("packs").is_dir() && d.join("assets").is_dir() {
+            return Ok(d);
+        }
+        if !d.pop() {
+            return Ok(std::env::current_dir()?);
+        }
+    }
+}
+
+fn studio() -> Result<Studio> {
+    plugins::studio(&root()?)
+}
+
+fn main() -> Result<()> {
+    match Cli::parse().cmd {
+        Cmd::Serve { listen, open } => studio_web::serve(studio()?, studio_web::Options { listen, open, password: std::env::var("STUDIO_PASSWORD").ok() }),
+        Cmd::Setup { no_writer } => setup::run(&root()?, !no_writer),
+        Cmd::Write { topic, channel, rounds, kind } => story::write(&studio()?, &topic, &channel, rounds, kind.as_deref()),
+        Cmd::Stage { texts, kind } => story::stage(&studio()?, texts, &kind),
+        Cmd::Bench { topic, writers, channel, out } => story::bench(&studio()?, topic, &writers, &channel, &out),
+        Cmd::Lint { scripts } => plan::lint(&studio()?, scripts),
+        Cmd::Improve { scripts, look } => plan::improve(&studio()?, scripts, look),
+        Cmd::Check { scripts, fast: true } => plan::check(&studio()?, scripts),
+        Cmd::Check { scripts, fast: false } => film::check(&studio()?, scripts),
+        Cmd::Sheet { script, wide, every, at, from, to, cols, scale, style, out } => {
+            let times = match at {
+                Some(a) => plan::Times::At(a.split(',').map(|x| x.trim().parse().context("--at needs numbers")).collect::<Result<_>>()?),
+                None => plan::Times::Every { every, from, to },
+            };
+            plan::sheet(&studio()?, plan::Sheet { script, aspect: if wide { Aspect::Wide } else { Aspect::Tall }, times, cols, scale, style, out })
+        }
+        Cmd::Build { scripts, tall, wide, draft } => film::build(&studio()?, scripts, tall, wide, draft),
+        Cmd::Package { scripts } => film::package(&studio()?, scripts),
+        Cmd::Subtitles { scripts, to, video } => film::subtitles(&studio()?, scripts, &to, video),
+        Cmd::Speed { script } => profile::speed(&studio()?, &script),
+        Cmd::Profile { script, secs } => profile::profile(&studio()?, &script, secs),
+        Cmd::Watch { scripts, prove: true } => watch::prove(&studio()?, scripts),
+        Cmd::Watch { scripts, prove: false } => watch::watch(&studio()?, scripts),
+        Cmd::Variety { channel } => channel::variety(&studio()?, channel.as_deref()),
+        Cmd::Ideas { channel } => channel::ideas(&studio()?, &channel),
+        Cmd::Vocab { filter } => vocab::list(&root()?, filter.as_deref()),
+        Cmd::Test { only, accept } => {
+            if !proof::run(&root()?, &only.join(" "), accept)? {
+                std::process::exit(1);
+            }
+            Ok(())
+        }
+    }
+}

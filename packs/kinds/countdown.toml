@@ -1,0 +1,59 @@
+name = "Countdown"
+about = "Five short true stories from number five to number one, each stranger than the last."
+good_for = "lists, records, inventions, animals"
+play = "story"
+facts = "many"
+words = [170,280]
+scenes = [6,13]
+hint = "For example: five inventions that were made by accident"
+pay = "YouTube does not pay for compilations. Every place needs your own words, a reason for its rank and a joke of its own."
+topics = [
+    "Inventions made by accident",
+    "Misconceptions about history",
+    "Unusual deaths in history",
+    "Hoaxes",
+    "Animals in war",
+    "Failed inventions",
+]
+rules = """
+Write the narration for one video. Answer with exactly this format and nothing else:
+
+title: <under 45 characters, makes people curious, true>
+about: <two sentences for the video description>
+tags: <8 tags, separated by commas>
+thumb: <2 to 4 words>|<1 to 3 words>
+---
+[place] who, who
+Sentences of scene 1.
+
+[place] who
+Sentences of scene 2.
+
+Rules:
+- 7 to 12 scenes with a blank line between them. 190 to 250 words in total.
+- place is one of: office, lab, palace, bedroom, kitchen, shop, restaurant, classroom, thermae (a Roman bath), hotel, living, bath, farm, city, sea, reef (under water), shore (a lighthouse), marsh (a swamp or river bank), deck (of a ship), sky, cave, sewer, park, outback, road, stadium, tech (inside a machine, only for electronics), dark (a spotlight, for secrets), desk (papers and letters).
+- who is one or two of: you, king, queen, soldier, general, farmer, scientist, doctor, engineer, clerk, minister, agent, police, worker, housewife, customer, salesman, captain, president, baker, judge, emu, rat, cat, bat, dog, pigeon.
+- Scene 1 is the hook: one surprising sentence of at most 12 words, then one short sentence that makes it stranger.
+- Then number 5, number 4, number 3, number 2, number 1, each in one scene or two. Every number starts with the rank and the name in stars, like *#5 THE POTATO CHIP*, followed by a spoken sentence that starts with "Number five."
+- Every number has one thing nobody expects, and one short reason why it is stranger than the one before.
+- Before number 1 the storyteller says in one sentence why it wins.
+- The last sentence: a dry joke, or a question the viewer wants to answer ("Which one would you have taken?"). It fits this list only.
+- Never the same place twice in a row, and never the same people in more than 3 scenes.
+- If people died, joke about the plan or the officials, never about the victims. No blood, no wounds, and no death in the title.
+- Text in stars is only shown, not spoken: the spoken sentence after it must be complete without it.
+- 5 to 12 words per sentence. One idea per sentence. Active verbs. No semicolons.
+- Write years and numbers as digits: 1932, 20,000, $20 million.
+- Put the strongest 2 to 4 words of some scenes in stars and capitals, before the sentence they belong to, like *THE BIRDS WON*. At most 7 times in the video.
+"""
+example = """
+title: 5 Inventions Nobody Planned
+about: Five things in your house exist because somebody made a mistake. Number one melted in a pocket.
+tags: inventions, accidents, facts, history, top 5, science, funny history, countdown
+thumb: 5 HAPPY|MISTAKES
+---
+[lab] scientist, you
+The best things in your kitchen were mistakes. Here are 5 of them.
+
+[lab] scientist
+*#5 THE STICKY NOTE* Number five. A chemist wants a very strong glue. He gets a very weak one.
+"""

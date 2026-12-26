@@ -1,0 +1,97 @@
+sources = ["Galilean cannon", "Bouncing ball", "Tennis ball"]
+# one of these words, or a name or number, stands in the first sentence
+hook = "ball balls"
+title = ["Do not drop these together", "The tennis ball that escapes", "{high/alone} as high for free", "A cannon made of toys", "Two balls, one bad idea"]
+about = [
+  "Put a tennis ball on top of a basketball and drop both. The small one shoots up {high/alone} as high as it would alone. A simulation shows where the energy comes from.",
+  "A basketball, a tennis ball, and one very surprised ceiling lamp: the physics of a ball on top of a ball.",
+]
+tags = "physics, energy, bounce, basketball, tennis ball, experiment, collision, simulation, science"
+thumb = ["{high|brief}|FROM {height|brief}", "WATCH THE|LAMP", "DON'T DROP|BOTH"]
+
+[[part]]
+kind = "ask"
+text = """
+[sim {main} hit=2.2 slow=4]
+What happens if you drop two balls on top of each other? / Why should you never drop these two balls together? / Put a tennis ball on a basketball. Now let go.
+^The small one leaves. / Goodbye, little one. / The lamp did not see that coming.
+It goes {high/alone} as high as it does alone. / Alone it never gets near that.
+"""
+[[part]]
+kind = "tell"
+text = """
+[sim {main} hit=2 slow=4]
+^A tennis ball just flew up {high}. / {high}. That is where the small ball ends up.
+It was dropped from only {height}. / It fell just {height}.
+Nobody threw it. / No arm, no racket, no motor.
+"""
+[[part]]
+kind = "bet"
+text = """
+[{set}] {host}
+A ball never bounces higher than where it came from. / Every ball comes back a little lower. That is the rule.
+I can break that rule with two toys. / Unless you cheat with a second ball.
+@guess
+"""
+[[part]]
+kind = "guess"
+text = """
+[{set}] {host}
+Alone, a tennis ball comes back to {alone}. / Drop only the tennis ball, and you get {alone}.
+Now it rides down on a basketball. / Now give it a big, round friend below.
+@guess
+"""
+[[part]]
+kind = "run"
+text = """
+[sim {main} hit=2.6 slow=4]
+@answer
+Both fall together, from {height}. / They start side by side, or better, one on the other.
+^The big one hits the floor and comes back up. / The basketball turns around first.
+The small one is still coming down. Bad timing. / And it meets the small one, which is still falling.
+It gets hit from below and shoots up to {high}. / Off it goes, up to {high}.
+"""
+[[part]]
+kind = "why"
+text = """
+[{set}] {host}
+The energy is not new. It moves. / Nothing comes from nothing. Somebody pays.
+The big ball gives a part of its bounce to the small one. / The basketball hands over its energy and lies down.
+A little energy is a lot, if you are light. / For something so light, that is a huge gift.
+? Look at the basketball. It hardly bounces any more. / That is why the big one just lies there afterwards.
+"""
+[[part]]
+kind = "twist"
+runs = { i = "tower ideal=3" }
+text = """
+[sim {i} hit=2.2 slow=4]
+@again
+Now imagine perfect balls, and three of them. / Three balls, each far lighter than the one below.
+^The top one goes up {i:high}. / Now the small one reaches {i:high}.
+From a height of only {i:height}. / And they fell just {i:height}.
+? With {i:space} perfect balls, the last one would leave the Earth. / Take {i:space} of them, and the top one never comes back.
+"""
+[[part]]
+kind = "twist"
+text = """
+[{set}] {host}
+Dying stars use the same trick. / Something in the sky works like this, too.
+The middle falls in and bounces back. / The core of a star falls together, and then it bounces.
+The light outside gets thrown into space. / Everything light on the outside flies away.
+We call it a supernova. You call it Tuesday in the gym. / Astronomers clap. Your lamp does not.
+"""
+[[part]]
+kind = "aside"
+text = """
+[{set}] {host}
+Do this outside, not under your favorite lamp. / A piece of advice: go outside.
+And do not look at it from above. / Keep your face away from it.
+The ball does not aim. / Mothers can hear this experiment from another street.
+"""
+[[part]]
+kind = "close"
+text = """
+[{set}] {host}
+So if you want to go high, stand on somebody bigger. / The small one gets the glory. The big one did the work.
+That is also how most careers work. / Then say sorry about the lamp. / The dog still wants its ball back.
+"""

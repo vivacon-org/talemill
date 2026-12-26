@@ -1,0 +1,39 @@
+# Which plug-in does which job. Change a line, nothing else needs to change.
+# The page "Plug-ins" in the studio changes this file too.
+# To add one: docs/ARCHITECTURE.md, "Add a plug-in".
+[plugins]
+voice = "kokoro"      # text to speech
+listener = "whisper"  # hears the finished voice for the quality check; "none" to skip
+writer = "ollama"     # writes the stories: "ollama", "claude", "gemini", "groq", "openrouter", "anthropic", "server"; "none" to switch off
+translator = "same"   # subtitles in other languages: "same" as the writer, or one of the above
+facts = "wikipedia"   # where "studio write" looks things up; "none" to switch off
+pictures = "commons"  # real pictures without copyright, from Wikimedia Commons; "none" to switch off
+encoder = "ffmpeg"
+
+[video]
+fps = 30
+codec = "auto"        # "chip": the video chip of a Mac; "x264": the processor; "auto": the chip if there is one
+quality = 18          # lower is better and bigger (the CRF of x264; the chip gets the same scale)
+preset = "faster"     # only for x264: ultrafast ... slow
+
+[kokoro]
+dir = "models/kokoro"
+threads = 8           # at most; never more than the computer has
+
+[whisper]
+model = "models/whisper/ggml-small.en.bin"
+
+[ollama]
+model = "gemma4:12b-nvfp4"   # Gemma 4 12B, Apache 2.0; see README, "Set up"
+url = "http://127.0.0.1:11434"
+
+[claude]                  # Claude Code, with the plan you are logged in to
+model = "opus"          # sonnet: fast and good; haiku, opus. Compared in docs/WRITERS.md
+
+[server]                  # LM Studio, llama.cpp, MLX or any "chat completions" service
+url = "http://127.0.0.1:1234/v1"
+model = ""
+
+# Services with a key: [gemini], [groq], [openrouter], [anthropic], each with a line
+# model = "...". Keys never go in here: put them in on the page "Plug-ins", or into the
+# variables GEMINI_API_KEY, GROQ_API_KEY, OPENROUTER_API_KEY, ANTHROPIC_API_KEY.

@@ -1,0 +1,208 @@
+//! Choosing a style, and making an own one.
+use crate::api;
+use crate::app::app;
+use crate::parts::*;
+use leptos::prelude::*;
+use leptos::task::spawn_local;
+use studio_api::domain::catalog::Named;
+use studio_api::domain::style::Style;
+use wasm_bindgen::JsValue;
+
+/// Kinds of look that have nothing to do with one another, as the user sees them.
+const FAMILIES: &[Named] = &[("anime", "Anime"), ("3d", "3D cartoon"), ("documentary", "Documentary"), ("", "Drawings on paper")];
+
+/// All styles as pictures, in groups. "shot" gives the start of a picture address, to show
+/// the user's own video in every style.
+#[component]
+pub fn StyleCards(#[prop(into)] value: Signal<String>, pick: Callback<String>, #[prop(optional, into)] shot: Option<Signal<String>>) -> impl IntoView {
+    let app = app();
+    let editing = RwSignal::new(None::<Style>);
+    // in a row that scrolls, the chosen one must be in sight
+    let first = StoredValue::new(if shot.is_none() { value.get_untracked() } else { String::new() });
+    let sorted = move || {
+        let mut v = app.boot.with(|b| b.styles.clone());
+        v.sort_by_key(|s| (s.id != first.get_value(), FAMILIES.iter().position(|f| f.0 == s.family).unwrap_or(FAMILIES.len())));
+        v
+    };
+    let family = |s: &Style| FAMILIES.iter().find(|f| f.0 == s.family).map_or("Drawings on paper", |f| f.1);
+    view! {
+        <div class="styles">
+            {move || sorted().iter().map(|s| {
+                let (group, real) = (family(s), !s.family.is_empty());
+                let (a, b, c) = (s.id.clone(), s.id.clone(), s.clone());
+                let id = StoredValue::new(s.id.clone());
+                let src = move || match shot.map(|s| s.get()).filter(|s| !s.is_empty()) {
+                    Some(u) => format!("{u}&style={}", id.get_value()),
+                    None => format!("/api/styles/{}/picture", id.get_value()),
+                };
+                let own = s.id.starts_with("my-");
+                view! {
+                    <div class="style" class:on=move || value.get() == a>
+                        <button class="pick" title=s.about.clone() on:click=move |_| pick.run(b.clone())>
+                            <img loading="lazy" src=src alt="" />
+                            {real.then(|| view! { <em>{group}</em> })}
+                            <b>{s.name.clone()}</b>
+                            <span>{s.good_for.clone()}</span>
+                        </button>
+                        <button class="tune" title=if own { "Change this style" } else { "Make my own version of this style" } on:click=move |_| editing.set(Some(c.clone()))>{if own { "Change" } else { "Make my own" }}</button>
+                    </div>
+                }
+            }).collect_view()}
+        </div>
+        {move || editing.get().map(|s| view! { <StyleEditor start=s close=Callback::new(move |()| editing.set(None)) saved=Callback::new(move |id| { editing.set(None); pick.run(id) }) /> })}
+    }
+}
+
+const FONTS: &[Named] = &[
+    ("title", "Round and fat"), ("comic", "Comic"), ("modern", "Modern"), ("marker", "Marker"), ("hand", "Handwriting"), ("gochi", "Neat handwriting"), ("chalk", "Chalk"), ("type", "Typewriter"),
+    ("tech", "Technical"), ("cinema", "Old cinema"), ("news", "Newspaper"), ("west", "Wild West"), ("arcade", "Video game"),
+];
+const BODIES: &[Named] = &[("cutout", "Full bodies"), ("stick", "Stick figures"), ("chibi", "Big heads"), ("anime", "Anime people")];
+const CELLS: &[Named] = &[("none", "Nothing"), ("", "Squares"), ("lamp", "Lamps"), ("brick", "Toy bricks"), ("knit", "Wool"), ("mosaic", "Stones"), ("glass", "Church glass")];
+const MEDIUMS: &[Named] = &[("flat", "Flat"), ("clay", "Clay"), ("neon", "Neon light"), ("water", "Watercolour"), ("hatch", "Engraving")];
+const MOTIONS: &[Named] = &[("pop", "Pops up"), ("draw", "Drawn by hand"), ("puppet", "Puppets on sticks"), ("squash", "Soft and springy"), ("flicker", "Flickers on"), ("calm", "Calm")];
+const CAPTIONS: &[Named] = &[("outline", "With an edge"), ("box", "In a box"), ("plain", "Plain")];
+
+#[component]
+fn StyleEditor(start: Style, close: Callback<()>, saved: Callback<String>) -> impl IntoView {
+    let app = app();
+    let own = start.id.starts_with("my-");
+    let id = StoredValue::new(start.id.clone());
+    let s = RwSignal::new(Style { name: if own { start.name.clone() } else { format!("My {}", start.name.to_lowercase()) }, ..start });
+    let picture = RwSignal::new(String::new());
+    let wanted = StoredValue::new(0u32);
+    Effect::new(move |_| {
+        let style = s.get();
+        wanted.update_value(|w| *w += 1);
+        let turn = wanted.get_value();
+        spawn_local(async move {
+            gloo_timers::future::TimeoutFuture::new(120).await;
+            if turn != wanted.get_value() {
+                return;
+            }
+            if let Ok(b) = api::post_for_bytes("/api/styles/sample", &style).await {
+                if let Some(u) = blob_url(&b, "image/jpeg").filter(|_| turn == wanted.get_value()) {
+                    let old = picture.get_untracked();
+                    picture.set(u);
+                    let _ = web_sys::Url::revoke_object_url(&old);
+                }
+            }
+        });
+    });
+    let num = move |f: fn(&Style) -> f32| Signal::derive(move || s.with(f));
+    let set = move |f: fn(&mut Style) -> &mut f32| Callback::new(move |v: f32| s.update(|s| *f(s) = v));
+    let word = move |f: fn(&Style) -> &String| Signal::derive(move || s.with(|s| f(s).clone()));
+    let write = move |f: fn(&mut Style) -> &mut String| Callback::new(move |v: String| s.update(|s| *f(s) = v));
+    let color = move |label: &'static str, f: fn(&Style) -> &String, g: fn(&mut Style) -> &mut String| {
+        view! {
+            <label class="color"><input type="color" prop:value=move || s.with(|s| format!("#{}", f(s))) on:change=move |e| s.update(|s| *g(s) = event_target_value(&e).trim_start_matches('#').to_string()) /><span>{label}</span></label>
+        }
+    };
+    let save = move |_| {
+        let mut v = s.get_untracked();
+        if !own {
+            v.id = String::new();
+        }
+        spawn_local(async move {
+            match api::put::<Style>("/api/styles", &v).await {
+                Ok(n) => {
+                    app.boot.update(|b| {
+                        b.styles.retain(|x| x.id != n.id);
+                        b.styles.push(n.clone());
+                    });
+                    app.say(format!("\u{201c}{}\u{201d} is saved.", n.name));
+                    saved.run(n.id);
+                }
+                Err(e) => app.oops(e),
+            }
+        });
+    };
+    let remove = move |_| {
+        spawn_local(async move {
+            match api::delete(&format!("/api/styles/{}", id.get_value())).await {
+                Ok(()) => {
+                    app.boot.update(|b| b.styles.retain(|x| x.id != id.get_value()));
+                    saved.run("sticker".into());
+                }
+                Err(e) => app.oops(e),
+            }
+        });
+    };
+    view! {
+        <Dialog title=if own { "Change your style" } else { "Make your own style" } close=close wide=true>
+            <div class="tuner">
+                <div class="see">
+                    <img src=move || picture.get() alt="" />
+                    <Line label="Name" value=word(|s| &s.name) set=write(|s| &mut s.name) />
+                    <div class="go">
+                        <button class="big" on:click=save>"Save this style"</button>
+                        {own.then(|| view! { <button class="quiet" on:click=remove>"Delete it"</button> })}
+                    </div>
+                </div>
+                <div class="knobs">
+                    <h4>"Drawing"</h4>
+                    <Chips options=BODIES value=word(|s| &s.figure) pick=write(|s| &mut s.figure) />
+                    <div class="label">"Made of"</div>
+                    <Chips options=MEDIUMS value=Signal::derive(move || s.with(|s| if s.medium.is_empty() { "flat".into() } else { s.medium.clone() })) pick=write(|s| &mut s.medium) />
+                    <Slide label="How strong" min=0.0 max=1.0 step=0.05 value=num(|s| s.strength) set=set(|s| &mut s.strength) />
+                    <div class="label">"How things come in"</div>
+                    <Chips options=MOTIONS value=Signal::derive(move || s.with(|s| if s.motion.is_empty() { "pop".into() } else { s.motion.clone() })) pick=write(|s| &mut s.motion) />
+                    <Slide label="Dark shapes only" min=0.0 max=1.0 step=0.05 value=num(|s| s.silhouette) set=set(|s| &mut s.silhouette) />
+                    <Slide label="Line thickness" min=0.0 max=2.5 step=0.05 value=num(|s| s.outline) set=set(|s| &mut s.outline) />
+                    <Slide label="Shaky hand" min=0.0 max=5.0 step=0.1 value=num(|s| s.wobble) set=set(|s| &mut s.wobble) />
+                    <Slide label="How much is painted" min=0.0 max=1.0 step=0.02 value=num(|s| s.fill) set=set(|s| &mut s.fill) />
+                    <Slide label="White paper edge" min=0.0 max=16.0 step=0.5 value=num(|s| s.edge) set=set(|s| &mut s.edge) />
+                    <Slide label="Shadow" min=0.0 max=2.0 step=0.05 value=num(|s| s.shadow) set=set(|s| &mut s.shadow) />
+                    <Slide label="Smooth movement" min=4.0 max=30.0 step=1.0 value=num(|s| s.poses) set=set(|s| &mut s.poses) />
+                    <h4>"Colours"</h4>
+                    <Slide label="Strength" min=0.0 max=2.0 step=0.05 value=num(|s| s.saturation) set=set(|s| &mut s.saturation) />
+                    <Slide label="Brightness" min=0.6 max=1.4 step=0.02 value=num(|s| s.light) set=set(|s| &mut s.light) />
+                    <Slide label="One colour over everything" min=0.0 max=1.0 step=0.02 value=num(|s| s.tint_strength) set=set(|s| &mut s.tint_strength) />
+                    <div class="colors">
+                        {color("Lines", |s| &s.ink, |s| &mut s.ink)}
+                        {color("Paper", |s| &s.paper, |s| &mut s.paper)}
+                        {color("Colour over everything", |s| &s.tint, |s| &mut s.tint)}
+                    </div>
+                    <h4>"Whole picture"</h4>
+                    <Slide label="Dark corners" min=0.0 max=3.0 step=0.1 value=num(|s| s.vignette) set=set(|s| &mut s.vignette) />
+                    <Slide label="Paper grain" min=0.0 max=4.0 step=0.1 value=num(|s| s.grain) set=set(|s| &mut s.grain) />
+                    <Slide label="Print dots" min=0.0 max=1.0 step=0.05 value=num(|s| s.dots) set=set(|s| &mut s.dots) />
+                    <Slide label="Squared paper" min=0.0 max=1.0 step=0.05 value=num(|s| s.grid) set=set(|s| &mut s.grid) />
+                    <Slide label="Old film" min=0.0 max=1.0 step=0.05 value=num(|s| s.film) set=set(|s| &mut s.film) />
+                    <Slide label="Video tape" min=0.0 max=1.0 step=0.05 value=num(|s| s.tape) set=set(|s| &mut s.tape) />
+                    <Slide label="Crooked print" min=0.0 max=12.0 step=0.5 value=num(|s| s.misprint) set=set(|s| &mut s.misprint) />
+                    <div class="label">"Built from"</div>
+                    <Chips options=CELLS value=Signal::derive(move || s.with(|s| if s.pixel < 2 { "none".into() } else { s.cell.clone() })) pick=Callback::new(move |v: String| s.update(|s| match v.as_str() {
+                        "none" => s.pixel = 0,
+                        _ => { s.pixel = if v == "glass" { 120 } else if s.pixel < 2 || s.pixel > 40 { 10 } else { s.pixel }; s.cell = v }
+                    })) />
+                    <Slide label="Size of one" min=0.0 max=140.0 step=1.0 value=num(|s| s.pixel as f32) set=Callback::new(move |v: f32| s.update(|s| s.pixel = v as _)) />
+                    <h4>"Letters"</h4>
+                    <div class="label">"Words in the picture"</div>
+                    <Chips options=FONTS value=word(|s| &s.title_font) pick=write(|s| &mut s.title_font) />
+                    <div class="label">"Captions"</div>
+                    <Chips options=FONTS value=word(|s| &s.caption_font) pick=write(|s| &mut s.caption_font) />
+                    <Chips options=CAPTIONS value=word(|s| &s.caption_look) pick=write(|s| &mut s.caption_look) />
+                    <Slide label="Caption size" min=0.6 max=1.6 step=0.02 value=num(|s| s.caption_size) set=set(|s| &mut s.caption_size) />
+                    <div class="colors">
+                        {color("Captions", |s| &s.caption, |s| &mut s.caption)}
+                        {color("The word being spoken", |s| &s.caption_now, |s| &mut s.caption_now)}
+                        {color("Edge or box", |s| &s.caption_edge, |s| &mut s.caption_edge)}
+                    </div>
+                </div>
+            </div>
+        </Dialog>
+    }
+}
+
+/// An address for bytes in memory.
+pub fn blob_url(b: &[u8], kind: &str) -> Option<String> {
+    web_sys::Url::create_object_url_with_blob(&blob(b, kind)?).ok()
+}
+
+pub fn blob(b: &[u8], kind: &str) -> Option<web_sys::Blob> {
+    let parts = js_sys::Array::of1(&JsValue::from(js_sys::Uint8Array::from(b)));
+    let o = web_sys::BlobPropertyBag::new();
+    o.set_type(kind);
+    web_sys::Blob::new_with_u8_array_sequence_and_options(&parts, &o).ok()
+}

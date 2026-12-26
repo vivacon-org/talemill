@@ -1,0 +1,16 @@
+name = "Found in the Archive"
+handle = ""
+show_handle = false
+about = "True stories told with real old photographs and paintings."
+tone = "a calm, clever friend who found an old photo in a drawer"
+topics = ["buildings","bridges","inventions","expeditions","space"]
+face = "nora"
+color = "b8a48c"
+style = "documentary"
+kind = "photos"
+voice = "am_onyx"
+speed = 1.06
+music = []
+formats = ["tall", "wide"]
+footer = ""
+tags = "history, documentary, old photos, archive, true story"

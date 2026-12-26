@@ -1,0 +1,24 @@
+//! The paper theatre: draws storyboard frames with Skia.
+pub mod animals;
+mod anime;
+pub mod backgrounds;
+mod board;
+mod cache;
+mod creature;
+pub mod diagrams;
+pub mod gfx;
+pub mod look;
+mod furniture;
+mod lab;
+mod medium;
+pub mod pack;
+pub mod person;
+mod phone;
+mod photo;
+mod raster;
+pub mod stage;
+pub mod theatre;
+pub mod widgets;
+mod motion;
+mod world;
+pub use theatre::Theatre;

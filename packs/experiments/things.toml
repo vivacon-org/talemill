@@ -1,0 +1,473 @@
+# Things to drop, throw and bounce.
+# mass: kg; across: metres; drag: drag coefficient (article "Drag coefficient"), for the
+# area of a disc with that width. "settles" is used instead where the speed is known at
+# which it stops getting faster near the ground of Earth, in m/s.
+# "how": where the number comes from. Numbers from the Wikipedia articles in "source".
+# bounce: speed after a bounce, compared with before (coefficient of restitution).
+# joke: sentences that fit only this thing.
+
+[[thing]]
+id = "piano"
+names = ["piano", "grand piano"]
+say = "a piano"
+the = "the piano"
+short = "piano"
+icon = ""
+mass = 480
+across = 1.9
+drag = 1.28
+how = "mass: a Steinway concert grand, Model D, 480 kg (Piano). Drag: a flat plate, 1.28 (Drag coefficient). Width: the lid, about 2.7 x 1.6 m, turns while it falls, so on average a disc of 1.9 m (estimate, no article)"
+source = "Piano|Drag coefficient"
+joke = [
+  "It has eighty-eight keys. None of them is a brake.",
+  "The neighbors downstairs have complained about less.",
+  "Somebody will still ask if you can play it.",
+  "It lands in every key at once.",
+]
+last = [
+  "The piano is fine for modern music now.",
+  "It was already out of tune.",
+  "On the bright side, no more lessons.",
+]
+
+[[thing]]
+id = "bowling"
+names = ["bowling ball"]
+say = "a bowling ball"
+the = "the bowling ball"
+short = "ball"
+icon = "own:bowling"
+mass = 7.26
+across = 0.216
+drag = 0.47
+how = "mass and width: 16 pounds and 8.5 inches, the most that is allowed (Bowling ball). Drag: a rough sphere, 0.47 (Drag coefficient)"
+source = "Bowling ball|Drag coefficient"
+joke = [
+  "It is the best shape for cheating the air.",
+  "Air hardly notices a bowling ball.",
+  "There are no pins down there. There is a parking lot.",
+]
+last = [
+  "It still counts as a gutter ball.",
+  "Please return the shoes.",
+]
+
+[[thing]]
+id = "cat"
+names = ["cat", "kitten"]
+say = "a cat"
+the = "the cat"
+short = "cat"
+icon = "own:cat"
+mass = 4.5
+across = 0.3
+settles = 26.8
+how = "mass: 4 to 5 kg (Cat). Final speed: about 60 miles an hour with its legs spread (Cat righting reflex)"
+source = "Cat|Cat righting reflex"
+alive = true
+joke = [
+  "The cat spreads its legs and becomes a small, angry parachute.",
+  "Please do not test this. The cat would remember.",
+  "The cat has already picked its landing spot. It is your face.",
+]
+last = [
+  "The cat would like you to know it did that on purpose.",
+  "One down, eight to go.",
+]
+
+[[thing]]
+id = "person"
+names = ["person", "human", "man", "woman", "skydiver", "yourself", "me", "myself", "somebody", "someone", "stuntman"]
+say = "a person"
+the = "the jumper"
+short = "jumper"
+icon = "own:person"
+mass = 75
+across = 0.5
+settles = 55
+how = "final speed: belly down, about 55 m/s (Terminal velocity). Mass: the driver of 75 kg in the rules for cars (Vehicle weight)"
+source = "Terminal velocity|Vehicle weight"
+alive = true
+joke = [
+  "Nobody has ever complained about the landing.",
+  "Flapping helps exactly as much as you think.",
+  "You have time to regret this properly.",
+  "Our jumper is a drawing. Keep it that way.",
+]
+last = [
+  "Take the stairs.",
+  "The elevator was working the whole time.",
+]
+
+[[thing]]
+id = "parachutist"
+names = ["parachute", "parachutist", "person with a parachute", "man with a parachute", "paratrooper"]
+say = "a person with a parachute"
+the = "the parachutist"
+short = "parachutist"
+icon = "own:parachutist"
+mass = 100
+across = 9
+settles = 4.8
+how = "final speed: the T-11 parachute sinks with 15.75 feet a second (Parachute). Mass: 100 kg with the pack (estimate)"
+source = "Parachute"
+alive = true
+joke = [
+  "Now there is time for a sandwich.",
+  "It is a jacket that you are very happy to own.",
+  "A parachute is just a very large argument with the air.",
+  "This is falling for people with plans for the evening.",
+]
+last = [
+  "Pack it yourself, or be very nice to whoever does.",
+]
+
+[[thing]]
+id = "feather"
+names = ["feather"]
+say = "a feather"
+the = "the feather"
+short = "feather"
+icon = "icon:feather"
+mass = 0.0001
+across = 0.05
+settles = 1.3
+how = "mass, width and speed of a small feather are estimates; it is only used for comparison. That both land together without air: Apollo 15"
+source = "Apollo 15"
+joke = [
+  "Somewhere, a pillow is missing a friend.",
+  "It takes every possible way down, except the short one.",
+  "The feather is in no hurry. It never was.",
+  "A feather falls the way cats obey.",
+]
+last = [
+  "The bird wants it back.",
+]
+
+[[thing]]
+id = "hammer"
+names = ["hammer"]
+say = "a hammer"
+the = "the hammer"
+short = "hammer"
+icon = "icon:hammer"
+mass = 0.5
+across = 0.08
+drag = 1.28
+how = "mass and size of a small hammer are estimates. Drag: a flat plate, 1.28 (Drag coefficient)"
+source = "Drag coefficient"
+joke = [
+  "It was made for hitting things. Today it gets the planet.",
+  "Finally, a nail large enough.",
+  "Somewhere below, a carpenter gets a bad feeling.",
+]
+last = [
+  "Everything looks like a nail from up there.",
+]
+
+[[thing]]
+id = "penny"
+names = ["penny", "coin", "cent"]
+say = "a penny"
+the = "the penny"
+short = "penny"
+icon = "icon:coin"
+mass = 0.0025
+across = 0.01905
+drag = 1.28
+how = "mass and width: 2.5 g and 19.05 mm (Penny). Drag: a plate that falls flat, 1.28 (Drag coefficient)"
+source = "Penny (United States coin)|Drag coefficient"
+joke = [
+  "It is the cheapest experiment we could find.",
+  "Everybody has heard that this kills people.",
+  "It is a flat little disc, and air loves flat things.",
+  "The legend says it goes through the sidewalk.",
+]
+last = [
+  "It cost you exactly one cent to be wrong.",
+  "Pick it up. That is supposed to be lucky.",
+]
+
+[[thing]]
+id = "mouse"
+names = ["mouse"]
+say = "a mouse"
+the = "the mouse"
+short = "mouse"
+icon = "icon:mouse"
+mass = 0.02
+across = 0.03
+settles = 15.6
+how = "mass: 11 to 30 g (House mouse). Final speed: the rule 90 x root of the width in Drag (physics), for a width of 3 cm (estimate)"
+source = "House mouse|Drag (physics)"
+alive = true
+joke = [
+  "Someone packed it a very small helmet.",
+  "For a mouse, this is a slow Tuesday.",
+  "A mouse is mostly surface with a little cheese inside.",
+  "Small animals fall slowly. It is their one advantage.",
+]
+last = [
+  "The mouse files no complaint.",
+]
+
+[[thing]]
+id = "elephant"
+names = ["elephant"]
+say = "an elephant"
+the = "the elephant"
+short = "elephant"
+icon = "icon:elephant"
+mass = 6000
+across = 2
+settles = 127
+how = "mass: 5.2 to 6.9 tonnes (African bush elephant). Final speed: the rule 90 x root of the width in Drag (physics), for a width of 2 m (estimate)"
+source = "African bush elephant|Drag (physics)"
+alive = true
+joke = [
+  "No tree branch was asked for its opinion.",
+  "It is not nervous. The ground is.",
+  "The elephant never forgets, and it will remember you.",
+  "Getting it up there was the hard part.",
+]
+last = [
+  "Nobody mentions the elephant in the hole.",
+]
+
+[[thing]]
+id = "whale"
+names = ["whale", "blue whale"]
+say = "a blue whale"
+the = "the whale"
+short = "whale"
+icon = "icon:whale"
+mass = 150000
+across = 4
+settles = 180
+how = "mass: up to 200 tonnes, a normal one is lighter (Blue whale, 150 tonnes is an estimate). Final speed: the rule 90 x root of the width in Drag (physics), for a width of 4 m (estimate)"
+source = "Blue whale|Drag (physics)"
+alive = true
+joke = [
+  "It looked for water. There was none.",
+  "Nobody has a word for this kind of splash.",
+  "The whale has never seen the sky from this side.",
+  "It asks itself what the round, wide thing below is.",
+]
+last = [
+  "Somebody has to tell the ocean.",
+]
+
+[[thing]]
+id = "car"
+names = ["car", "automobile"]
+say = "a car"
+the = "the car"
+short = "car"
+icon = "icon:automobile"
+mass = 1360
+across = 2.2
+drag = 1.05
+how = "mass: 1,290 to 1,430 kg (Toyota Corolla). Drag: a box, 1.05 (Drag coefficient). Width: a disc as large as the car from the side, 2.2 m (estimate)"
+source = "Toyota Corolla (E210)|Drag coefficient"
+joke = [
+  "The parking assistant has given up.",
+  "At least there is no traffic on this road.",
+  "The seat belt sign is on. It does not matter.",
+  "This is the only way it reaches the speed in the brochure.",
+]
+last = [
+  "It was still cheaper than parking in Paris.",
+  "The insurance man has moved to another country.",
+]
+
+[[thing]]
+id = "cow"
+names = ["cow"]
+say = "a cow"
+the = "the cow"
+short = "cow"
+icon = "icon:cow"
+mass = 700
+across = 0.7
+settles = 75
+how = "mass: 600 to 800 kg (Cattle). Final speed: the rule 90 x root of the width in Drag (physics), for a width of 70 cm (estimate)"
+source = "Cattle|Drag (physics)"
+alive = true
+joke = [
+  "The milk will be shaken.",
+  "Somewhere, a farmer counts again.",
+  "The cow has no opinion until the very end.",
+  "Physicists like round cows. This one is close enough.",
+]
+last = [
+  "And that is how you make ground beef.",
+]
+
+[[thing]]
+id = "watermelon"
+names = ["watermelon", "melon"]
+say = "a watermelon"
+the = "the watermelon"
+short = "melon"
+icon = "own:watermelon"
+mass = 9
+across = 0.26
+drag = 0.47
+how = "mass: 1 to 90 kg (Watermelon); 9 kg and 26 cm are an ordinary one (estimate). Drag: a rough sphere, 0.47 (Drag coefficient)"
+source = "Watermelon|Drag coefficient"
+joke = [
+  "Bring a spoon. And a towel.",
+  "Watermelons were made for this. Ask the internet.",
+]
+last = [
+  "It serves about four hundred people. Thinly.",
+]
+
+[[thing]]
+id = "egg"
+names = ["egg"]
+say = "an egg"
+the = "the egg"
+short = "egg"
+icon = "icon:egg"
+mass = 0.057
+across = 0.044
+drag = 0.47
+how = "mass: 50 g without the shell (Eggs as food); with the shell, and the width: estimates. Drag: a rough sphere, 0.47 (Drag coefficient)"
+source = "Eggs as food|Drag coefficient"
+joke = [
+  "There is no omelet joke here. We tried.",
+  "The egg had other plans for breakfast.",
+]
+last = [
+  "Breakfast is served, over a wide area.",
+]
+
+[[thing]]
+id = "baseball"
+names = ["baseball"]
+say = "a baseball"
+the = "the baseball"
+short = "ball"
+icon = "icon:baseball"
+mass = 0.145
+across = 0.0737
+drag = 0.47
+bounce = 0.55
+how = "mass and width: 5 to 5.25 ounces, 2.86 to 2.94 inches (Baseball). Drag: a rough sphere, 0.47 (Drag coefficient)"
+source = "Baseball (ball)|Drag coefficient"
+joke = [
+  "The seams make it whistle a little song.",
+  "Somebody in row twelve is already reaching for it.",
+]
+last = [
+  "The umpire needs a telescope.",
+]
+
+[[thing]]
+id = "golfball"
+names = ["golf ball"]
+say = "a golf ball"
+the = "the golf ball"
+short = "ball"
+icon = "own:golf"
+mass = 0.04593
+across = 0.04267
+drag = 0.3
+bounce = 0.83
+how = "mass and width: 1.62 ounces and 1.68 inches (Golf ball). Drag with dimples: 0.3 (estimate)"
+source = "Golf ball|Drag coefficient"
+joke = [
+  "Whoever finds it may keep it.",
+  "The dimples are there to confuse the air.",
+]
+last = [
+  "It is in the rough. The very rough.",
+]
+
+[[thing]]
+id = "football"
+names = ["soccer ball", "football"]
+say = "a soccer ball"
+the = "the soccer ball"
+short = "ball"
+icon = "icon:soccer-ball"
+mass = 0.43
+across = 0.22
+drag = 0.47
+bounce = 0.75
+how = "mass and width: 410 to 450 g, 68 to 70 cm around (Football). Drag: a rough sphere, 0.47 (Drag coefficient)"
+source = "Football (ball)|Drag coefficient"
+joke = [
+  "This is the longest clearance of the season.",
+  "The goalkeeper has stopped running. He is only watching.",
+]
+last = [
+  "Somebody still says he was offside.",
+]
+
+[[thing]]
+id = "superball"
+names = ["super ball", "superball", "rubber bouncy ball", "bouncy ball", "rubber ball"]
+say = "a rubber bouncy ball"
+the = "the bouncy ball"
+short = "bouncy ball"
+icon = "own:superball"
+mass = 0.05
+across = 0.047
+drag = 0.47
+# "Each Super Ball bounce is 92% as high as the last": the root of 0.92
+bounce = 0.959
+how = "bounce: 92% as high as the last bounce (Super Ball). Mass and size are estimates. Drag: a rough sphere, 0.47 (Drag coefficient)"
+source = "Super Ball|Drag coefficient"
+joke = [
+  "Teachers all over the world just felt something.",
+  "Its job is to find the one window in the room.",
+]
+last = [
+  "It is still under your couch.",
+]
+
+[[thing]]
+id = "basketball"
+names = ["basketball"]
+say = "a basketball"
+the = "the basketball"
+short = "basketball"
+icon = "icon:basketball"
+mass = 0.62
+across = 0.239
+drag = 0.47
+# "a COR between 0.758 and 0.776"
+bounce = 0.767
+how = "width: 29.5 inches around (Basketball). Bounce: Bouncing ball. Mass 620 g is an estimate. Drag: a rough sphere, 0.47 (Drag coefficient)"
+source = "Basketball (ball)|Bouncing ball"
+joke = [
+  "It will count as three points.",
+  "Basketballs are pumped up until they obey the rule book.",
+]
+last = [
+  "Three points.",
+]
+
+[[thing]]
+id = "tennisball"
+names = ["tennis ball"]
+say = "a tennis ball"
+the = "the tennis ball"
+short = "tennis ball"
+icon = "icon:tennis"
+mass = 0.0577
+across = 0.067
+drag = 0.55
+# 135 to 147 cm after a fall from 254 cm
+bounce = 0.745
+how = "mass and width: 56 to 59.4 g, 6.54 to 6.86 cm (Tennis ball). Drag with felt: 0.55 (estimate)"
+source = "Tennis ball|Drag coefficient"
+joke = [
+  "It is yellow so that you can watch it leave.",
+  "Every dog in the neighborhood just looked up.",
+]
+last = [
+  "The dog has it now.",
+]

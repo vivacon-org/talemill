@@ -1,0 +1,54 @@
+# Things everybody knows, to compare a result with. Numbers from the Wikipedia article in "source".
+
+# metres per second, slowest first
+[[speed]]
+v = 12.32
+say = "the fastest a human has ever run"
+source = "Usain Bolt"
+[[speed]]
+v = 28.9
+say = "a cheetah at full speed"
+source = "Cheetah"
+[[speed]]
+v = 47.3
+say = "the fastest baseball pitch ever thrown"
+source = "Aroldis Chapman"
+[[speed]]
+v = 343
+say = "sound"
+source = "Speed of sound"
+
+# metres, smallest first
+[[height]]
+v = 0.05
+say = "a domino"
+source = ""
+[[height]]
+v = 5.7
+say = "a giraffe"
+source = "Giraffe"
+[[height]]
+v = 55.86
+say = "the Leaning Tower of Pisa"
+source = "Leaning Tower of Pisa"
+[[height]]
+v = 330
+say = "the Eiffel Tower"
+source = "Eiffel Tower"
+[[height]]
+v = 381
+say = "the Empire State Building"
+source = "Empire State Building"
+[[height]]
+v = 828
+say = "the Burj Khalifa"
+source = "Burj Khalifa"
+[[height]]
+v = 8849
+say = "Mount Everest"
+source = "Mount Everest"
+
+# to turn energy into something to picture: a family car
+[car]
+mass = 1360
+source = "Toyota Corolla (E210)"

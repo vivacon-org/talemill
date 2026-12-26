@@ -1,0 +1,19 @@
+[package]
+name = "studio-art3d"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[dependencies]
+studio-domain.workspace = true
+studio-art.workspace = true
+anyhow.workspace = true
+wgpu = { version = "31", default-features = false, features = ["std", "wgsl", "metal", "vulkan"] }
+bytemuck = { version = "1.25", features = ["derive"] }
+glam = "0.34"
+pollster = "1"
+png = "0.18"
+
+[dev-dependencies]
+rayon.workspace = true
+toml = "1"

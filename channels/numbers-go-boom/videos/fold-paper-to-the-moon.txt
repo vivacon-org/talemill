@@ -1,0 +1,28 @@
+title: Fold Paper 42 Times, Reach the Moon
+about: Doubling looks harmless for a long time. Then a sheet of paper is higher than Mount Everest, and a rumor is everywhere.
+tags: math, big numbers, exponential growth, doubling, explained, paper, moon, facts
+thumb: 42 FOLDS|TO THE MOON
+source: Wikipedia, "Britney Gallivan" (CC BY-SA 4.0) https://en.wikipedia.org/wiki/Britney_Gallivan
+source: Wikipedia, "Exponential growth" (CC BY-SA 4.0) https://en.wikipedia.org/wiki/Exponential_growth
+source: Wikipedia, "Wheat and chessboard problem" (CC BY-SA 4.0) https://en.wikipedia.org/wiki/Wheat_and_chessboard_problem
+---
+[office] you
+Fold a sheet of paper 42 times. Now it reaches the Moon.
+
+[double paper]
+Every fold makes it twice as thick. After 10 folds, it is as thick as your hand is wide. After 22, it is higher than the Eiffel Tower. After 27, it beats Mount Everest. And 42 folds go past the Moon.
+
+[desk] mia
+Try it, and you will stop at 7. In 2002, Britney Gallivan from California made 12 folds. She needed a piece of toilet paper 4,000 feet long.
+
+[double rice]
+An old story has the same trick. 1 grain of rice on the first square of a chessboard. 2 on the second, then 4, then 8. The last square alone needs 9 quintillion grains.
+
+[city] zoe, leo
+You see it in real life with every rumor. 1 person tells 2. Each of them tells 2 more. After 33 rounds, it is more people than live on Earth.
+
+[office] clerk, grandpa
+And it works with money. At 7 percent a year, 100 dollars turn into about 200 in 10 years. After 50 years, it is almost 3,000. *THE SAME TRICK*
+
+[bedroom] you
+So the Moon is only 42 folds away. You will get stuck at number 7.

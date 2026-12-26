@@ -1,0 +1,6 @@
+# All experiments of the physics engine (docs/PHYSICS.md), one after the other: the moment
+# comes with its word, and the drawing shows the number that was worked out. In a style
+# without grain, because its pictures are small files.
+seconds = [61, 140]
+scenes = 17
+pictures = ["12 wide", 6, 16.4, 21.8, 27.2, 32, 37.5, 42.4, 46.2, 51, 56.5, 61.8, 67.4, 72.8, 78.4, 83, 89]

@@ -1,0 +1,5 @@
+# Plain narration that the rules put on stage, as long as a real video.
+scenes = 9
+shows = ["THE BIRDS WON", "20,000", "UNDEFEATED"]
+says = ["Machine guns.", "nobody fired a shot"]
+pictures = [1.5, 9, "20 wide", 45]

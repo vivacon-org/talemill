@@ -1,0 +1,17 @@
+name = "The Lizard Files"
+handle = ""
+show_handle = false
+about = "Lizard people, serpent kings and lake monsters: who told the story first, and why we like to believe it."
+tone = "a dry museum keeper with a drawer full of snakes: loves the legend, never believes it, laughs at the story and never at a group of people"
+topics = ["serpent kings and snake gods","lizard men and swamp monsters","lake monsters","pulp magazines and old hoaxes","why brains see faces and monsters"]
+starters = ["Cecrops I","Lizard Man of Scape Ore Swamp","Loveland frog","Nāga","Nüwa","Legend of the White Snake","Melusine","Tatzelwurm","Lagarfljót Worm","Storsjöodjuret","Lambton Worm","Tsuchinoko"]
+face = "engineer2"
+color = "5e7d3a"
+style = "engraving"
+kind = "story"
+voice = "bm_fable"
+speed = 1.11
+music = ["sneaky","old-time","medieval"]
+formats = ["tall","wide"]
+footer = ""
+tags = "folklore, myths, lizard people, monsters, legends explained, history, psychology"

@@ -1,0 +1,17 @@
+name = "Extra Time"
+handle = ""
+show_handle = false
+about = "The strangest true stories of soccer, on a stadium screen."
+tone = "a sports commentator at midnight: fast, loud, dry"
+topics = ["World Cup","stolen trophies","free kicks","odd matches","rules"]
+starters = ["Battle of Santiago (1962 FIFA World Cup)","AS Adema 149–0 SO l'Emyrne","Paul the Octopus","Panenka (penalty kick)","Vuvuzela","Uruguay v Brazil (1950 FIFA World Cup)","Christmas truce","Offside (association football)","Referee (association football)"]
+face = "official"
+color = "1f9d55"
+style = "scoreboard"
+kind = "story"
+voice = "am_fenrir"
+speed = 1.14
+music = ["busy","modern","funny"]
+formats = ["tall", "wide"]
+footer = ""
+tags = "soccer, football, world cup, sports, history, true story"

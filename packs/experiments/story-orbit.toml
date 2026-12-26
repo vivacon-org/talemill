@@ -1,0 +1,123 @@
+sources = ["Orbital speed", "Escape velocity", "Newton's cannonball"]
+normal = { on = "deimos" }
+# one of these words, or a name or number, stands in the first sentence
+hook = "ball orbit"
+title = [
+  "Throw a ball around {world}",
+  "A throw that comes back from behind",
+  "You can throw this into orbit",
+  "The moon where {around} is enough",
+  "Hit yourself in the back {on}",
+]
+about = [
+  "{world} is so small that a normal throw goes all the way around. We worked out how hard you have to throw, how long the ball needs, and when it never comes back.",
+  "On most worlds you need a rocket. {on} you need an arm. A simulation of three throws.",
+]
+tags = "space, orbit, moon, {world}, mars, gravity, physics, what if, simulation"
+thumb = ["{around|brief}|INTO ORBIT", "ONE THROW|{world}", "BEHIND YOU|{lap|brief}"]
+
+[[part]]
+kind = "ask"
+text = """
+[sim {main}]
+Can you throw a ball so hard that it hits your own back? / How hard do you have to throw to reach orbit? / Is there a place where you can throw a ball into orbit?
+^Yes, if the moon is small enough. / There is. It is called {world}. / On {world}, you can.
+Come and meet {world}. / It goes around Mars, and nobody visits.
+"""
+[[part]]
+kind = "tell"
+text = """
+[sim {main}]
+Somebody throws a ball {on}. / A ball leaves a hand {on}, at only {around}.
+^{lap} later it comes back from behind. / After {lap} it is back, from the other side.
+It went around the whole moon. / That is an orbit, made by hand.
+"""
+[[part]]
+kind = "bet"
+text = """
+[{set}] {host}
+I bet you can throw a ball into orbit by hand. / You can put a ball into orbit without a rocket. I bet on it.
+You only have to go to {world}, a tiny moon of Mars. / The trick is the place: {world}, a moon the size of a city.
+@guess
+"""
+[[part]]
+kind = "guess"
+text = """
+[{set}] {host}
+The whole moon is only about {radius} from the middle to the ground. / From the center to the ground it is {radius}. That is a bike ride.
+So its pull is very weak. / A moon that small can hardly hold you.
+@guess
+"""
+[[part]]
+kind = "run"
+text = """
+[sim {main}]
+Three balls, three speeds. / We throw three times.
+The slow one, at {speed}, falls back down. / {speed} is not enough. It lands somewhere behind a rock.
+The second one flies at {around}. / Then we try {around}.
+^It misses the ground all the way around. / After {lap} it comes home from behind.
+The third one, at {c.speed}, never comes back. / And at {c.speed} it is gone for good.
+"""
+[[part]]
+kind = "why"
+text = """
+[{set}] {host}
+An orbit is just falling and missing the ground. / Orbit sounds like flying. It is falling.
+The ball falls, but the moon curves away under it. / The ground bends down as fast as the ball drops.
+{on}, {around} is fast enough for that. / Here you need only {around}. You can run that fast on a bike.
+"""
+[[part]]
+kind = "why"
+text = """
+[{set}] {host}
+Every world has a speed at which you stop coming down. / There is a speed at which falling never ends.
+For {world} it is {around}. / Here it is {around}, about a slow bike ride.
+Leaving forever takes {away}. / At {away} you say goodbye for good.
+"""
+[[part]]
+kind = "twist"
+when = "on=deimos"
+runs = { p = "orbit on=phobos" }
+text = """
+[sim {p}]
+@again
+Next door is Phobos, the bigger brother. / Mars has another moon, called Phobos.
+^There you need {p:around}. / {p:around}, and it goes around. / A good throw of {p:around} does it.
+One lap takes {p:lap}. / {p:lap} later you should duck.
+"""
+[[part]]
+kind = "twist"
+when = "on=phobos"
+runs = { p = "orbit on=deimos" }
+text = """
+[sim {p}]
+@again
+Now to Deimos, the little brother. / The other moon of Mars is even smaller.
+^Here {p:around} is enough. / {p:around}. A child can do that.
+One lap takes {p:lap}. / You have {p:lap} for lunch, then you duck.
+"""
+[[part]]
+kind = "twist"
+text = """
+[{set}] {host}
+@again
+What if you jump instead? / Do not throw the ball. Jump.
+A good jump will not take you around. / You will not reach {around} with your legs.
+But you will be in the air for a very long time. / But you come down so slowly that you get bored.
+Bring something to read. / Pack a sandwich.
+"""
+[[part]]
+kind = "aside"
+text = """
+[{set}] {host}
+@wow
+So you throw, and then you wait {lap}. / After the throw you have {lap} of free time.
+Then you have to catch it, or pay for the helmet. / Do not forget it. It will not forget you.
+"""
+[[part]]
+kind = "close"
+text = """
+[{set}] {host}
+A game of catch, and you need nobody else. / It is the only place where you can play catch alone.
+Just remember to turn around. / It is lonely, but the ball comes back. / Duck after {lap}.
+"""

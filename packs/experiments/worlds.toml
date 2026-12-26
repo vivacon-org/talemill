@@ -1,0 +1,136 @@
+# Worlds an experiment can happen on. Numbers from the Wikipedia article in "source",
+# read in December 2026.
+# gravity: m/s per second; air: kg per cubic metre at the ground, 0 = none;
+# thin: metres up until the air has a third of its strength (scale height, article
+# "Scale height"); radius: metres; sky, ground: colours of the drawing.
+
+[[world]]
+id = "earth"
+name = "Earth"
+on = "on Earth"
+gravity = 9.80665
+air = 1.225
+thin = 8500
+radius = 6371000
+escape = 11186
+sky = "8fd0ee"
+ground = "7db05e"
+source = "Earth|Density of air|Scale height"
+
+[[world]]
+id = "moon"
+name = "Moon"
+on = "on the Moon"
+gravity = 1.622
+air = 0
+thin = 1
+radius = 1737151
+escape = 2380
+sky = "141a33"
+ground = "b9b7b2"
+source = "Moon"
+
+[[world]]
+id = "mars"
+name = "Mars"
+on = "on Mars"
+gravity = 3.72076
+# "between about 10 and 20 g/m3"
+air = 0.015
+thin = 11100
+radius = 3389500
+escape = 5027
+sky = "e6b08a"
+ground = "b5573a"
+source = "Mars|Atmosphere of Mars|Scale height"
+
+[[world]]
+id = "venus"
+name = "Venus"
+on = "on Venus"
+gravity = 8.87
+air = 65
+thin = 15900
+radius = 6051800
+escape = 10360
+sky = "f0d58c"
+ground = "b98a4a"
+source = "Venus|Atmosphere of Venus|Scale height"
+
+[[world]]
+id = "jupiter"
+name = "Jupiter"
+on = "on Jupiter"
+gravity = 24.79
+# where the pressure is as strong as on the ground of Earth; there is no ground
+air = 0.16
+thin = 27000
+radius = 69886000
+sky = "e5c49a"
+ground = "c58b5a"
+source = "Jupiter|Atmosphere of Jupiter|Scale height"
+
+[[world]]
+id = "titan"
+name = "Titan"
+on = "on Titan"
+names = ["saturn's moon"]
+gravity = 1.352
+# 1467 mbar of nitrogen at 94 kelvin: density = pressure / (297 x temperature)
+air = 5.26
+thin = 21000
+radius = 2574765
+sky = "e0a24e"
+ground = "8a5a34"
+source = "Titan (moon)|Scale height"
+
+[[world]]
+id = "pluto"
+name = "Pluto"
+on = "on Pluto"
+gravity = 0.62
+air = 0
+thin = 1
+radius = 1188300
+sky = "1b1f38"
+ground = "d8c3a8"
+source = "Pluto"
+
+[[world]]
+id = "miranda"
+name = "Miranda"
+on = "on Miranda"
+# gravity = GM / radius^2, with GM = 4.11 km3/s2
+gravity = 0.0739
+air = 0
+thin = 1
+radius = 235800
+sky = "10162c"
+ground = "9fb0bf"
+source = "Miranda (moon)"
+
+[[world]]
+id = "phobos"
+name = "Phobos"
+on = "on Phobos"
+gravity = 0.0057
+air = 0
+thin = 1
+radius = 11080
+sky = "120f1c"
+ground = "8d7f78"
+source = "Phobos (moon)"
+
+[[world]]
+id = "deimos"
+name = "Deimos"
+on = "on Deimos"
+# the article rounds this to 0.003; its own GM of 96,200 m3/s2 and its escape speed say 0.00245
+gravity = 0.002447
+air = 0
+thin = 1
+radius = 6270
+escape = 5.556
+sky = "120f1c"
+ground = "b39a82"
+source = "Deimos (moon)"

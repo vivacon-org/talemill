@@ -1,0 +1,17 @@
+name = "Numbers Go Boom"
+handle = ""
+show_handle = false
+about = "Small steps that get far too big, shown as a hologram."
+tone = "a calm computer voice that is secretly amazed"
+topics = ["doubling","big numbers","chance","money","space"]
+starters = ["Birthday problem","Monty Hall problem","Graham's number","Six degrees of separation","Infinite monkey theorem","Benford's law","Hilbert's paradox of the Grand Hotel","Shuffling","Googol","Compound interest"]
+face = "scientist2"
+color = "35c4e0"
+style = "hologram"
+kind = "how-it-works"
+voice = "af_sarah"
+speed = 1.08
+music = ["modern","curious","sneaky"]
+formats = ["tall", "wide"]
+footer = ""
+tags = "math, big numbers, exponential, explained, science, animation"

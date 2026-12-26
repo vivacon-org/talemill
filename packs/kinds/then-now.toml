@@ -1,0 +1,61 @@
+name = "Then and now"
+about = "The split screen, but true: two times, two countries or two sides of a question, with facts."
+good_for = "1920 and today, myth and fact, America and Australia"
+play = "versus"
+facts = "needed"
+words = [170, 260]
+scenes = [5,8]
+hint = "For example: a day at the dentist in 1850 and today"
+pay = "A comparison with real facts is worth something to people, and that is what YouTube asks for. The sources go into the description."
+topics = [
+    "History of dental treatments",
+    "Refrigerator",
+    "Telephone exchange",
+    "Icebox and ice trade",
+    "School corporal punishment",
+    "History of aviation",
+    "Knocker-up and alarm clock",
+    "Laundry before the washing machine",
+]
+rules = """
+Write the script for one video. Answer with exactly this format and nothing else:
+
+title: <under 45 characters, makes people curious>
+about: <two sentences for the video description>
+tags: <8 tags, separated by commas>
+thumb: <1 to 3 words>|<1 to 3 words>
+who: <NAME, like 1850 or THEN> = <man, woman, doctor, king...>|<NAME, like TODAY> = <the same>
+---
+[place / other place] The round in 1 to 4 words
+NARRATOR: One short sentence.
+NAME (feeling): What it is like on this side.
+NAME (feeling): What it is like on the other side.
+POINT: NAME
+
+Rules:
+- The two names are short and in capitals. The first is the old time or the first side.
+- 5 to 7 rounds with a blank line between them. 180 to 230 spoken words in total.
+- place is one of: bedroom, kitchen, living, bath, office, shop, restaurant, classroom, lab, city, road, park, stadium, farm, sea, deck, sky, cave, roof, paper, dark (a spotlight). Two places with a slash between them give each side its own.
+- NARRATOR gives the hook in the first round, at most 12 words, and may add a fact later.
+- Each side talks about itself in the first person: "I pull teeth. I also cut hair."
+- the word in brackets says how they feel: happy, teasing, angry, shouting, annoyed, smug, sarcastic, worried, shocked, sad, confused, suspicious, tired, thinking, calm.
+- Every round is one true, concrete and surprising difference. Everything about the past, every number and every name comes from the FACTS. If the FACTS do not say it, leave it out.
+- The present may be described with things everybody knows, without numbers.
+- POINT gives the round to one name or to BOTH.
+- The last round has no POINT and ends with one thing that never changed.
+- 3 to 14 words per sentence. Write years and numbers as digits.
+- If people suffered, joke about the method, never about the people.
+"""
+example = """
+title: The Alarm Clock Was a Person
+about: Before alarm clocks were cheap, people paid somebody to knock on the window. We compare one morning then and now.
+tags: history, then and now, alarm clock, funny history, jobs, victorian, facts, comparison
+thumb: PEA|SHOOTER
+who: THEN = knocker|NOW = young woman
+---
+[city era=victorian / bedroom] Waking up
+NARRATOR: Once, your alarm clock was a person.
+THEN (smug): I knock on the window with a long stick.
+NOW (tired): Mine plays a harp until I hate harps.
+POINT: THEN
+"""

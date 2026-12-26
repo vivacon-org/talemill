@@ -1,0 +1,86 @@
+# Shared by all stories: orders of the parts, hosts, places and sentences that fit
+# everywhere. " / " parts the ways to say something, "@name" takes one of a list below,
+# "{...}" is filled in from the experiment, "^" is the moment in the picture. No digits
+# here: every number has to come from an experiment.
+plan = [
+  "ask guess run why twist twist close",
+  "ask run why twist aside twist close",
+  "ask guess run twist aside why twist close",
+  "tell run why twist aside twist close",
+  "tell guess run why twist twist close",
+  "tell run why aside twist twist close",
+  "bet run why twist aside twist close",
+  "bet run twist why aside twist close",
+  "ask run twist why aside twist close",
+]
+
+[pool]
+hosts = ["you", "scientist", "engineer", "clerk", "worker", "housewife", "farmer", "captain", "customer", "minister", "scientist, clerk", "you, scientist", "engineer, worker"]
+sets = ["lab", "city", "park", "living", "kitchen", "office", "road", "farm", "cafe", "class", "desk", "dark"]
+
+guess = [
+  "Take a guess before you look.",
+  "Say a number out loud. Nobody is listening.",
+  "Your guess goes in the comments. No cheating.",
+  "Most people get this one wrong. So did we.",
+  "Pause here if you want to be proud later.",
+  "Your gut has an answer. Your gut is usually wrong.",
+  "Ask somebody next to you. Then feel smarter in a moment.",
+  "Pick a side now. You cannot change it afterwards.",
+  "Lock in your answer. We will wait. Not long, though.",
+  "Think of a number. Now throw that number away.",
+  "Bet something small. A cookie, maybe.",
+  "Go on, guess. It costs nothing to be wrong here.",
+  "Your physics teacher is watching. No pressure.",
+  "Hold that thought. It will be embarrassing in a moment.",
+  "Too fast, too slow, or just right?",
+  "Raise your hand if you are sure. Now lower it.",
+  "Whatever you think, write it down first.",
+  "Your answer, please. The dog may help.",
+]
+answer = [
+  "Here is what really happens.",
+  "The computer did not guess. It counted.",
+  "Let us run it.",
+  "No opinions now. Only numbers.",
+  "We worked it out step by tiny step.",
+  "Three, two, one.",
+  "Hold on to your hat.",
+  "Time for the truth.",
+  "This is where the fun begins.",
+  "The numbers are in.",
+  "Ready? It is already too late to stop it.",
+  "Physics does not care about our bet.",
+  "Watch the clock in the corner.",
+  "Nobody gets hurt. It is a drawing with good math.",
+]
+again = [
+  "Now change one single thing.",
+  "Same experiment. One small change.",
+  "Now we make it worse.",
+  "Let us move one thing.",
+  "But we are not done yet.",
+  "Of course we did not stop there.",
+  "One more run, with a twist.",
+  "Back to the start, with one difference.",
+  "Now for the part nobody asked for.",
+  "Change the rules a little, and look again.",
+  "We had time left, so we tried something else.",
+  "Curiosity is a problem. We ran it again.",
+  "What if one thing were different?",
+  "Round two.",
+  "And then somebody had another idea.",
+  "This could have been the end. It was not.",
+  "Next question.",
+  "Hold on. There is more.",
+]
+wow = [
+  "Read that again.",
+  "Yes, really.",
+  "That is not a typo.",
+  "We checked twice.",
+  "Nobody expected that.",
+  "Let that sink in.",
+  "The math does not blink.",
+  "That feels illegal.",
+]

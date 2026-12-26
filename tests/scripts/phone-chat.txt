@@ -1,0 +1,16 @@
+title: Mom Found the Voice Button
+about: Mom has a new phone and one question.
+tags: test
+thumb: MOM|IS TYPING
+who: MOM = old woman|DAN = young man
+---
+[chat]
+MOM (calm): Hello Dan this is your mother.
+DAN (tired): I know, Mom. It says Mom.
+MOM (shocked): It says that to everyone?
+DAN (tired): Only to me.
+MOM (suspicious): Then who is Dan's phone?
+
+[kitchen]
+NARRATOR: She has had this phone for one hour.
+DAN (worried): I should not have shown her the camera.

@@ -1,0 +1,4 @@
+kind = "chat"
+seconds = [12, 40]
+shows = ["It says that to everyone?"]
+pictures = [6]

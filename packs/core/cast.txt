@@ -1,0 +1,91 @@
+# Shared characters. Any script can use these names; its own 'cast:' wins.
+major = person wear=military top=khaki hat=slouch beard=mustache medals voice=am_onyx
+soldier = person wear=military top=khaki hat=helmet voice=bm_george
+soldier2 = person wear=military top=khaki hat=helmet skin=3 hair=black beard=stubble voice=am_fenrir
+farmer = person wear=vest top=brown hat=slouch beard=full hair=ginger voice=bm_fable
+farmer2 = person wear=apron top=teal hat=bonnet style=bun hair=brown voice=bf_emma
+minister = person wear=suit top=navy hat=tophat beard=handlebar hair=gray fat=1.25 voice=am_puck
+clerk = person wear=suit top=gray glasses style=side hair=brown voice=am_michael
+scientist = person wear=lab top=white style=wild hair=white glasses voice=am_onyx
+scientist2 = person wear=lab top=white style=bun hair=black skin=4 voice=bf_isabella
+doctor = person wear=lab top=white hair=black skin=3 mask voice=bm_george
+spy = person wear=suit top=black hat=fedora glasses voice=am_fenrir
+agent = person wear=suit top=gray hat=fedora beard=mustache skin=2 voice=bm_fable
+general = person wear=military top=green hat=officer medals beard=mustache hair=gray fat=1.2 voice=am_puck
+king = person wear=robe top=red hat=crown beard=full hair=orange fat=1.5 voice=am_michael
+groom = person wear=tudor top=purple hat=tudorcap style=bowl hair=brown voice=am_onyx
+queen = person wear=dress top=green hat=crown hair=orange style=long voice=af_sarah
+noble = person wear=tudor top=teal hat=tudorcap beard=goatee voice=bm_george
+knocker = person wear=peasant top=gray hat=cap beard=full hair=gray voice=am_fenrir
+knockerw = person wear=dress top=gray hat=bonnet hair=gray style=bun voice=af_bella
+worker = person wear=vest top=brown hat=cap beard=stubble voice=bm_fable
+sleeper = person wear=plain top=cream hat=nightcap beard=stubble voice=am_puck
+you = person wear=hoodie top=teal style=short hair=brown voice=am_michael
+romanyou = person wear=tunic top=teal style=short hair=brown voice=am_onyx
+senator = person wear=toga top=cream hat=laurel hair=gray fat=1.2 voice=bm_george
+baker = person wear=tunic top=brown style=bald beard=full hair=black skin=2 voice=am_fenrir
+legion = person wear=tunic top=red hat=roman voice=bm_fable
+pirateyou = person wear=stripes top=teal style=short hair=brown voice=am_puck
+captain = person wear=suit top=red hat=pirate beard=full hair=black voice=am_michael
+pirate1 = person wear=vest top=brown hat=bandana patch beard=stubble voice=am_onyx
+pirate2 = person wear=stripes top=red hat=bandana skin=4 beard=goatee hair=black voice=bm_george
+engineer = person wear=suit top=brown style=side hair=black glasses voice=am_fenrir
+engineer2 = person wear=suit top=gray hair=gray style=thin beard=mustache voice=bm_fable
+salesman = person wear=suit top=red hat=bowler beard=handlebar voice=am_puck
+customer = person wear=dress top=yellow style=curly hair=black skin=4 voice=bf_emma
+governor = person wear=suit top=white hat=pith beard=mustache hair=gray medals voice=am_michael
+catcher = person wear=tunic top=blue hat=conical skin=2 hair=black shorts voice=am_onyx
+catcher2 = person wear=tunic top=brown hat=conical skin=2 hair=black shorts voice=bm_george
+police = person wear=military top=navy hat=officer voice=am_fenrir
+gangster = person wear=suit top=black hat=fedora beard=stubble voice=bm_fable
+housewife = person wear=apron top=pink style=curly hair=ginger voice=bf_isabella
+dentist = person wear=lab top=white beard=mustache hair=gray style=side glasses voice=am_puck
+president = person wear=suit top=navy hair=gray style=side glasses voice=am_michael
+runner = person wear=tank top=blue shorts legs=white num=20 voice=am_onyx
+hicks = person wear=tank top=white shorts legs=blue num=20 beard=mustache voice=bm_george
+lorz = person wear=tank top=green shorts legs=white num=31 hair=ginger voice=am_fenrir
+postman = person wear=plain top=cream legs=black shorts hat=cap skin=2 beard=mustache hair=black num=3 voice=bm_fable
+official = person wear=suit top=brown hat=bowler beard=handlebar hair=gray voice=am_puck
+
+# People of today, for talks and comparisons
+mia = person wear=hoodie top=pink style=long hair=brown legs=navy skin=0 voice=af_heart
+zoe = person wear=dress top=yellow trim=ffe9b8 style=curly hair=black skin=4 voice=af_bella
+nora = person wear=stripes top=green style=bun hair=ginger glasses skin=0 voice=bf_emma
+ruby = person wear=plain top=red style=wavy hair=black skin=2 voice=af_sarah
+leo = person wear=hoodie top=blue style=short hair=brown skin=1 voice=am_puck
+dan = person wear=plain top=orange style=side hair=black skin=3 beard=stubble legs=navy voice=am_fenrir
+theo = person wear=stripes top=navy style=curly hair=ginger glasses skin=0 voice=bm_george
+max = person wear=vest top=green style=slick hair=black skin=2 voice=am_onyx
+grandma = person wear=dress top=purple style=bun hair=gray glasses skin=0 voice=bf_isabella
+grandpa = person wear=vest top=brown style=thin hair=white glasses beard=mustache skin=1 voice=bm_fable
+boss = person wear=suit top=black style=slick hair=gray skin=1 voice=am_onyx
+waiter = person wear=suit top=white style=side hair=black skin=2 beard=mustache voice=bm_george
+
+# For stories about songs, games, sport and old towns
+matrona = person wear=toga top=e7b1a0 hair=brown style=bun voice=bf_emma
+tutor = person wear=toga top=teal hair=gray style=thin beard=full voice=bm_george
+emperor = person wear=toga top=purple hat=laurel hair=gray style=thin fat=1.3 voice=bm_george
+prince = person wear=toga top=cream hat=laurel hair=brown style=curly voice=am_puck
+washer = person wear=tunic top=teal style=short hair=black skin=2 shorts voice=am_michael
+piper = person wear=tudor top=red trim=f2c14e hat=tudorcap style=long hair=brown voice=am_fenrir
+mayor = person wear=robe top=green hat=tudorcap beard=full hair=gray fat=1.4 voice=bm_fable
+townsman = person wear=peasant top=brown hat=cap beard=stubble voice=am_onyx
+mother = person wear=dress top=blue hat=bonnet hair=brown voice=bf_emma
+teacher = person wear=dress top=teal style=bun hair=brown glasses voice=bf_isabella
+composer = person wear=dress top=red style=bun hair=black voice=af_sarah
+coder = person wear=stripes top=orange style=curly hair=brown beard=mustache glasses voice=am_michael
+gamer = person wear=plain top=yellow style=bowl hair=brown voice=am_puck
+judge = person wear=robe top=black hair=white style=curly glasses voice=bm_george
+striker = person wear=tank top=yellow shorts legs=blue num=6 style=bald skin=3 voice=am_onyx
+keeper = person wear=tank top=green shorts legs=black num=1 style=short hair=brown voice=am_fenrir
+
+# For stories about old jobs
+skipper = person wear=suit top=navy hat=officer beard=full hair=gray voice=bm_fable
+ratcatcher = person wear=suit top=green hat=tophat beard=full hair=black voice=am_puck
+operator = person wear=dress top=purple style=bun hair=brown voice=af_heart
+prankster = person wear=vest top=orange hat=cap hair=ginger voice=am_puck
+rower = person wear=dress top=navy style=long hair=brown voice=af_sarah
+astronomer = person wear=dress top=teal style=bun hair=black glasses voice=bf_isabella
+
+# A friend that can come back in every video of a channel: always the same, in every style
+fuzzle = person wear=creature top=3fa7a0 trim=f6e3c0 hair=1f5a58 style=bald voice=am_puck

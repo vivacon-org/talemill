@@ -1,0 +1,112 @@
+normal = { on = "earth" }
+sources = ["Pendulum wave", "Pendulum"]
+# one of these words, or a name or number, stands in the first sentence
+hook = "balls pendulums"
+title = ["{n} pendulums that dance", "Nobody taught them this dance", "The dance that ends where it began", "{lap} of pure order"]
+about = [
+  "{n} pendulums, each a little shorter than the last. Let go of them together, and they make waves, fall apart, and find each other again after {lap}.",
+  "No motor and no trick: a row of pendulums with the right lengths dances for {lap} and then starts from the beginning.",
+]
+tags = "pendulum wave, physics, pattern, satisfying, math, waves, simulation, science"
+thumb = ["WHO TAUGHT|THEM THIS?", "{n} BALLS|ONE DANCE", "WAIT FOR|THE END"]
+
+[[part]]
+kind = "ask"
+text = """
+[sim {main} until=12]
+Who taught these balls to dance? / Can {n} balls keep a secret? / How do {n} balls make a wave without water?
+^Nobody pulls a string. There is no motor. / No computer moves them. Well, only in this drawing.
+We only let go of them. / They were released together. That is all.
+"""
+[[part]]
+kind = "tell"
+text = """
+[sim {main} until=20]
+In a moment, these {n} pendulums will look like a total mess. / These {n} balls look like they have lost the plan.
+^They have not. Wait {lap}. / After {lap} every one of them is back in line.
+Every ball knows its job. / And nobody gives a sign.
+"""
+[[part]]
+kind = "bet"
+text = """
+[{set}] {host}
+Take {n} balls on strings, and let go. / You hang {n} balls next to each other.
+Every string is a little shorter than the one before. / No two strings have the same length.
+Will they ever swing together again? / Do they ever meet again, all at once?
+@guess
+"""
+[[part]]
+kind = "guess"
+text = """
+[{set}] {host}
+A pendulum has one habit. It never changes its rhythm. / A long string swings slowly, a short one swings fast.
+Heavy or light does not matter. Only the length counts. / The weight means nothing to it. Only the string.
+@guess
+"""
+[[part]]
+kind = "run"
+text = """
+[sim {main}]
+@answer
+First they make a snake. / At the start it is a lazy wave.
+Then two groups, one here and one there. / Halfway, every second ball swings against the others.
+Then chaos. Or so it seems. / It falls apart, and you feel sorry for them.
+^After {lap} they stand in one line again. / And then, at {lap}, order. Everybody is home.
+"""
+[[part]]
+kind = "why"
+text = """
+[{set}] {host}
+The secret is the length of the strings. / Somebody worked out every string.
+In {lap} the longest swings {least} times. / The longest one does {least} swings in {lap}.
+The next one does exactly one more, and so on. / Its neighbor does one more. Then one more again.
+The shortest does {most}. So all of them finish together. / All are whole numbers, so all of them end at the same moment.
+"""
+[[part]]
+kind = "twist"
+when = "on=earth"
+runs = { m = "wave on=moon" }
+text = """
+[sim {m}]
+@again
+Take the whole thing to the Moon. / Up on the Moon, a pendulum gets lazy.
+The pull is weak, so every swing takes its time. / Everything swings slower there.
+^But the dance is the same. It only takes {m:lap}. / Same steps, slower music: {m:lap}.
+"""
+[[part]]
+kind = "twist"
+when = "on=earth"
+text = """
+[sim {main} until=30]
+Look at the middle of the dance, after {half}. / Stop at {half}, half of the way.
+^Every second ball is on the other side. / Two lines, one left and one right.
+Nobody told them to pick partners. / It looks like a dance at school. Two groups, nobody talks.
+"""
+[[part]]
+kind = "twist"
+when = "on!=earth"
+runs = { e = "wave on=earth" }
+text = """
+[sim {e}]
+@again
+Bring the same balls home to Earth. / The same strings, at home on Earth.
+Here everything pulls harder, so everybody hurries. / Suddenly they are all awake.
+Gravity sets the pace, and the strings only follow. / Same dance, but somebody turned the music up.
+Look how nervous they are now. / Blink, and you miss half of it.
+^It is over after {e:lap}. / {e:lap}, and they stand in line.
+"""
+[[part]]
+kind = "aside"
+text = """
+[{set}] {host}
+You can build this with string and nuts from the garage. / A wooden bar, some string, and a free Sunday is enough.
+Measure well. One wrong string, and it is only a mess. / If one string is wrong, everybody sees which one.
+{longest} for the longest one is enough. / The longest string is only {longest}.
+"""
+[[part]]
+kind = "close"
+text = """
+[{set}] {host}
+{lap} of chaos, and then everybody is on time. / So a mess can be a plan that is not finished.
+Try that with a family dinner. / My calendar has never managed that. / That is better than any train company.
+"""

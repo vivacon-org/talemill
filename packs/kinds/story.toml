@@ -1,0 +1,68 @@
+name = "Told story"
+about = "One storyteller, a true story, and people who act it out."
+good_for = "history, strange facts, how things work"
+play = "story"
+facts = "needed"
+words = [150,250]
+scenes = [6,12]
+hint = "For example: the war that Australia lost against birds"
+pay = "True stories with a point of view are what the platforms want. Use a new story and a new twist every time."
+shapes = ["straight", "backwards", "riddle", "two-sides", "one-day", "one-thing", "recipe", "trial", "myth", "numbers", "witness", "then-today"]
+topics = [
+    "Emu War",
+    "Pigeon photography",
+    "Great Stink",
+    "Dancing plague of 1518",
+    "Cadaver Synod",
+    "London Beer Flood",
+]
+rules = """
+Write the narration for one video. Answer with exactly this format and nothing else:
+
+title: <under 45 characters, makes people curious, true>
+about: <two sentences for the video description>
+tags: <8 tags, separated by commas>
+thumb: <2 to 4 words>|<1 to 3 words>
+---
+[place] who, who
+Sentences of scene 1.
+
+[place] who
+Sentences of scene 2.
+
+Rules:
+- 8 to 10 scenes with a blank line between them. 170 to 220 words in total.
+- place is one of: office, lab, palace, bedroom, kitchen, shop, restaurant, classroom, thermae (a Roman bath), hotel, living, bath, farm, city, sea, reef (under water), shore (a lighthouse), marsh (a swamp or river bank), deck (of a ship), sky, cave, sewer, park, outback, road, stadium, tech (inside a machine, only for electronics), dark (a spotlight, for secrets), desk (papers and letters).
+- who is one or two of: you, king, queen, soldier, general, farmer, scientist, doctor, engineer, clerk, minister, agent, police, worker, housewife, customer, salesman, captain, president, baker, judge, emu, rat, cat, bat, dog, pigeon.
+- Scene 1 is the hook: one surprising sentence of at most 12 words, then one short sentence that makes it stranger.
+- Then tell it in the shape that you choose under HOW TO TELL THIS ONE.
+- One or two scenes may show a real old photograph, painting or print: write [photo: 2 to 4 search words] as the place, for example [photo: Ida Lewis 1869]. Only when such a picture surely exists and the sentences are about exactly this person or thing.
+- Show it. In at least every second sentence somebody does something with a thing that can be drawn: steals a crown, opens a box, carries a barrel, writes a letter, throws a fish, runs away. Instead of "The plan was a failure" write "The barrel rolls into the river".
+- Never the same place twice in a row, and never the same people in more than 3 scenes.
+- If people died, joke about the plan or the officials, never about the victims. No blood, no wounds, and no death in the title.
+- Text in stars is only shown, not spoken: the spoken sentence after it must be complete without it.
+- 5 to 12 words per sentence. One idea per sentence. Active verbs. No semicolons.
+- Write years and numbers as digits: 1932, 20,000, $20 million.
+- Put the strongest 2 to 4 words of some scenes in stars and capitals, before the sentence they belong to, like *THE BIRDS WON*. At most 4 times in the video.
+"""
+example = """
+title: The War Australia Lost to Birds
+about: In 1932 Australia sent soldiers with machine guns to fight 20,000 emus. It did not go well for the soldiers.
+tags: history, funny history, emu war, australia, 1932, weird history, animals, military
+thumb: WE LOST|TO BIRDS
+---
+[outback] emu, general
+In 1932, Australia went to war with birds. *THE BIRDS WON* The birds won.
+
+[farm] farmer
+20,000 emus had marched into Western Australia, and they were eating the wheat. The farmers were mostly retired soldiers. So they asked the government for something reasonable. Machine guns.
+
+[office] minister, general
+The government said yes. They sent Major Meredith, two guns, and 10,000 bullets. They even sent a cameraman. That is how sure they were.
+
+[farm] general, emu
+Day one. Fifty emus. The birds split up and run in every direction. Nobody can aim at every direction.
+
+[road] soldier, emu
+Plan B: put the gun on a truck. The truck can't catch the birds. And the ride is so rough that nobody fires a single shot.
+"""

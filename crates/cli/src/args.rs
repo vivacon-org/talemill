@@ -1,0 +1,165 @@
+//! What can be typed after "studio".
+use clap::{Parser, Subcommand};
+use std::path::PathBuf;
+
+#[derive(Parser)]
+#[command(about = "Turns a script into a finished video")]
+pub struct Cli {
+    #[command(subcommand)]
+    pub cmd: Cmd,
+}
+
+#[derive(Subcommand)]
+pub enum Cmd {
+    /// Open the studio in the browser
+    Serve {
+        /// Address and port; anything but this computer needs STUDIO_PASSWORD
+        #[arg(long, default_value = "127.0.0.1:4100")]
+        listen: std::net::SocketAddr,
+        /// Show it in the browser
+        #[arg(long)]
+        open: bool,
+    },
+    /// Get the voice, the models and the music (once; about 8 GB, 1 GB without the writer)
+    Setup {
+        /// Skip the AI model that writes stories
+        #[arg(long)]
+        no_writer: bool,
+    },
+    /// Write a script about a topic with the local AI model and Wikipedia
+    Write {
+        topic: String,
+        /// Folder in channels/
+        #[arg(long)]
+        channel: String,
+        /// How many times the model may correct itself
+        #[arg(long, default_value_t = 3)]
+        rounds: usize,
+        /// Another kind of video than the channel makes (packs/kinds)
+        #[arg(long)]
+        kind: Option<String>,
+    },
+    /// Turn plain narration (.txt) into a staged script (.vs) next to it, without AI
+    Stage {
+        texts: Vec<PathBuf>,
+        /// The kind of video (packs/kinds)
+        #[arg(long, default_value = "story")]
+        kind: String,
+    },
+    /// Check scripts for mistakes, without making anything
+    Lint { scripts: Vec<PathBuf> },
+    /// Correct the plan of scripts with code, without AI: more life, words that cover no face
+    Improve {
+        scripts: Vec<PathBuf>,
+        /// Only say what would change
+        #[arg(long)]
+        look: bool,
+    },
+    /// Make the finished videos: sound, picture, captions, thumbnails, report
+    Build {
+        scripts: Vec<PathBuf>,
+        /// Only 9:16
+        #[arg(long)]
+        tall: bool,
+        /// Only 16:9
+        #[arg(long)]
+        wide: bool,
+        /// Half size, for a quick look
+        #[arg(long)]
+        draft: bool,
+    },
+    /// Only captions, thumbnails and upload text, without the video
+    Package { scripts: Vec<PathBuf> },
+    /// Translate the subtitles and make the files for YouTube
+    Subtitles {
+        scripts: Vec<PathBuf>,
+        /// Languages: es,pt,hi,id,vi,de,fr,ja,ko,ar,ru,zh,it,tr,pl,nl,uk,th
+        #[arg(long, value_delimiter = ',', required = true)]
+        to: Vec<String>,
+        /// Also make the tall video with these words in the picture
+        #[arg(long)]
+        video: bool,
+    },
+    /// One picture with frames of the video side by side
+    Sheet {
+        script: PathBuf,
+        #[arg(long)]
+        wide: bool,
+        /// Seconds between frames
+        #[arg(long, default_value_t = 2.0)]
+        every: f32,
+        /// Or exact times: 1.5,3,8.2
+        #[arg(long)]
+        at: Option<String>,
+        #[arg(long, default_value_t = 0.0)]
+        from: f32,
+        #[arg(long, default_value_t = 9999.0)]
+        to: f32,
+        #[arg(long, default_value_t = 8)]
+        cols: usize,
+        #[arg(long, default_value_t = 0.22)]
+        scale: f32,
+        /// Another style than the script asks for
+        #[arg(long)]
+        style: Option<String>,
+        #[arg(long, default_value = "sheet.jpg")]
+        out: PathBuf,
+    },
+    /// Time the drawing alone, without encoding
+    Speed { script: PathBuf },
+    /// What makes a video slow? Times every step of a script, nothing is kept
+    Profile {
+        script: PathBuf,
+        /// Seconds of the video to draw
+        #[arg(long, default_value_t = 10.0)]
+        secs: f32,
+    },
+    /// Let several writers write the same story and compare time and mistakes
+    Bench {
+        /// Exact name of a Wikipedia article, so that all get the same facts
+        topic: String,
+        /// ollama:<model>, claude:<model>, server:<model>; more than one is possible
+        #[arg(long = "with", required = true)]
+        writers: Vec<String>,
+        #[arg(long, default_value = "weird-history")]
+        channel: String,
+        /// Folder for the stories and the numbers
+        #[arg(long, default_value = "output/bench")]
+        out: PathBuf,
+    },
+    /// Measure finished videos again
+    Check {
+        scripts: Vec<PathBuf>,
+        /// Before rendering: script, pace and picture only, and only the findings
+        #[arg(long)]
+        fast: bool,
+    },
+    /// Does a channel look like a factory? What comes again and again in its last videos
+    Variety {
+        /// Folder in channels/; all of them without it
+        channel: Option<String>,
+    },
+    /// What the next video could be about: strange true things that people collected
+    Ideas {
+        /// Folder in channels/
+        channel: String,
+    },
+    /// Is it boring? Somebody who does not know the story hears it and says where they would leave
+    Watch {
+        #[arg(required = true)]
+        scripts: Vec<PathBuf>,
+        /// Test the viewer instead: hides dull sentences in these stories and looks whether they are found
+        #[arg(long)]
+        prove: bool,
+    },
+    /// Prove the videos of tests/cases with code, without an AI (docs/TESTING.md)
+    Test {
+        /// Only the cases with these words in their name
+        only: Vec<String>,
+        /// Take the pictures of today as the right ones
+        #[arg(long)]
+        accept: bool,
+    },
+    /// List every actor, prop, background and sound a script can use
+    Vocab { filter: Option<String> },
+}

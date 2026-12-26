@@ -1,0 +1,3 @@
+# The moving drawings, worked out from real numbers.
+seconds = [40, 120]
+pictures = [2, 7, 12, 17, "22 wide", 27, 32, 37, 42, 47, 52, 55]

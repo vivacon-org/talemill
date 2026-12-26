@@ -1,0 +1,146 @@
+sources = ["Projectile motion", "Drag (physics)", "Aroldis Chapman"]
+normal = { what = "baseball", on = "earth" }
+# one of these words, or a name or number, stands in the first sentence
+hook = "throw"
+title = [
+  "Throw {a} {on}",
+  "{a} that flies {far}",
+  "How far can you throw {on}?",
+  "The longest throw {on}",
+  "{the} that would not land",
+]
+about = [
+  "We throw {a} {on} as hard as the fastest pitch ever measured, and work out where it lands. The simulation knows the pull of the ground and the air.",
+  "How far does {a} fly {on}? Real weight, real size, real gravity, and the speed of the fastest pitch ever thrown.",
+]
+tags = "physics, what if, throw, gravity, {short}, {world}, simulation, sport, science"
+thumb = ["{far|brief}|ONE THROW", "HOW FAR?|{on}", "{far|brief}|{on}"]
+
+[[part]]
+kind = "ask"
+text = """
+[sim {main} slow=0]
+How far can you throw {a} {on}? / What happens if you throw {a} {on}? / One good throw {on}. Where does {the} land?
+We borrow the best arm in the world for this. / Your own arm stays at home today.
+^Bring a map. / You will need better shoes to get it back. / That is a long walk.
+"""
+[[part]]
+kind = "tell"
+text = """
+[sim {main}]
+{the} left the hand {time} ago. / {time}. That is how long {the} is in the air.
+^It lands {far} away. / And it comes down after {far}. / {far}. One throw.
+Nobody can catch that. / The dog has given up. / The rules of the game do not cover this.
+"""
+[[part]]
+kind = "bet"
+text = """
+[{set}] {host}
+Everybody has a friend who can throw {a} really far. / Somebody at the barbecue says: I can throw {a} farther than you.
+Fine. We test that {on}. / Then let us see that, {on}.
+@guess
+"""
+[[part]]
+kind = "guess"
+text = """
+[{set}] {host}
+We throw at {start}. That is a record pitch. / The start is {start}, as fast as the best pitch ever.
+The angle is {angle}, because we did our homework. / Up it goes, at {angle}.
+@guess
+"""
+[[part]]
+kind = "run"
+text = """
+[sim {main}]
+@answer
+It leaves the hand at {start}. / Off it goes, at {start}.
+The highest point is {high} up. / It climbs to {high} before it changes its mind.
+? {joke}
+^It lands {far} away, after {time}. / {time} later it comes down, {far} from here. / Touchdown at {far}, after {time}.
+"""
+[[part]]
+kind = "why"
+when = "!air"
+text = """
+[{set}] {host}
+Two things end a throw: the pull, and the air. / A throw always loses against two enemies.
+Here the pull is weak, and the air is missing. / One is weak here. The other did not come.
+So nothing slows it down on the way. It only bends. / That leaves a perfect curve, and a very long one.
+"""
+[[part]]
+kind = "why"
+when = "air"
+text = """
+[{set}] {host}
+A throw is a fall that also goes sideways. / The moment it leaves the hand, it is already falling.
+The pull bends the path down. The air eats the speed. / Gravity takes the height, and the air takes the distance.
+It starts at {start} and lands at only {speed}. / From {start}, only {speed} are left at the end.
+"""
+[[part]]
+kind = "twist"
+when = "on!=earth"
+runs = { e = "throw what={what} on=earth|{on}" }
+text = """
+[sim {e} rest=1]
+@again
+Now the same throw on Earth, side by side. / Same arm, same {short}. On top is Earth.
+Here at home it gets only {e:far}. / On Earth it is over after {e:far}.
+^That is {e:b.far/e:far} less. / The other one flies {e:b.far/e:far} as far. / The far one wins by {e:b.far-e:far}.
+We blame the air, and we are right. / So it was never your arm.
+"""
+[[part]]
+kind = "twist"
+when = "on=earth"
+runs = { m = "throw what={what} on=earth|moon" }
+text = """
+[sim {m} rest=1]
+@again
+The same throw on the Moon, just below. / Below, we do it again on the Moon.
+Weak pull, no air, no mercy. / Up there nothing gets in the way.
+^There it lands after {m:b.far}. / {m:b.far}. The outfield is in another county.
+That is {m:b.far/m:far} as far. / {m:b.far/m:far} as far, with the same arm.
+"""
+[[part]]
+kind = "twist"
+when = "air & #n:far > 1.3*#far"
+runs = { n = "throw what={what} on={on} air=0" }
+text = """
+[sim {n}]
+@again
+Switch the air off, but keep the gravity. / Now the same throw without any air.
+^It lands after {n:far}. / {n:far}, instead of {far}.
+The air had been stealing {n:far-far} from you. / So the air costs you {n:far-far}. Every throw.
+"""
+[[part]]
+kind = "twist"
+when = "on!=mars"
+runs = { r = "throw what={what} on=mars" }
+text = """
+[sim {r}]
+@again
+Next stop, Mars. / Now stand on Mars and throw again.
+The pull is weaker there, and the air is a joke. / Mars has a little air. It is mostly for decoration.
+^It lands {r:far} away. / {r:far}, over red dust.
+"""
+[[part]]
+kind = "aside"
+text = """
+[{set}] {host}
+@wow
+{joke}
+Somebody has to walk there and get it. / The way back is not included.
+"""
+[[part]]
+kind = "close"
+text = """
+[{set}] {host}
+So {on}, a good throw goes {far}. / The answer is {far}, and nobody can check it.
+{punch}
+"""
+[[part]]
+kind = "close"
+text = """
+[{set}] {host}
+{far}, with one arm and no air conditioning. / If you want to be good at sports, move. / You are not bad at throwing. You live on the wrong world.
+{punch}
+"""

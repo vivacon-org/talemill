@@ -1,0 +1,123 @@
+sources = ["Gravity train", "Earth", "Kola Superdeep Borehole"]
+normal = { on = "earth" }
+# one of these words, or a name or number, stands in the first sentence
+hook = "hole"
+title = ["Jump into a hole through {world}", "{time} to the other side", "The fastest way is down", "A tunnel through {world}", "Fall through the whole planet"]
+about = [
+  "Dig a tunnel straight through {world}, pump out the air, and jump. How long does the trip take, and where do you come out? Calculated for even rock and no air.",
+  "No engine, no ticket: gravity takes you through {world} in {time}. The simulation assumes a tunnel without air and rock that is the same everywhere.",
+]
+tags = "gravity, earth, tunnel, gravity train, physics, what if, travel, simulation, science"
+thumb = ["{time|brief}|NO ENGINE", "JUMP IN|{speed|brief}", "HOLE THROUGH|{world}"]
+
+[[part]]
+kind = "ask"
+text = """
+[sim {main}]
+What if you jump into a hole through {world}? / You dig a hole through {world}, and you jump. What now? / How long does it take to fall through {world}?
+^You do not stop in the middle. / In the middle you are too fast to stop. / The middle comes and goes before you can wave.
+Pack light. There is no food on board. / Please keep your arms inside the planet.
+"""
+[[part]]
+kind = "tell"
+text = """
+[sim {main}]
+{time}, no engine, no fuel. / This trip through {world} needs no engine at all.
+^At the middle you do {speed}. / {speed}, and nobody pushes.
+And the seat is only you, falling. / You just stepped into a hole.
+"""
+[[part]]
+kind = "bet"
+text = """
+[{set}] {host}
+Every child on a beach has started this hole. / You once dug a hole to the other side of {world}. Almost.
+Imagine that you finished it. / Let us say that somebody finished the job.
+You jump in. Do you come out? / Does the other side ever see you?
+@guess
+"""
+[[part]]
+kind = "guess"
+text = """
+[{set}] {host}
+From one side to the other it is {long}. / The tunnel is {long} long.
+An airliner needs most of a day for the way around. / Normal people take a plane and two bad movies.
+@guess
+"""
+[[part]]
+kind = "run"
+text = """
+[sim {main}]
+@answer
+First you fall like from any roof. / It starts like a normal, terrible idea.
+Then it gets faster, and it does not stop getting faster. / The walls turn into a line.
+^After {half} you race through the middle, at {speed}. / The center passes at {speed}, after {half}.
+From there the pull slows you down again. / Now you climb, and gravity puts on the brakes.
+You arrive after {time}, and you stop exactly at the edge. / {time}, and you can step out on the other side.
+"""
+[[part]]
+kind = "why"
+text = """
+[{set}] {host}
+In the middle nothing pulls you anywhere. / At the center, all of the planet pulls you in every direction.
+But you are fast, so you simply go on. / Nothing stops you there, so your speed carries you out.
+The way up takes back what the way down gave you. / What you win going down, you pay going up.
+? Miss the exit, and you fall back in. Forever. / Hold on to something, or you go all the way back.
+"""
+[[part]]
+kind = "twist"
+when = "on=earth & to!=paris-tokyo"
+runs = { p = "tunnel to=paris-tokyo" }
+text = """
+[sim {p}]
+@again
+Now a shorter tunnel, from Paris to Tokyo. / Do not go through the middle. Dig from Paris to Tokyo.
+It is only {p:long} long. / That one has only {p:long}.
+^It is slower, only {p:speed} at best. / Here the top speed is {p:speed}.
+And it takes {p:time}. The same as before. / The trip takes {p:time}. Again. Every straight tunnel does.
+"""
+[[part]]
+kind = "twist"
+when = "on=earth"
+runs = { m = "tunnel on=moon" }
+text = """
+[sim {m}]
+@again
+Try the Moon. It is much smaller. / The Moon is small, so it must be quicker. Right?
+^No. It takes {m:time}. / {m:time}. The small one takes longer.
+Less way, but also less pull. / The Moon does not pull hard enough to hurry.
+"""
+[[part]]
+kind = "twist"
+when = "on!=earth"
+runs = { e = "tunnel on=earth" }
+text = """
+[sim {e}]
+@again
+Now the same through the Earth. / And at home, through the Earth?
+^It takes {e:time}, and {e:speed} in the middle. / {e:time}. The middle flies by at {e:speed}.
+Bigger, but it also pulls harder. / More way, more pull.
+"""
+[[part]]
+kind = "twist"
+text = """
+[{set}] {host}
+Now the small print. / There are one or two problems.
+The deepest hole on Earth is not even through the skin. / The deepest hole that people ever drilled is a scratch.
+In the middle it is as hot as the Sun looks. / Farther down, the rock would like to cook you.
+And with air in the tunnel, you never reach the exit. / Also, the air has to go, or you get stuck in the middle.
+"""
+[[part]]
+kind = "aside"
+text = """
+[{set}] {host}
+@wow
+In the age of steam, somebody really planned trains like this. / Serious people have worked out trains that run like this.
+They need no engine, only a very long shovel. / The tickets would be free. The digging would not.
+"""
+[[part]]
+kind = "close"
+text = """
+[{set}] {host}
+{time} to the other side of the world. / So the fastest way is straight down, and then up.
+Your suitcase will still go to another airport. / You will still wait longer for your luggage. / And we still would not be there on time.
+"""

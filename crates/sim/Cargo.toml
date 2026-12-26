@@ -1,0 +1,19 @@
+[package]
+name = "studio-sim"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[dependencies]
+studio-domain.workspace = true
+anyhow.workspace = true
+serde.workspace = true
+toml = "1"
+# sine and friends that give the same bits on every computer (MIT)
+libm = "0.2"
+# bodies that touch each other (Apache-2.0); this feature forbids "parallel" and "simd"
+rapier2d-f64 = { version = "0.36", features = ["enhanced-determinism"] }
+
+[dev-dependencies]
+# a studio made of fakes, to put the stories on stage and to review them
+studio-testkit = { path = "../testkit" }

@@ -1,0 +1,236 @@
+//! What the browser and the server say to each other. Both are built from these
+//! types, so they cannot misunderstand one another.
+use serde::{Deserialize, Serialize};
+pub use studio_domain as domain;
+use studio_domain::channel::{Channel, Idea};
+use studio_domain::earning::Note;
+use studio_domain::kind::Kind;
+use studio_domain::plan::Wish;
+use studio_domain::ports::{Choice, Picture};
+pub use studio_domain::ports::{Field, Part, Plug};
+use studio_domain::script::Script;
+use studio_domain::storyboard::Storyboard;
+use studio_domain::style::Style;
+
+/// Everything there is to choose from; loaded once.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Boot {
+    pub channels: Vec<Channel>,
+    pub styles: Vec<Style>,
+    /// Kinds of video: told story, side by side, conversation...
+    pub kinds: Vec<Kind>,
+    pub voices: Vec<Choice>,
+    pub tunes: Vec<Choice>,
+    pub sounds: Vec<String>,
+    /// Named characters: name -> (kind, arguments).
+    pub cast: std::collections::BTreeMap<String, (String, studio_domain::script::Args)>,
+    /// Drawn things and emoji-like icons.
+    pub things: Vec<String>,
+    pub icons: Vec<String>,
+    /// A writer (local AI) is set up.
+    pub writer: bool,
+    /// Real pictures can be looked for.
+    pub pictures: bool,
+}
+
+/// One video in the list of a channel.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Card {
+    pub slug: String,
+    pub title: String,
+    pub series: String,
+    pub kind: String,
+    pub style: String,
+    /// Finished formats: "tall", "wide".
+    pub ready: Vec<String>,
+    /// Changed after the last finished video.
+    pub stale: bool,
+    pub score: Option<f32>,
+    pub seconds: f32,
+    /// Changes when the picture changes, so the browser loads it again.
+    pub stamp: u64,
+    pub published: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Video {
+    pub card: Card,
+    /// None while it is still being written.
+    pub script: Option<Script>,
+    /// Things a person should check, from the writer.
+    pub warnings: Vec<String>,
+}
+
+/// What the user asks for on the first page.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Order {
+    pub channel: String,
+    /// The idea, or the title of an own story.
+    pub idea: String,
+    /// The user's own words; empty = let the writer write.
+    pub text: String,
+    /// What the user decided while planning.
+    pub wish: Wish,
+    /// The kind of video; empty = the one of the channel.
+    pub kind: String,
+    pub style: String,
+    pub voice: String,
+    pub music: String,
+    pub formats: Vec<String>,
+    /// "short", "quick" or "long" (see domain::length).
+    pub length: String,
+    /// Stop before the video is made, so that the user can look first.
+    pub look_first: bool,
+    /// Set by the server: the file name, and "nothing in it is claimed to be true".
+    pub slug: String,
+    pub fun: bool,
+    /// Set by the server: code tells it, no writer is needed.
+    pub computed: bool,
+}
+
+impl Order {
+    /// Own words are always one short video.
+    pub fn is_long(&self) -> bool {
+        self.length == "long" && self.text.trim().is_empty()
+    }
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Mark {
+    #[default]
+    Waiting,
+    Doing,
+    Done,
+    Failed,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Step {
+    pub name: String,
+    pub mark: Mark,
+    pub note: String,
+    /// How long it took, when it is done.
+    #[serde(default)]
+    pub seconds: f32,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Job {
+    pub id: u64,
+    pub channel: String,
+    pub slug: String,
+    pub title: String,
+    pub steps: Vec<Step>,
+    /// 0-1 inside the step that is being done.
+    pub progress: f32,
+    pub over: bool,
+    pub error: String,
+    /// The story while it is being written.
+    pub text: String,
+    /// The work so far. Less than all steps together when some are done side by side.
+    #[serde(default)]
+    pub seconds: f32,
+}
+
+/// A script with every moment worked out; "key" opens its pictures and sound.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Plan {
+    pub key: String,
+    pub board: Storyboard,
+    /// Mistakes in the script, in plain words.
+    pub mistakes: Vec<String>,
+    /// The finished video is not made from this.
+    pub stale: bool,
+    /// For every scene of the script: how many scenes and words it brings.
+    pub parts: Vec<(usize, usize)>,
+}
+
+/// One line of the quality check.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Finding {
+    pub ok: bool,
+    pub text: String,
+    pub value: String,
+    /// Where to look, in seconds.
+    pub at: Option<f32>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Check {
+    pub score: f32,
+    pub findings: Vec<Finding>,
+    /// What the payment rules of the platforms say about it.
+    #[serde(default)]
+    pub earning: Vec<Note>,
+    /// What the studio corrected by itself before drawing.
+    #[serde(default)]
+    pub improved: Vec<String>,
+}
+
+/// A real picture that is kept in the studio.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Kept {
+    pub file: String,
+    /// Who made it and why it is free.
+    pub credit: String,
+    pub about: Picture,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Rewrite {
+    pub sentence: String,
+    pub how: String,
+    pub around: String,
+}
+
+/// Something under the mouse: name and place in the full-size picture.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Spot {
+    pub id: String,
+    pub x0: f32,
+    pub y0: f32,
+    pub x1: f32,
+    pub y1: f32,
+}
+
+/// A video in another language.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Subtitles {
+    /// As in domain::subtitle::LANGUAGES.
+    pub code: String,
+    pub lines: Vec<SubLine>,
+    /// Lines that are not translated yet.
+    pub open: usize,
+    /// A tall video with these words in the picture is there; "old" = something changed since.
+    pub video: bool,
+    pub old: bool,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct SubLine {
+    /// "title", "about", or empty for what is said.
+    pub what: String,
+    pub en: String,
+    pub to: String,
+    /// The user wrote it.
+    pub own: bool,
+    pub start: f32,
+    /// What the checks found.
+    pub mistakes: Vec<String>,
+}
+
+/// The user's own words for a line.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct NewLine {
+    pub en: String,
+    pub to: String,
+}
+
+/// Who shall do a part, or a new value for a setting.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Choose {
+    pub value: String,
+}
+
+pub type Ideas = Vec<Idea>;

@@ -1,0 +1,228 @@
+# Two or three things fall side by side, or one thing on several worlds.
+sources = ["Equations for a falling body", "Drag (physics)", "Apollo 15"]
+normal = { on = "earth" }
+plan = ["ask guess run why twist aside close", "bet run why twist aside close", "tell guess run why twist aside close", "ask guess run twist why aside close", "bet run aside why twist close"]
+title = [
+  "(!worlds) {a} against {b.a}",
+  "(!worlds) {the} or {b.the}: who lands first?",
+  "(worlds) {a} falls on {world} and {b.world}",
+  "Who falls faster?",
+  "A race straight down",
+  "(worlds) {the} on {world} and {b.world}",
+]
+about = [
+  "(worlds) The same fall from {place}, but not the same world. Who lands first, and how hard? Every number comes from a simulation with real gravity and real air.",
+  "(!worlds) {a} and {b.a} fall from the same height. Who lands first, and why? Every number comes from a simulation with real sizes, weights and air.",
+  "Side by side: the same fall, two results. We worked out the time and the speed for both, with the real gravity and the real air.",
+]
+tags = "physics, what if, gravity, falling, race, {short}, {b.short}, simulation, science"
+thumb = ["{short}|{b.short}", "WHO WINS?|{short}", "{time|brief}|{b.time|brief}"]
+
+[[part]]
+kind = "ask"
+when = "!worlds"
+text = """
+[sim {main} near=1 slow=4]
+{a} and {b.a} fall from {place}. Who lands first? / Drop {a} and {b.a} together. Which one wins? / {the} against {b.the}, straight down. Place your bets.
+(on!=earth) And we do it {on}, to make it interesting. / The place is {world}, so forget what you know.
+^(#b.time > 1.03*#time) One of them is in a hurry. / Only one of them gets there first. / You will want to watch the clocks.
+^(#b.time < 1.03*#time) You will want to watch the clocks. / Do not blink at the end. / Nobody believes it the first time.
+"""
+[[part]]
+kind = "ask"
+when = "worlds"
+text = """
+[sim {main} near=1 slow=4]
+The same {short}, the same height, but different worlds. / {a} falls {on} and {b.on}. / One fall, {on} and {b.on}, side by side.
+^Which one lands first? / Which world is faster? / Who gets to the ground first?
+"""
+[[part]]
+kind = "tell"
+when = "!worlds & #b.time > 1.03*#time"
+text = """
+[sim {main} near=1 slow=4]
+^{the} wins against {b.the}. / {the} is down, and {b.the} is still on the way. / First place goes to {the}.
+{b.the} needs {b.time-time} more. / The difference is {b.time-time}. / {b.time-time} later, {b.the} arrives too.
+You may think the weight decides. It does not. / And no, that is not because of the weight. / The reason is not the one from school.
+"""
+[[part]]
+kind = "bet"
+text = """
+[{set}] {host}
+(!worlds) Two people argue about {a} and {b.a}. / {the} or {b.the}: which one is down first? / There is a bet on {the} against {b.the}.
+(worlds) Where does {a} fall faster, {on} or {b.on}? / Two people argue about {a} {on} and {b.on}.
+This argument is older than elevators. / A long time ago, people really fought about this.
+(!worlds) One says heavy things fall faster. The other says no. / Is it the weight, the size, or just luck?
+(worlds) One says a small world is a soft world. The other wants to see that.
+@guess
+"""
+[[part]]
+kind = "guess"
+when = "!worlds"
+text = """
+[{set}] {host}
+{the} weighs {weight}. {b.the} weighs {b.weight}. / On the scale: {weight} against {b.weight}.
+So the heavy one must win, right? / That looks like an unfair race. / The scale says the race is over already.
+@guess
+"""
+[[part]]
+kind = "guess"
+when = "worlds"
+text = """
+[{set}] {host}
+Same thing, same height, same way down. / Nothing changes but the ground under it.
+Only the pull and the air are different. / But every world pulls in its own way.
+@guess
+"""
+[[part]]
+kind = "run"
+when = "!worlds & #b.time > 1.03*#time"
+text = """
+[sim {main}]
+@answer
+{the} takes the lead. / {the} gets away quickly. / The gap grows with every second.
+? {joke}
+{b.the} is not even trying. / {b.the} takes the scenic route. / {b.the} has all day.
+^{time} against {b.time}. / The clocks say {time} and {b.time}.
+{the} lands at {speed}, {b.the} at {b.speed}. / One hits at {speed}, the other at {b.speed}.
+"""
+[[part]]
+kind = "run"
+when = "!worlds & #time > 1.03*#b.time"
+text = """
+[sim {main}]
+@answer
+{b.the} takes the lead. / {b.the} pulls away at once.
+{the} waves goodbye. / {the} looks at the clouds. / For {the}, this is a holiday.
+? {joke}
+^{b.time} for {b.the}, {time} for {the}. / The clocks stop at {b.time} and {time}.
+One lands at {b.speed}, the other at {speed}. / That is {b.speed} against {speed}.
+"""
+[[part]]
+kind = "run"
+when = "!worlds & #b.time < 1.03*#time & #time < 1.03*#b.time"
+text = """
+[sim {main}]
+@answer
+Look closely. Neither one takes the lead. / They fall side by side, like old friends. / Nobody is winning. That is the strange part.
+? {b.joke}
+^Both land after {time}. Together. / {time}, and both are down at the same moment. / It is a tie, after {time}.
+Same speed, same time, very different weight. / {weight} against {b.weight}, and nobody cares.
+"""
+[[part]]
+kind = "run"
+when = "worlds"
+text = """
+[sim {main}]
+@answer
+Every world has its own pull. / Both start at the same moment. / The start is fair. Nothing else is.
+? {joke}
+^(#b.time > 1.04*#time) {time} {on}, and {b.time} {b.on}. / {on} it takes {time}. {b.on} it takes {b.time}.
+^(#time > 1.04*#b.time) {b.time} {b.on}, and {time} {on}. / {b.on} it takes {b.time}. {on} it takes {time}.
+^(#b.time < 1.04*#time & #time < 1.04*#b.time) {on} and {b.on} it takes {time}. That is pure chance. / Both clocks stop at {time}. Nobody planned that.
+The landing is {speed} {on} and {b.speed} {b.on}. / They hit the ground at {speed} and {b.speed}.
+{b.on}, that is {b.speed|like}. / So {b.on} it is {b.speed|like}.
+(three) And {c.on}? {c.time}, and {c.speed} at the end. / The third one, {c.on}, needs {c.time}.
+"""
+[[part]]
+kind = "why"
+when = "air & !worlds"
+text = """
+[{set}] {host}
+Gravity pulls on everything in the same way. / The pull is fair. The air is not.
+But the air holds back whatever is light and wide. / A light, wide thing has to push a lot of air away. / For something light, air is almost like water.
+So it is not heavy against light. It is small and heavy against wide and light. / Fold a sheet of paper into a ball, and it falls faster too. Same weight.
+That is also the whole secret of a parachute. / Every parachute makes a living from that. / A feather could tell you all about it.
+"""
+[[part]]
+kind = "why"
+when = "!air & !worlds"
+text = """
+[{set}] {host}
+There is no air {on}. Nothing holds anything back. / {on} the sky is black, because there is no air.
+A heavy thing is pulled harder, but it is also harder to move. / More weight means more pull, but also more to get going.
+Both effects cancel out, exactly. Every time. / The two cancel, and everything falls alike.
+So a mountain and a crumb would fall side by side. / Your phone and your house would land together. That is not a tip.
+"""
+[[part]]
+kind = "why"
+when = "worlds"
+text = """
+[{set}] {host}
+The bigger the world, the harder it usually pulls. / Every world pulls with its own strength.
+Where the pull is weak, falling takes its time. / A weak pull makes a slow fall. That is all.
+Then comes the air, which slows down whatever is light. / And air, if there is any, works like a brake.
+"""
+[[part]]
+kind = "twist"
+when = "air & !worlds & on=earth"
+runs = { m = "fall what={what} from={from} on=moon" }
+text = """
+[sim {m}]
+@again
+Now both of them fall on the Moon. / The same race, but on the Moon.
+There is no air up there to help or to hurt. / No wind, no excuses.
+^{m:time}, and both land together. / It is a tie, after {m:time}. / Both touch down after {m:time}, side by side.
+An astronaut really did this with a hammer and a feather. / They tried it for real, on Apollo, with a hammer and a feather.
+"""
+[[part]]
+kind = "twist"
+when = "!air & !worlds"
+runs = { e = "fall what={what} from={from} on=earth" }
+text = """
+[sim {e}]
+@again
+Now the same two on Earth. / Bring both of them home to Earth.
+Here the air wants to join the game. / Suddenly there is air.
+^{e:time} for {the}, {e:b.time} for {b.the}. / {the} needs {e:time}, {b.the} needs {e:b.time}.
+The air turned a tie into a race. / So the difference was never the weight. It was the air.
+We see this every day, so we blame the weight. / That is why the wrong idea lived for so long. / All our lives the air has been cheating, and nobody noticed.
+"""
+[[part]]
+kind = "twist"
+when = "worlds & air"
+runs = { n = "fall what={what} from={from} on={on} air=0" }
+text = """
+[sim {n}]
+@again
+Take all the air away, everywhere. / Now remove the air from every world.
+^Without it, the fall takes {n:time} and {n:b.time}. / The clocks now say {n:time} and {n:b.time}.
+What is left is only the pull of the ground. / Now you see gravity alone, without the air.
+"""
+[[part]]
+kind = "twist"
+when = "worlds & !air"
+pick = { other = ["elephant", "egg", "cow", "feather"] }
+runs = { o = "fall what={other} from={from} on={on}" }
+text = """
+[sim {o}]
+@again
+Take {o:a} instead. Everything else stays. / Now {o:a} takes the trip.
+{o:joke}
+^{o:time} {on}, {o:b.time} {b.on}. / The clocks say {o:time} and {o:b.time}.
+"""
+[[part]]
+kind = "aside"
+text = """
+[{set}] {host}
+One more thing about {the}. / A word about {the}. / But let us talk about {the}.
+{joke}
+Somebody will say that heavy things fall faster. Smile politely. / You can win a coffee with this one. / Try this at dinner with a spoon and a napkin. / Tell this at a party, and see who stays.
+? Your floor may have another opinion. / Pick a soft floor. / Somebody has to say it.
+"""
+[[part]]
+kind = "close"
+when = "!worlds"
+text = """
+[{set}] {host}
+So now you know who wins, and why. / The race is over, and the ground won. / In the end, everybody arrives.
+{punch}
+"""
+[[part]]
+kind = "close"
+when = "worlds"
+text = """
+[{set}] {host}
+{speed} {on}, {b.speed} {b.on}. Choose your planet carefully. / If you must fall, pick the right world. / Same fall, other world, other day in your life.
+{punch}
+"""

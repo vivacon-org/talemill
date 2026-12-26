@@ -1,0 +1,133 @@
+//! A script with everything around it: its channel, its look, its shared characters and its
+//! place on the disk.
+use crate::Studio;
+use crate::store::fnv;
+use anyhow::{Context, Result};
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+use studio_domain::channel::Channel;
+use studio_domain::compile::{LineTiming, compile};
+use studio_domain::lint::{Finding, Level, lint};
+use studio_domain::script::{self, Script};
+use studio_domain::storyboard::Storyboard;
+use studio_domain::style::Style;
+
+/// A script with its place on disk.
+pub struct Episode {
+    pub slug: String,
+    pub channel: Channel,
+    pub style: Style,
+    pub script: Script,
+    pub out: PathBuf,
+}
+
+impl Studio {
+    pub fn open(&self, file: &Path) -> Result<Episode> {
+        let src = std::fs::read_to_string(file).with_context(|| file.display().to_string())?;
+        let script = script::parse(&src).with_context(|| file.display().to_string())?;
+        let slug = file.file_stem().and_then(|s| s.to_str()).unwrap_or("video").to_string();
+        // channels/<channel>/videos/<slug>.vs
+        let channel = file.parent().and_then(Path::parent).and_then(|d| self.read_channel(d).ok()).unwrap_or_default();
+        self.episode(&slug, channel, script)
+    }
+
+    /// Completes a script with what its channel and the packs know.
+    pub fn episode(&self, slug: &str, channel: Channel, mut s: Script) -> Result<Episode> {
+        self.join(&mut s, &channel.id)?;
+        // shared characters; the script's own win
+        for (name, def) in self.shared_cast() {
+            s.cast.entry(name).or_insert(def);
+        }
+        for (k, v) in [("voice", channel.voice.clone()), ("speed", channel.speed.to_string()), ("style", channel.style.clone())] {
+            if s.get(k).is_empty() {
+                s.meta.insert(k.into(), v);
+            }
+        }
+        if channel.show_handle && !channel.handle.is_empty() && !s.meta.contains_key("watermark") {
+            s.meta.insert("watermark".into(), channel.handle.clone());
+        }
+        let style = self.style(s.get("style"));
+        let folder = if channel.id.is_empty() { "misc" } else { &channel.id };
+        let out = self.root.join("output").join(folder).join(slug);
+        Ok(Episode { slug: slug.into(), channel, style, script: s, out })
+    }
+
+    /// Changes when anything changes that can be seen or heard in the video.
+    pub fn fingerprint(&self, e: &Episode) -> String {
+        const ENGINE: u32 = 3;
+        // characters that are not in the video, and settings of a style that
+        // are not used, may change without making the video old
+        let mut s = e.script.clone();
+        let mut used: Vec<String> = s.scenes.iter().flat_map(|x| studio_domain::edit::cues(x).filter_map(|c| if let script::Cue::Enter { kind, .. } = c { Some(kind.clone()) } else { None }).chain(x.lines.iter().map(|l| l.who.clone()))).collect();
+        for _ in 0..4 {
+            let more: Vec<String> = used.iter().filter_map(|k| s.cast.get(k)).map(|x| x.0.clone()).filter(|k| !used.contains(k)).collect();
+            used.extend(more);
+        }
+        s.cast.retain(|k, _| used.contains(k));
+        let all = |s: &Style| serde_json::to_value(s).ok().and_then(|v| v.as_object().cloned()).unwrap_or_default();
+        let normal = all(&Style::default());
+        let look: Vec<String> = all(&e.style).into_iter().filter(|(k, v)| normal.get(k) != Some(v) && !["id", "name", "about", "good_for"].contains(&k.as_str())).map(|(k, v)| format!("{k}={v}")).collect();
+        format!("{:016x}", fnv(&format!("{ENGINE}|{}|{}", script::print(&s), look.join(";"))))
+    }
+
+    /// Two characters talking, to show what a style looks like.
+    pub fn sample(&self, style: &Style) -> Result<Storyboard> {
+        let mut s = script::parse("title: Sample\n---\n== city era=victorian\n@ major#a l face=smug pose=hips; queen#b r face=shock pose=shrug; label#t c.top text=\"THE PLAN\"\nThis is fine.\n")?;
+        s.cast = self.shared_cast();
+        Ok(compile(&s, &[LineTiming { duration: 2.0, words: vec![(0.1, 0.6), (0.6, 1.1), (1.1, 1.9)], ..Default::default() }], style))
+    }
+
+    /// A background with nobody on it.
+    pub fn empty_place(&self, bg: &str, args: script::Args, style: &Style) -> Storyboard {
+        let scenes = vec![studio_domain::storyboard::Scene { end: 9.0, bg: bg.into(), args, ..Default::default() }];
+        Storyboard { duration: 9.0, scenes, style: style.clone(), ..Default::default() }
+    }
+
+    /// '<< name' puts all scenes of another video of the channel here, with its
+    /// music, sources and characters: that is how a long video is made.
+    fn join(&self, s: &mut Script, channel: &str) -> Result<()> {
+        let mut scenes = vec![];
+        for sc in std::mem::take(&mut s.scenes) {
+            if sc.include.is_empty() {
+                scenes.push(sc);
+                continue;
+            }
+            let name = sc.include.rsplit('/').next().unwrap_or("").trim();
+            let file = self.video_file(channel, name)?;
+            let mut other = script::parse(&std::fs::read_to_string(&file).with_context(|| format!("the video '{name}' that should come here"))?)?;
+            if let Some(first) = other.scenes.first_mut() {
+                first.args.insert("tune".into(), other.meta.get("music").cloned().unwrap_or_default());
+                first.args.insert("chapter".into(), other.meta.get("title").cloned().unwrap_or_default());
+            }
+            s.sources.append(&mut other.sources);
+            for (k, v) in other.cast {
+                s.cast.entry(k).or_insert(v);
+            }
+            scenes.extend(other.scenes.into_iter().filter(|s| s.include.is_empty()));
+        }
+        s.scenes = scenes;
+        s.sources.dedup();
+        Ok(())
+    }
+
+    /// The characters of all packs.
+    pub fn shared_cast(&self) -> BTreeMap<String, (String, script::Args)> {
+        let dirs = std::fs::read_dir(self.root.join("packs")).into_iter().flatten().flatten();
+        dirs.flat_map(|d| script::parse_cast(&std::fs::read_to_string(d.path().join("cast.txt")).unwrap_or_default())).collect()
+    }
+
+    pub fn lint(&self, e: &Episode) -> Vec<Finding> {
+        let (a, b) = self.artist.vocabulary();
+        let mut f = lint(&e.script, &a, &b);
+        let look = e.script.get("style");
+        if !look.is_empty() && self.style(look).id != look {
+            f.push(Finding { level: Level::Warn, message: format!("there is no style '{look}', the normal one is used") });
+        }
+        let scenes = e.script.scenes.iter().filter_map(|s| s.args.get("tune").map(String::as_str));
+        let wanted: std::collections::BTreeSet<&str> = std::iter::once(e.script.get("music")).chain(scenes).filter(|t| !t.is_empty()).collect();
+        for t in wanted.into_iter().filter(|t| self.sounds.tune_file(t).is_none()) {
+            f.push(Finding { level: Level::Warn, message: format!("the tune '{t}' is not in the library, another one plays") });
+        }
+        f
+    }
+}

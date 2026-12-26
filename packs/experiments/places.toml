@@ -1,0 +1,89 @@
+# Heights to fall from, in metres. Numbers from the Wikipedia article in "source".
+# shape: how it is drawn: tower, building, cliff, statue, sky.
+# "world": it stands only there.
+
+[[place]]
+id = "eiffel"
+names = ["eiffel tower", "eiffel"]
+say = "the Eiffel Tower"
+height = 330
+shape = "tower"
+source = "Eiffel Tower"
+
+[[place]]
+id = "burj"
+names = ["burj khalifa", "tallest building", "tallest building in the world"]
+say = "the Burj Khalifa"
+height = 828
+shape = "building"
+source = "Burj Khalifa"
+
+[[place]]
+id = "empire"
+names = ["empire state building", "empire state"]
+say = "the Empire State Building"
+# the roof, 1,250 feet
+height = 381
+shape = "building"
+source = "Empire State Building"
+
+[[place]]
+id = "pisa"
+names = ["leaning tower of pisa", "tower of pisa", "leaning tower", "pisa"]
+say = "the Leaning Tower of Pisa"
+height = 55.86
+shape = "pisa"
+source = "Leaning Tower of Pisa"
+
+[[place]]
+id = "niagara"
+names = ["niagara falls", "niagara", "horseshoe falls"]
+say = "Niagara Falls"
+height = 57
+shape = "cliff"
+source = "Niagara Falls"
+
+[[place]]
+id = "everest"
+names = ["mount everest", "everest"]
+say = "the height of Mount Everest"
+height = 8849
+shape = "sky"
+source = "Mount Everest"
+
+[[place]]
+id = "stratos"
+names = ["edge of space", "the stratosphere", "stratosphere"]
+say = "the edge of space"
+# as high as Felix Baumgartner jumped
+height = 39000
+shape = "sky"
+source = "Red Bull Stratos"
+
+[[place]]
+id = "plane"
+names = ["airplane", "plane", "aeroplane", "airliner", "jet"]
+say = "an airliner"
+# as high as Vesna Vulovic fell from
+height = 10160
+shape = "sky"
+source = "Vesna Vulović"
+
+[[place]]
+id = "verona"
+names = ["verona rupes", "highest cliff", "tallest cliff", "highest cliff in the solar system", "tallest cliff in the solar system"]
+say = "Verona Rupes"
+# "around 20 km" in later work; the first estimates were 5 to 10 km
+height = 20000
+shape = "cliff"
+world = "miranda"
+source = "Verona Rupes"
+
+[[place]]
+id = "table"
+names = ["table"]
+say = "a table"
+height = 0.75
+shape = "sky"
+source = ""
+hidden = true

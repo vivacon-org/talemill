@@ -1,0 +1,84 @@
+name = "How it works"
+about = "Moving drawings that explain it: Earth and planets, gravity, maths you can feel, soccer, music. Worked out from real numbers."
+good_for = "why the sun sets late, gravity, derivatives, a bending free kick, why notes fit"
+play = "story"
+facts = "needed"
+words = [150,280]
+scenes = [6,14]
+hint = "For example: why is it still light at 10 PM in Paris?"
+pay = "Explaining something with your own drawings is original work. Answer one real question in every video, not a list of facts."
+shapes = ["riddle", "myth", "one-thing", "recipe", "numbers", "then-today"]
+topics = [
+    "Midnight sun",
+    "Season",
+    "Lunar phase",
+    "Tide",
+    "Nile",
+    "Mississippi River",
+    "Time zone",
+    "Leap year",
+    "Weightlessness",
+    "Derivative",
+    "Magnus effect",
+    "Falling cat problem",
+    "Pi",
+    "Wheat and chessboard problem",
+    "Consonance and dissonance",
+    "Offside (association football)",
+]
+rules = """
+Write the narration for one video that answers one question. Answer with exactly this format and nothing else:
+
+title: <under 45 characters, a question or a surprise, true>
+about: <two sentences for the video description>
+tags: <8 tags, separated by commas>
+thumb: <2 to 4 words>|<1 to 3 words>
+---
+[drawing or place] who
+Sentences of scene 1.
+
+[drawing or place]
+Sentences of scene 2.
+
+Rules:
+- 8 to 12 scenes with a blank line between them. 170 to 240 words in total.
+- At least 5 scenes are drawings. A drawing needs no who. The drawings are:
+  [globe june paris singapore] the turning Earth with day and night, a month, and 1 to 3 cities. Add the word tilt to show the leaning axis.
+  [daylight june paris singapore] sunrise and sunset of 2 to 4 cities on the clock.
+  [orbit planets] all planets, [orbit gravity] the Earth, its speed and the pull of the sun, [orbit without gravity], [orbit seasons], [orbit cannon] Newton's cannonball.
+  [moon] one month of the moon, [moon new], [moon quarter], [moon full].
+  [river source] the mountain, [river streams], [river valley], [river city], [river delta], [river rain] how water comes back from the sea, [river whole] all of it.
+  [map nile] or [map mekong yangtze]: the way of these rivers: amazon, nile, yangtze, mekong, yellow, ganges, indus, mississippi, volga, danube, congo, niger, murray.
+  [fall earth moon jupiter] the same fall on 1 to 4 worlds (earth, moon, mars, venus, jupiter, sun), [fall feather] a feather and a ball with and without air, [fall lift] a person floats in a falling elevator, [fall space] mass bends space, [fall cat] how a cat turns in the air.
+  [curve car] distance as a line and speed as its slope, [curve coaster] a roller coaster and its slope, [curve zoom] a curve gets straight when you zoom in.
+  [wheel] a wheel rolls out pi, [wheel wave] a wheel draws a wave, [double paper] folding paper up to the Moon, [double rice] rice on a chessboard, [chance] balls fall and make a hill, [swing] pendulums dance, [traffic] 22 cars on a ring and a jam out of nothing that goes backwards, [birthday] 23 people and the chance that two share a birthday.
+  [kick] a free kick that bends, [kick spin] the air around a spinning ball, [kick angles] how far a ball flies, [pitch 4-3-3] a soccer team, [pitch offside], [pitch pass].
+  [wave string] a string, [wave octave] the same note in 3 heights, [wave chord] 3 notes that fit, [wave clash] 2 notes that fight. The notes can be heard.
+- Use only drawings that belong to the question. Maths needs a moment from real life in every second scene: a car, a cup of coffee, a rumor, money.
+- Cities for globe and daylight: paris, london, madrid, berlin, rome, oslo, tromso, reykjavik, moscow, istanbul, singapore, hanoi, bangkok, tokyo, beijing, delhi, dubai, nairobi, quito, new york, los angeles, chicago, miami, anchorage, sydney, cape town.
+- The other scenes are places with one or two people: city, park, living, bedroom, kitchen, office, lab, palace, farm, sea, deck, road, dark. who is one or two of: you, scientist, engineer, clerk, minister, worker, housewife, farmer, captain, king, police, customer.
+- Scene 1 asks the question or shows the surprise in at most 12 words. Then one short sentence that makes it stranger.
+- One step per scene. Every step needs the one before it. Say what the viewer sees in the drawing at that moment.
+- One scene corrects what most people believe, if the FACTS say so.
+- 5 to 12 words per sentence. One idea per sentence. Active verbs. No semicolons. Explain a hard word with a simple one.
+- Write years and numbers as digits: 1932, 20,000, 24 hours.
+- Put the strongest 2 to 4 words of 1 to 3 scenes in stars and capitals, before the sentence they belong to, like *IT NEVER LANDS*. Text in stars is only shown, not spoken.
+"""
+example = """
+title: Why Paris Gets Sunsets at 10 PM
+about: On 21 June the sun sets at almost 10 PM in Paris and at 7 PM in Singapore. The reasons are a leaning planet and a trick with the clock.
+tags: science, earth, sunset, time zones, seasons, geography, facts, explained
+thumb: 10 PM|STILL LIGHT
+---
+[park] you
+In June, the sun in Paris sets at almost 10 at night. In Singapore, it sets at 7.
+
+[daylight june paris singapore]
+Look at one day, 21 June. Paris gets 16 hours of sun. Singapore gets 12.
+
+[globe june paris singapore tilt]
+The Earth does not stand straight. It leans. In June, the north leans towards the sun. So Paris spends most of its day on the bright side.
+
+[globe december paris sydney]
+In December it is the other way round. Now Paris gets 8 hours, and Sydney gets the long days.
+"""

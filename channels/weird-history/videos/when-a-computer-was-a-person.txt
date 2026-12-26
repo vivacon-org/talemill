@@ -1,0 +1,34 @@
+title: When a Computer Was a Person
+about: Before the machine, computer was a job. Some of the best computers in the world sat in a room at Harvard, and sorted the stars.
+tags: history, science, astronomy, harvard, women in science, computers, true story, weird jobs
+thumb: SHE WAS|THE COMPUTER
+source: Wikipedia, "Harvard Computers" (CC BY-SA 4.0) https://en.wikipedia.org/wiki/Harvard_Computers
+source: Wikipedia, "Annie Jump Cannon" (CC BY-SA 4.0) https://en.wikipedia.org/wiki/Annie_Jump_Cannon
+source: Wikipedia, "Computer (occupation)" (CC BY-SA 4.0) https://en.wikipedia.org/wiki/Computer_(occupation)
+---
+[room style=office] astronomer
+This is a computer. She needs a pencil, a lamp, and a lunch break.
+
+[room style=class] astronomer, teacher
+For three hundred years, computer was a job. A computer was a person who computes. All day, by hand.
+
+[room style=lab] engineer2
+In the 1880s, the observatory at Harvard had a problem. The new cameras took pictures of the sky. Thousands and thousands of stars. And nobody had the time to look at them.
+
+[room style=office] engineer2, astronomer
+So the director hired women. One reason was the price. *25 CENTS AN HOUR* They got 25 to 50 cents an hour. More than in a factory. Less than a clerk.
+
+[room style=office] teacher, engineer2
+But the job was so wanted, that some women offered to work for free. It was one of the few doors into science.
+
+[dark] astronomer
+One of them was Annie Jump Cannon. She was almost deaf. She looked at the light of a star, and knew what kind it was. Three stars in one minute.
+
+[dark] astronomer
+In her life she sorted about *350,000 STARS* 350,000 stars. By hand. Nobody ever did more.
+
+[room style=class] teacher, you
+And her system is still in use today. More than a hundred years later.
+
+[desk] astronomer, computer
+Then the machine came, and took the job. (0.2) It even took the name.

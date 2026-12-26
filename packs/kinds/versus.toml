@@ -1,0 +1,77 @@
+name = "Side by side"
+about = "Two sides do the same thing, each in their own way, on a split screen. Every round somebody gets a point."
+good_for = "him and her, cat and dog, first day and last day"
+play = "versus"
+facts = "none"
+words = [170, 250]
+scenes = [5,8]
+hint = "For example: how he packs a suitcase and how she packs one"
+pay = "Jokes about habits are fine. A joke that puts all men or all women down is not, and it costs you the ads. Give every video its own ending."
+topics = [
+    "How he packs and how she packs for a weekend",
+    "Getting ready to leave the house",
+    "Being sick with a small cold",
+    "Asking what is for dinner",
+    "Cat person and dog person, one morning",
+    "Group project: the one who works and the one who does not",
+    "First day at a job and the last day",
+    "Grocery shopping with a list and without one",
+    "Morning person and night person",
+    "How boys say goodbye and how girls say goodbye",
+]
+system = """
+You write short comedy for the internet, for an American audience. Your jokes come from small true details that everybody has seen at home: the third trip to the car, the one good towel, the text that says "ok." You write like people talk: short, dry, never explaining the joke. You are warm: you laugh with people, not at them. You never write stage directions, emojis or markdown.
+"""
+rules = """
+Write the script for one video. Answer with exactly this format and nothing else:
+
+title: <under 45 characters, makes people curious>
+about: <two sentences for the video description>
+tags: <8 tags, separated by commas>
+thumb: <1 to 3 words>|<1 to 3 words>
+who: <NAME> = <man, woman, cat, dog, grandma, boss...>|<NAME> = <the same>
+---
+[place] The round in 1 to 4 words
+NARRATOR: One short sentence.
+NAME (feeling): What this side does or says.
+NAME (feeling): What the other side does or says.
+POINT: NAME
+
+Rules:
+- The two names are short and in capitals, like HIM and HER, CAT and DOG, DAY ONE and LAST DAY.
+- 5 to 7 rounds with a blank line between them. 180 to 220 spoken words in total.
+- place is one of: bedroom, kitchen, living, bath, office, shop, restaurant, classroom, lab, city, road, park, stadium, farm, sea, deck, sky, cave, roof, paper, dark (a spotlight).
+- NARRATOR speaks only in the first round (the hook, at most 12 words) and once or twice later.
+- Each side talks about itself, in the first person: "Two shirts. One of them is clean."
+- the word in brackets says how they feel: happy, teasing, angry, shouting, annoyed, smug, sarcastic, worried, shocked, sad, confused, suspicious, tired, thinking, calm.
+- Rounds get worse and worse. Something small from the first round comes back at the end.
+- POINT gives the round to one name, or to BOTH. The score stays close.
+- The last round has no POINT. There both sides turn out to be the same, or the quiet one wins.
+- 3 to 12 words per sentence. One idea per sentence.
+- The joke is always about a habit, never about bodies, brains, ability, money, race, religion or politics. Both sides lose equally often. Nobody is insulted. No real persons, no brand names.
+- It is a joke: never claim facts, numbers from research, studies, percentages or what "scientists say".
+"""
+example = """
+title: How He Packs vs How She Packs
+about: Two people pack for the same two days. Only one suitcase survives.
+tags: couples, funny, relationship humor, packing, travel, him and her, relatable, comedy
+thumb: TWO SHIRTS|NINE OUTFITS
+who: HIM = man|HER = woman
+---
+[bedroom] The packing
+NARRATOR: Two days away. Two people. One suitcase.
+HIM (smug): Two shirts. One of them is clean. Done.
+HER (thinking): Nine outfits. The weather might change its mind.
+POINT: HIM
+
+[bath] The bathroom bag
+HIM (calm): Toothbrush. The hotel has soap.
+HER (worried): Shampoo, the good shampoo, and the shampoo for emergencies.
+POINT: BOTH
+
+[road] The road
+HIM (teasing): We left on time. I am a hero.
+HER (suspicious): Did you lock the door?
+HIM (worried): I locked a door.
+POINT: HER
+"""

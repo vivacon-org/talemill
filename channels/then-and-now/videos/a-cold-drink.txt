@@ -1,0 +1,45 @@
+title: Cold Drinks Used to Need a Horse
+about: A cold drink in 1890 needed a frozen lake, a saw, a horse and a man with a leather vest. Now it needs a door.
+tags: history, then and now, ice trade, fridge, everyday life, facts, comparison, old jobs
+thumb: 1890: A HORSE|TODAY: A DOOR
+who: 1890 = grandpa|TODAY = young woman
+source: Wikipedia, "Ice trade" (CC BY-SA) https://en.wikipedia.org/wiki/Ice_trade
+source: Wikipedia, "Icebox" (CC BY-SA) https://en.wikipedia.org/wiki/Icebox
+source: Wikipedia, "Iceman (occupation)" (CC BY-SA) https://en.wikipedia.org/wiki/Iceman_(occupation)
+source: Wikipedia, "Refrigerator" (CC BY-SA) https://en.wikipedia.org/wiki/Refrigerator
+---
+[park snow=1 / kitchen] Making ice
+NARRATOR: Once, a cold drink started with a frozen lake and a horse.
+1890 (smug): I wait for January. Then I walk onto a lake with a saw. The ice must carry me and my horse.
+TODAY (calm): I press a button. It goes clonk.
+POINT: TODAY
+
+[deck / kitchen] The way home
+1890 (happy): My father sent his ice by ship, packed in sawdust. All the way to India.
+TODAY (confused): Mine goes from the freezer to the glass.
+POINT: 1890
+
+[city era=victorian / living] The delivery
+1890 (tired): I get up at 4 in the morning. I bring ice to every kitchen, seven days a week.
+TODAY (happy): You came to the house every day? With a horse?
+1890 (smug): With a leather vest.
+POINT: 1890
+
+[kitchen / kitchen] The fridge
+1890 (calm): The ice sits on top. The food sits below. A pan catches the water.
+TODAY (worried): And if you forget the pan?
+1890 (sad): Then the kitchen is a lake again.
+POINT: TODAY
+
+[shop / shop] The price
+NARRATOR: In 1922, an electric fridge cost 714 dollars. A new Ford cost 476.
+1890 (shocked): For that money I take the car.
+TODAY (teasing): And eat warm cheese in it?
+POINT: BOTH
+
+[road / kitchen] The end of the job
+NARRATOR: At its peak, the ice trade had about 90,000 workers and 25,000 horses.
+1890 (sad): Then came the machine in the kitchen. Nobody asked the horses.
+TODAY (thinking): So what did people do in front of an open icebox?
+1890 (calm): They stood there and looked for something to eat.
+TODAY (happy): Some things never change.

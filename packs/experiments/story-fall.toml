@@ -1,0 +1,301 @@
+# One thing falls from one place on one world.
+sources = ["Terminal velocity", "Drag (physics)", "Equations for a falling body"]
+normal = { on = "earth" }
+title = [
+  "(on=earth) Drop {a} from {place}",
+  "(on=earth) What if you drop {a} from {place}?",
+  "(on!=earth) Drop {a} from {place} {on}",
+  "{a} falls from {place}",
+  "{a} at {speed}",
+  "{time} with {a}",
+  "(on!=earth) What {a} does {on}",
+  "Do not stand under {the}",
+  "{the} hits the ground at {speed|brief}",
+  "How fast is {a} from {place}?",
+]
+about = [
+  "We let {a} fall from {place} {on} and worked out every moment: how long it takes, how fast it lands, and what the air has to do with it. All numbers come from a simulation.",
+  "How long does {a} fall from {place} {on}, and how hard does it land? A computer simulation with real sizes, real weights and real air gives the answer.",
+  "No guessing: {a}, {place}, and the laws of physics {on}. The speed, the time and the crash are calculated, and the sources are below.",
+]
+tags = "physics, what if, gravity, falling, {short}, {world}, simulation, science"
+thumb = ["{speed|brief}|{short}", "{short}|{speed|brief}", "(on!=earth) {speed|brief}|{on}", "HOW FAST?|{short}", "(on!=earth) DROP IT|{on}"]
+
+# ---- openings that ask ----
+[[part]]
+kind = "ask"
+text = """
+[sim {main} near=1 slow=8]
+(on=earth) What happens if you drop {a} from {place}? / How fast is {a} from {place}? / Somebody lets go of {a} at {place}. / Please do not drop {a} from {place}.
+(on!=earth) What if you drop {a} from {place} {on}? / {a} falls from {place} {on}. How bad is it? / Take {a}. Take {place}. Now go {on}.
+^(on=earth) We did it, so that you do not have to. / It gets loud. / The short answer is: do not stand below.
+^(on!=earth) Do not worry, nobody lives there. / We moved the whole thing there first. Shipping was terrible. / The local rules are different.
+"""
+[[part]]
+kind = "ask"
+text = """
+[{set}] {host}
+How hard does {a} land after a fall from {place}? / What does {place} do to {a}? / How long does {a} need from {place} to the ground? / {a} goes over the edge of {place}. Now what?
+Some questions keep people awake at night. / Every child has this question. Adults only hide it better. / This question has no use at all. We love it. / There are normal hobbies. This is not one of them.
+(on!=earth) And because Earth is boring, we do it {on}. / And we do it {on}, because rent is cheaper there. / And we ask it {on}, where nobody complains.
+"""
+[[part]]
+kind = "ask"
+when = "house"
+text = """
+[sim {main} near=1 slow=8]
+You stand below {place}, and something is coming down. / That dot in the sky above you is {a}. / You hear a whistle from the top of {place}.
+^It is {a}. / Too late. That was {a}. / And there it is, {a}, right on time.
+How long did you have to get out of the way? / Let us go back and see how that happened. / Let us rewind, because this deserves an explanation.
+"""
+
+# ---- openings that tell the end first ----
+[[part]]
+kind = "tell"
+text = """
+[sim {main} near=1 slow=8]
+^{the} hits the ground at {speed}. / {speed}. That is how fast {the} lands. / This is {a} at {speed}.
+(place) It came from {place}. / A moment ago it was still up at {place}. / It left {place} only {time} ago.
+(on!=earth) And all of this happens {on}. / Also, we are {on}. We should have said that first.
+How it got there is the good part. / Now the slow version, from the top. / Let us see how that could happen.
+"""
+[[part]]
+kind = "tell"
+when = "#time > 8"
+text = """
+[sim {main} near=1 slow=8]
+{the} falls for {time}. / It takes {time} to fall from {place}. / {time} is a long time to fall.
+^Then it stops, all at once. / The end takes much less time. / The landing is shorter.
+Falling is easy. Knowing how fast is harder. / That is enough time to think about your choices. / You could read a page in that time. A calm page.
+"""
+
+# ---- a bet ----
+[[part]]
+kind = "bet"
+text = """
+[{set}] {host}
+How fast does {a} get between {place} and the ground? / {a} falls from {place}. Do you bet on fast or slow? / Can {a} from {place} beat a car on the highway?
+Here is a bet you can win at any party. / Two friends asked this, and now they do not talk. / Somebody at work asked this, and nobody worked after that. / This bet has ended friendships.
+(on!=earth) And no, not here. We do it {on}. / To make it harder, the bet is about {world}.
+@guess
+"""
+
+# ---- guess ----
+[[part]]
+kind = "guess"
+when = "!alive"
+text = """
+[{set}] {host}
+{the} weighs {weight}. / On a scale it shows {weight}. / We are talking about {weight} of bad idea.
+You feel that heavy things must fall faster. / The old Greeks said heavy means fast. / Everybody thinks the weight decides everything.
+@guess
+"""
+[[part]]
+kind = "guess"
+when = "alive"
+text = """
+[{set}] {host}
+How fast can {a} get, only by falling? / What is the top speed of {a}, without an engine? / How long is that fall, from the first scream to the last?
+? {joke}
+@guess
+"""
+
+# ---- the run ----
+[[part]]
+kind = "run"
+when = "air"
+text = """
+[sim {main} slow=8]
+@answer
+(#time > 6) After the first seconds, the wind gets louder. / It gets faster, and the air starts to push back. / First it speeds up, then the air has an opinion. / The air was asleep. Now it is awake. / The wind begins to scream. So would you. / Every second it falls farther than the second before. / The birds have stopped what they were doing. / There goes floor after floor after floor. / Down here somebody looks up and drops a sandwich. / Now the air is pushing with both hands.
+? {joke}
+^It lands after {time}, at {speed}. / Touchdown after {time}, at {speed}. / {time} later it arrives, at {speed}. / {time}. {speed}. Done. / Then the ground says stop, at {speed}. The clock shows {time}. / Impact! {speed}, after {time}. / The fall is over after {time}. The speed: {speed}. / It is down. {time}, and {speed} at the end. / The ground wins after {time}. Final speed: {speed}. / Down in {time}, with {speed} on the clock.
+(!alive & #car > 3) It hits as hard as {energy|car}. / The energy is the same as {energy|car}. / Imagine {energy|car}. That is the bang. / That is one crash with {energy|car}. / To the street, that feels like {energy|car}. / A wall would say the same about {energy|car}. / Same energy, other shape: {energy|car}. / As if {energy|car} had met a wall. / Put it another way: {energy|car}, and no brakes. / All that energy equals {energy|car}. / Picture {energy|car}. Now picture it going down. / For the ground, this is {energy|car}. / You could also let {energy|car} loose. Same bang. / Your garage would know it as {energy|car}.
+(alive) That is {speed|like}. / In other words, {speed|like}. / Which is {speed|like}. / To compare: {speed|like}. / So, {speed|like}. / Think of it as {speed|like}.
+"""
+[[part]]
+kind = "run"
+when = "!air"
+text = """
+[sim {main} slow=8]
+@answer
+There is no air here, so nothing holds it back. / No wind, no sound, no brakes. / Without air, it only gets faster and faster. / You hear nothing. There is nothing to carry the sound. / Nothing slows it down. There is nothing there.
+? {joke}
+^It lands after {time}, at {speed}. / {time} later it is down, at {speed}. / The dust jumps up after {time}, at {speed}. / Silent impact. {speed}, after {time}. / {time}, then dust. It came in at {speed}.
+(!alive & #car > 3) It hits as hard as {energy|car}. / Think of {energy|car}, and then of a wall. / That is as much energy as {energy|car}. / The dust has just met {energy|car}. / Somewhere a crash test does the same with {energy|car}.
+(alive) That is {speed|like}. / For comparison: {speed|like}.
+"""
+
+# ---- why ----
+[[part]]
+kind = "why"
+when = "air & #speed > 0.93*#last"
+text = """
+[{set}] {host}
+Every falling thing has a top speed. / The air always wins in the end. / Falling has a speed limit, and nobody needs police for it. / You would think it gets faster and faster. It does not. / There is a brake in the sky, and it is free. / Falling is a deal between the ground and the air.
+The faster you fall, the harder the air pushes back. / Air feels soft until you run into a lot of it. / Speed makes wind, and wind pushes up. / Put your hand out of a car window. That is the push. / At twice the speed the wind pushes four times as hard. / Air is slow to anger, but it gets there.
+At {last}, the push is as strong as the weight. / For {the}, the two are equal at {last}. / For this one, the limit is {last}. / Here the wind and the weight shake hands at {last}. / It is a tie at {last}. / With {the}, that happens at {last}.
+From there on it does not get faster. Ever. / After that, more height changes nothing. / From twice as high it would land just as hard. / You could add a mile, and nothing would change. / The rest of the way is only waiting. / More tower would not help.
+"""
+[[part]]
+kind = "why"
+when = "air & #speed < 0.93*#last"
+text = """
+[{set}] {host}
+Gravity pulls, and the air pushes back. / Two things fight here, weight and wind. / The ground pulls it down. The air votes against. / Every fall is an argument with the air. / Down is easy. The air makes it interesting. / Something has to slow it down. There is only air.
+Without any air it would land at {free_speed}. / The air took away {free_speed-speed} on the way down. / In empty space the same fall would end at {free_speed}. / Take the air out, and you get {free_speed}. / With no air at all it would be {free_speed}. / The air has eaten {free_speed-speed}. It is still hungry.
+Heavy and small beats the air. Light and wide does not. / The air loves wide, light things. It hates bowling balls. / What counts is weight against width, not weight alone. / A sheet of paper loses this fight. {the} does better. / The more weight behind every inch, the less the wind matters. / The wind can only push what it can grab.
+? With enough height, it would stop getting faster at {last}. / Its own top speed would be {last}, but the ground comes first.
+"""
+[[part]]
+kind = "why"
+when = "!air"
+text = """
+[{set}] {host}
+Without air, everything falls the same way. / No air means no excuse. / Here the weight does not matter at all. / The sky is black because there is nothing in it. / Out here nobody gets a head start.
+A feather would land together with {the}. / Drop your keys and {the}, and both land together. / An elephant and an egg would arrive side by side.
+Only two things count: how high, and how strong the pull. / The height and the pull decide, and nobody else gets a vote. / Tell me the height and the pull, and I tell you the time. / Weight is only important when you carry it home.
+"""
+
+# ---- twists: change one thing ----
+[[part]]
+kind = "twist"
+when = "on=earth & #m:time > 1.3*#time"
+runs = { m = "fall what={what} from={from} on=moon" }
+text = """
+[sim {m} slow=8]
+@again
+Take the whole scene to the Moon. / This time we are on the Moon. / The same height, but on the Moon. / Pack the {short}. We fly to the Moon. / Imagine that somebody builds it all on the Moon.
+Now the fall lasts {m:time}. / Down there it takes {m:time}. / It needs {m:time}, like a bad movie. / {m:time} of falling. You could make coffee. / You wait, and you wait. {m:time}.
+^(#m:speed > #speed) And it lands faster, at {m:speed}, because no air slows it down. / Yet it hits harder, at {m:speed}. There is no air to help.
+^(#m:speed < #speed) It lands at only {m:speed}. / The landing is softer, at {m:speed}. / It touches the dust at {m:speed}.
+"""
+[[part]]
+kind = "twist"
+when = "on!=earth & what!=parachutist"
+runs = { e = "fall what={what} from={from} on=earth" }
+text = """
+[sim {e} slow=8]
+@again
+(place) Bring {place} back to Earth. / Now the same thing at home, on Earth. / Everything as before, but on Earth. / We put {place} on a truck and go home. / Home again. Same {short}, normal weather.
+(!place) Now the same height, but on Earth. / Back home on Earth, the same drop. / Let us do it once at home.
+It takes {e:time}. / The clock stops after {e:time}. / {e:time} from top to bottom. / You have {e:time} to say something wise. / Home needs only a clock with {e:time} on it. / At home the fall lasts {e:time}. / {e:time}, and it is over. / On Earth you get {e:time}.
+^(#e:speed > #speed) It lands at {e:speed}, so home is the more dangerous place. / {e:speed}. Earth pulls harder than you thought. / {e:speed}. There is no place like home. / Earth is not joking: {e:speed}.
+^(#e:speed < #speed) It lands at only {e:speed}. Our air is a good friend. / Only {e:speed}. Say thank you to the air. / Just {e:speed}. We live under a very good pillow. / {e:speed}. Home is softer than we think.
+"""
+[[part]]
+kind = "twist"
+when = "on!=jupiter & from!=stratos & from!=plane & from!=everest & #j:speed > #speed"
+runs = { j = "fall what={what} from={from} on=jupiter" }
+text = """
+[sim {j} slow=8]
+@again
+Jupiter pulls more than twice as hard as Earth. / Go to Jupiter, where everything is heavy. / On Jupiter even your coffee is heavy.
+There is no ground there, so we built one. / Jupiter has no floor. We brought our own.
+^{the} arrives after {j:time}, at {j:speed}. / {j:time}, and it is over, at {j:speed}. / It slams down at {j:speed}, after {j:time}. / {j:speed}, and only {j:time} to get there.
+"""
+[[part]]
+kind = "twist"
+when = "on=earth & #v:speed < 0.7*#speed & #v:time < 400"
+runs = { v = "fall what={what} from={from} on=venus" }
+text = """
+[sim {v} slow=8]
+@again
+On Venus the air is thick like soup. / Venus has air you could almost swim in. / The air on Venus is a hot, heavy blanket.
+^{the} needs {v:time} and lands at {v:speed}. / It sinks for {v:time} and touches down at {v:speed}.
+The oven temperature is a different problem. / So the fall is safe. Everything else there is not.
+"""
+[[part]]
+kind = "twist"
+when = "air & #n:speed > 1.25*#speed & #n:speed < 1200"
+runs = { n = "fall what={what} from={from} on={on} air=0" }
+text = """
+[sim {n} slow=8]
+@again
+Take away the air. All of it. / Imagine somebody switches the air off. / Let us remove the air for a moment.
+^Now it lands at {n:speed}. / Without the air it reaches {n:speed}. / {n:speed} at the ground, and still getting faster. / Bang. {n:speed}. / {n:speed}. Nothing was in the way.
+That is {n:speed/speed} as fast. The air was doing all the work. / So the air saves you {n:speed-speed}. Every single time. / Nobody thanks the air. Maybe we should. / The air was worth {n:speed-speed}. Who knew? / You breathe it all day, and it catches falling things for you.
+"""
+[[part]]
+kind = "twist"
+when = "air & #o:speed < 0.75*#speed"
+pick = { other = ["feather", "mouse", "penny", "cat", "parachutist"] }
+runs = { o = "fall what={other} from={from} on={on}" }
+text = """
+[sim {o} slow=8]
+@again
+Now we send {o:a} instead. / Next up: {o:a}. / This time {o:a} takes the trip. / {o:a} has volunteered. / Same way down, but with {o:a}.
+{o:joke}
+^It lands at just {o:speed}. / Down it comes, at {o:speed}. / {o:speed}, and that is all. / Hello, ground. {o:speed}. / {o:the} arrives at {o:speed}, quite relaxed. / A soft {o:speed}. / And there is {o:the}, at {o:speed}. No drama. / Only {o:speed}. You could almost clap. / It floats in at {o:speed}, like a guest who is late. / The ground hardly looks up: {o:speed}. / {o:speed}. Nobody even turns around. / Landing speed: {o:speed}. Applause. / The big moment: {o:speed}. / {o:speed}. That was the dangerous part.
+(#o:time > 1.5*#time) It also takes {o:time}, so bring a chair. / The fall lasts {o:time}. Nobody waits for that. / {o:time} on the way. You can go and get lunch.
+"""
+[[part]]
+kind = "twist"
+when = "air & #o:speed > 1.2*#speed"
+pick = { other = ["bowling", "elephant", "whale", "cow", "car", "hammer"] }
+runs = { o = "fall what={other} from={from} on={on}" }
+text = """
+[sim {o} slow=8]
+@again
+We trade {the} for {o:a}. / Take {o:a} instead. / Somebody carried {o:a} up there. Respect. / {the} goes home. {o:the} takes over. / Now it is the turn of {o:a}.
+{o:joke}
+^It lands at {o:speed}, and the ground remembers it. / {o:speed}. The air did not even notice. / This one arrives at {o:speed}. / {o:speed}. That is what weight can do. / Boom. {o:speed}. / It comes home at {o:speed}. / The meter stops at {o:speed}. / {o:the} makes it {o:speed}. Please applaud from far away. / No surprise for the ground: {o:speed}.
+(#o:car > 3) That is the energy of {o:energy|car}. / It hits like {o:energy|car}. / Compare that with {o:energy|car}. / Somewhere, {o:energy|car} feels small. / You know this bang from {o:energy|car}. / In crash money, that makes {o:energy|car}.
+"""
+[[part]]
+kind = "twist"
+when = "on=earth & house & air & #h:height > 1.4*#height"
+runs = { h = "fall what={what} from=plane on={on}" }
+text = """
+[sim {h} slow=8]
+@again
+Go higher. Much higher. Take an airliner. / Let us use {h:place} instead.
+That is {h:height} of air below us. / Now there are {h:height} to go.
+^(#h:speed < 1.12*#speed) It lands at {h:speed}. All that height, and almost no difference. / {h:speed}. The extra miles did nothing.
+^(#h:speed > 1.12*#speed) It lands at {h:speed}, after {h:time}. / After {h:time} it arrives, at {h:speed}.
+"""
+
+# ---- something in between ----
+[[part]]
+kind = "aside"
+when = "!alive"
+text = """
+[{set}] {host}
+Who has to clean this up, by the way? / Nobody asked who carries {the} up there. / There is a form for this, and it is long. / The city has some questions for us. / Behind every experiment stands somebody with a broom.
+{joke}
+? Please do not try this near people, cars, or lawyers. / The insurance company has stopped answering.
+"""
+[[part]]
+kind = "aside"
+when = "alive"
+text = """
+[{set}] {host}
+{joke}
+? No animal was asked for this video, and none was hurt. / Everything here is drawn. Even the screaming. / Our stuntman is made of ink. / Nobody was dropped for this video. Only pencils.
+"""
+[[part]]
+kind = "aside"
+when = "#speed > 13"
+text = """
+[{set}] {host}
+How much is {speed}, really? / Numbers are boring, so let us compare. / Try to imagine {speed}. / {speed} is only a number until you see it.
+It is {speed|like}. / That makes it {speed|like}. / You are looking at something {speed|like}.
+Nobody gives it a medal, though. / And it did not even train for it. / All it had to do was let go. / And the only fuel was a bad idea.
+"""
+
+# ---- endings ----
+[[part]]
+kind = "close"
+text = """
+[{set}] {host}
+So, {the} from {place}: {speed}, after {time}. / The answer is {speed}. Now you know, and you cannot unknow it. / Now you have a fact for every dinner: {speed}. / {speed}. Write it on a napkin, and win the evening. / And that is what {the} does when nobody holds it. / Case closed. {speed}, and one hole in the ground.
+{punch}
+"""
+[[part]]
+kind = "close"
+text = """
+[sim {main} near=1 slow=8]
+One last time, for everybody in the back. / Let us enjoy it once more. / And once more, because we can. / Play it again. / Again, for the people who looked away.
+^{speed}. Still true. / Yes, {speed}, every single time. / Same speed as before. That is the nice thing about physics. / {speed}. Physics never has a bad day. / There it is, {speed}, as promised.
+{punch}
+"""

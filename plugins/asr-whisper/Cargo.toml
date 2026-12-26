@@ -1,0 +1,11 @@
+[package]
+name = "asr-whisper"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[dependencies]
+studio-domain.workspace = true
+anyhow.workspace = true
+hound = "3.5"
+whisper-rs = "0.16"

@@ -1,0 +1,50 @@
+//! Choosing the kind of video and how long it is.
+use crate::app::app;
+use leptos::prelude::*;
+use studio_api::domain::kind::Kind;
+use studio_api::domain::length::LENGTHS;
+
+/// The kind with this name, or a told story.
+pub fn kind_of(id: &str) -> Kind {
+    app().boot.with(|b| b.kinds.iter().find(|k| k.id == id).or(b.kinds.first()).cloned()).unwrap_or_default()
+}
+
+/// All kinds as pictures.
+#[component]
+pub fn KindCards(#[prop(into)] value: Signal<String>, pick: Callback<String>) -> impl IntoView {
+    let app = app();
+    let first = value.get_untracked();
+    let mut list = app.boot.with_untracked(|b| b.kinds.clone());
+    // in a row that scrolls, the chosen one must be in sight
+    list.sort_by_key(|k| k.id != first);
+    view! {
+        <div class="styles kinds">
+            {list.into_iter().map(|k| {
+                let (a, b) = (k.id.clone(), k.id.clone());
+                view! {
+                    <div class="style" class:on=move || value.get() == a>
+                        <button class="pick" title=k.about.clone() on:click=move |_| pick.run(b.clone())>
+                            <img loading="lazy" src=format!("/api/kinds/{}/picture", k.id) alt="" />
+                            <b>{k.name}</b>
+                            <span>{k.good_for}</span>
+                        </button>
+                    </div>
+                }
+            }).collect_view()}
+        </div>
+    }
+}
+
+/// Very short, short or long, and what each is good for.
+#[component]
+pub fn LengthCards(#[prop(into)] value: Signal<String>, pick: Callback<String>) -> impl IntoView {
+    view! {
+        <div class="lengths">
+            {[1, 0, 2].map(|i| LENGTHS[i]).into_iter().map(|l| view! {
+                <button class="length-card" class:on=move || value.get() == l.id on:click=move |_| pick.run(l.id.into())>
+                    <b>{l.name}</b><span>{l.about}</span><small>{l.good_for}</small>
+                </button>
+            }).collect_view()}
+        </div>
+    }
+}
