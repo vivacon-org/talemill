@@ -11,3 +11,4 @@ serde_json.workspace = true
 misaki-rs = "0.12"
 ort = "=2.0.0-rc.15"
 ndarray = "0.17"
+libc = "0.2"

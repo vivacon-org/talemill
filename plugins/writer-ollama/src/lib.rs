@@ -82,7 +82,15 @@ impl Ollama {
         if self.awake() {
             return Ok(());
         }
-        let child = Command::new("ollama").arg("serve").stdout(Stdio::null()).stderr(Stdio::null()).spawn().context("Ollama is not installed (brew install ollama)")?;
+        let child = Command::new("ollama")
+            .arg("serve")
+            // it would keep every conversation on the disk for a day, up to a tenth of the disk; the
+            // studio never goes back to one, and what is in the memory is as fast without that
+            .env("OLLAMA_KV_CACHE_DISK_SIZE", "0")
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .context("Ollama is not installed (brew install ollama)")?;
         *self.server.lock().unwrap() = Some(child);
         for _ in 0..40 {
             std::thread::sleep(Duration::from_millis(250));

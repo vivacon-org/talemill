@@ -1,5 +1,6 @@
 //! Plug: the Kokoro-82M voice (Apache-2.0) on ONNX Runtime, on this machine.
 mod engine;
+mod leftovers;
 mod sounds;
 mod timing;
 mod voices;
@@ -16,6 +17,7 @@ pub struct Kokoro {
 
 impl Kokoro {
     pub fn load(dir: &Path, threads: usize) -> Result<Self> {
+        leftovers::remove(&std::env::temp_dir());
         Ok(Self { reader: sounds::Reader::load(dir)?, voices: voices::Voices::new(dir), engine: engine::Engine::load(&dir.join("model.onnx"), threads)? })
     }
 }
