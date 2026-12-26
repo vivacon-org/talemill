@@ -1,7 +1,7 @@
 title: The Space Signal That Was Lunch
 about: For years, a giant telescope in Australia caught strange radio flashes that looked almost like signals from deep space. In 2015 astronomers found the source: two old microwave ovens. Sarah Burke-Spolaor and her colleagues had named the signals perytons.
 tags: space, aliens, signal, telescope, microwave, parkes, mystery solved, true story
-style: pixel
+style: sticker
 voice: am_fenrir
 speed: 1.08
 music: funshine

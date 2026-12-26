@@ -1,7 +1,7 @@
 title: The UFO Monster Was Probably an Owl
 about: In 1952 a light crossed the sky over Flatwoods, West Virginia, and a group of people met a hissing monster on a hill. Investigators later found a meteor, a beacon and a very surprised barn owl.
 tags: ufo, aliens, flatwoods monster, west virginia, mystery solved, owl, 1950s, true story
-style: doodle
+style: comic
 voice: am_fenrir
 speed: 1.08
 music: compy-jazz

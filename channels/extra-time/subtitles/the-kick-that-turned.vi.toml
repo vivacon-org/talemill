@@ -1,0 +1,66 @@
+# Vietnamese subtitles. Change what stands after "to"; own = true keeps a line as you wrote it.
+language = "vi"
+
+[title]
+en = "The Free Kick That Looked Impossible"
+to = "Cú đá phạt không tưởng"
+
+[about]
+en = "In 1997, a free kick flew far past the goal, turned, and went in. The trick is the air around a spinning ball."
+to = "Năm 1997, quả bóng bay xa rồi xoáy ngược vào lưới. Bí mật nằm ở luồng không khí quanh quả bóng xoáy."
+
+[[line]]
+en = "This ball is going out."
+to = "Bóng bay ra ngoài rồi."
+
+[[line]]
+en = "Even the ball boy ducks."
+to = "Đến cả thằng nhặt bóng cũng phải né."
+
+[[line]]
+en = "Then it turns, and it goes in."
+to = "Xong nó xoáy vào lưới luôn."
+
+[[line]]
+en = "It was June 1997, Brazil against France."
+to = "Đó là tháng 6/1997, Brazil đấu với Pháp."
+
+[[line]]
+en = "Roberto Carlos stood 40 yards from the goal."
+to = "Roberto Carlos đứng cách khung thành 40 yards."
+
+[[line]]
+en = "The French goalkeeper did not even move."
+to = "Thủ môn Pháp đứng nhìn luôn, không nhúc nhích gì cả."
+
+[[line]]
+en = "The secret is the spin."
+to = "Bí quyết là ở độ xoáy."
+
+[[line]]
+en = "The ball drags the air around with it."
+to = "Quả bóng kéo không khí xoay theo nó."
+
+[[line]]
+en = "So the air leaves on one side."
+to = "Thế là không khí thoát ra một bên."
+
+[[line]]
+en = "And that pushes the ball to the other side."
+to = "Và nó đẩy quả bóng sang hướng ngược lại."
+
+[[line]]
+en = "It is called the Magnus effect."
+to = "Người ta gọi đó là hiệu ứng Magnus."
+
+[[line]]
+en = "It took scientists until 2010 to write down the whole curve."
+to = "Mãi đến năm 2010, các nhà khoa học mới mô tả được hết quỹ đạo của nó."
+
+[[line]]
+en = "The same push bends a curveball in baseball."
+to = "Lực đẩy này cũng làm quả bóng trong bóng chày bị lệch quỹ đạo."
+
+[[line]]
+en = "So if your ball lands in the neighbor's garden, blame the Magnus effect."
+to = "Vậy nên nếu bóng bay sang vườn hàng xóm, cứ đổ tại hiệu ứng Magnus nhé."

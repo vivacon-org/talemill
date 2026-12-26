@@ -4,11 +4,12 @@
 [plugins]
 voice = "kokoro"      # text to speech
 listener = "whisper"  # hears the finished voice for the quality check; "none" to skip
-writer = "ollama"     # writes the stories: "ollama", "claude", "gemini", "groq", "openrouter", "anthropic", "server"; "none" to switch off
+writer = "gemini"     # writes the stories: "ollama", "claude", "gemini", "groq", "openrouter", "anthropic", "server"; "none" to switch off
 translator = "same"   # subtitles in other languages: "same" as the writer, or one of the above
-facts = "wikipedia"   # where "studio write" looks things up; "none" to switch off
+facts = "all"   # where "studio write" looks things up; "none" to switch off
 pictures = "commons"  # real pictures without copyright, from Wikimedia Commons; "none" to switch off
 encoder = "ffmpeg"
+standin = "ollama"
 
 [video]
 fps = 30
@@ -33,6 +34,9 @@ model = "opus"          # sonnet: fast and good; haiku, opus. Compared in docs/W
 [server]                  # LM Studio, llama.cpp, MLX or any "chat completions" service
 url = "http://127.0.0.1:1234/v1"
 model = ""
+
+[gemini]
+model = "gemini-3.6-flash"
 
 # Services with a key: [gemini], [groq], [openrouter], [anthropic], each with a line
 # model = "...". Keys never go in here: put them in on the page "Plug-ins", or into the
