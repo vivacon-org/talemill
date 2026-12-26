@@ -1,4 +1,5 @@
 //! Step 2: what one sees. Pick a moment, then change what happens there.
+use super::painted::Shots;
 use super::scene::{PhotoDialog, SceneSettings, move_to};
 use super::story::add_scene;
 use super::words::{DRESS, looks, on_stage, picture, say, sign, thing_name};
@@ -26,10 +27,12 @@ enum Open {
 }
 
 #[component]
-pub fn Pictures(next: Callback<()>) -> impl IntoView {
+pub fn Pictures(next: Callback<()>, #[prop(into)] busy: Signal<bool>) -> impl IntoView {
     let ed = expect_context::<Ed>();
     let open = RwSignal::new(Open::Nothing);
     let close = Callback::new(move |()| open.set(Open::Nothing));
+    // a long video shows the pictures of its parts; they are changed there
+    let painted = Memo::new(move |_| ed.is_painted() && ed.script.with(|s| s.scenes.iter().all(|s| s.include.is_empty())));
     let include = Memo::new(move |_| ed.script.with(|s| s.scenes.get(ed.scene.get()).map(|s| s.include.clone()).unwrap_or_default()));
     view! {
         <h2 class="unseen">"The pictures"</h2>
@@ -37,6 +40,7 @@ pub fn Pictures(next: Callback<()>) -> impl IntoView {
         {move || if include.get().is_empty() {
             view! {
                 <PlaceRow open=open />
+                {move || painted.get().then(|| view! { <Shots busy=busy /> })}
                 <SceneSettings />
                 <Moments />
                 <Here open=open />
@@ -81,7 +85,7 @@ fn Strip() -> impl IntoView {
     };
     let shot = move |i: usize| {
         let k = ed.board_scene(i);
-        ed.plan.with(|p| p.board.scenes.get(k).map_or(String::new(), |s| format!("/api/plans/{}/frame?t={:.2}&a={}&w={}", p.key, s.start + (s.end - s.start) * 0.6, if ed.wide.get() { "wide" } else { "tall" }, if ed.wide.get() { 240 } else { 135 })))
+        ed.plan.with(|p| p.board.scenes.get(k).map_or(String::new(), |s| format!("/api/plans/{}/frame?t={:.2}&a={}&w={}&v={}", p.key, s.start + (s.end - s.start) * 0.6, if ed.wide.get() { "wide" } else { "tall" }, if ed.wide.get() { 240 } else { 135 }, ed.painted.with(|p| p.len()))))
     };
     view! {
         <div class="strip">

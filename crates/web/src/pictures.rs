@@ -60,7 +60,17 @@ fn styled(s: &Server, b: Arc<Storyboard>, style: &str) -> Arc<Storyboard> {
 const KEEP: &str = "private, max-age=86400";
 
 fn jpeg(b: Vec<u8>) -> impl IntoResponse {
-    ([(header::CONTENT_TYPE, "image/jpeg"), (header::CACHE_CONTROL, KEEP)], b)
+    fresh(b, true)
+}
+
+/// A picture that may be kept, or one that will look different soon.
+fn fresh(b: Vec<u8>, keep: bool) -> impl IntoResponse {
+    ([(header::CONTENT_TYPE, "image/jpeg"), (header::CACHE_CONTROL, if keep { KEEP } else { "no-store" })], b)
+}
+
+/// Nothing has to be painted for it any more. What stands in for a painted picture must not be kept.
+fn whole(s: &Server, b: &Storyboard, a: Aspect) -> bool {
+    s.studio.unpainted(b, &[a]).is_ok_and(|v| v.is_empty())
 }
 
 pub async fn frame(State(s): Srv_, Path(key): Path<String>, Query(q): Query<Shot>) -> Answer<impl IntoResponse> {
@@ -68,9 +78,12 @@ pub async fn frame(State(s): Srv_, Path(key): Path<String>, Query(q): Query<Shot
     let out = draw(&s, move |s| {
         let b = styled(s, b, &q.style);
         let t = q.t.clamp(0.0, (b.duration - 0.02).max(0.0));
-        s.studio.artist.jpeg(&s.studio.artist.frame(&b, q.aspect(), t, q.scale())?, 86)
+        // asked before it is drawn: a picture that comes in between is asked for again
+        let keep = whole(s, &b, q.aspect());
+        Ok((s.studio.artist.jpeg(&s.studio.artist.frame(&b, q.aspect(), t, q.scale())?, 86)?, keep))
     });
-    Ok(jpeg(out.await?))
+    let (jpg, keep) = out.await?;
+    Ok(fresh(jpg, keep))
 }
 
 /// Many frames in one answer: each as 4 bytes of length (big end first) and a JPEG.
@@ -157,8 +170,13 @@ pub async fn style_sample(State(s): Srv_, axum::Json(style): axum::Json<Style>) 
 }
 
 pub async fn style_picture(State(s): Srv_, Path(id): Path<String>) -> Answer<impl IntoResponse> {
-    let jpg = draw(&s, move |s| s.studio.artist.jpeg(&s.studio.artist.frame(&s.studio.sample(&s.studio.style(&id))?, Aspect::Wide, 1.3, 0.3)?, 88));
-    Ok(jpeg(jpg.await?))
+    let jpg = draw(&s, move |s| {
+        let b = s.studio.sample(&s.studio.style(&id))?;
+        let keep = whole(s, &b, Aspect::Wide);
+        Ok((s.studio.artist.jpeg(&s.studio.artist.frame(&b, Aspect::Wide, 1.3, 0.3)?, 88)?, keep))
+    });
+    let (jpg, keep) = jpg.await?;
+    Ok(fresh(jpg, keep))
 }
 
 /// What a kind of video looks like, in any style.
@@ -186,13 +204,20 @@ pub async fn poster(State(s): Srv_, Path((channel, slug)): Path<(String, String)
     let dir = s.studio.root.join(".cache/posters");
     let file = dir.join(format!("{key}-{}-{}.jpg", if q.a == "wide" { "wide" } else { "tall" }, q.w.clamp(60, 1920)));
     if let Ok(j) = std::fs::read(&file) {
-        return Ok(jpeg(j));
+        return Ok(fresh(j, true));
     }
-    let jpg = draw(&s, move |s| s.studio.artist.jpeg(&s.studio.artist.thumbnail(&b, q.aspect(), q.scale())?, 86)).await?;
+    let (jpg, keep) = draw(&s, move |s| {
+        let keep = whole(s, &b, q.aspect());
+        Ok((s.studio.artist.jpeg(&s.studio.artist.thumbnail(&b, q.aspect(), q.scale())?, 86)?, keep))
+    })
+    .await?;
+    if !keep {
+        return Ok(fresh(jpg, false));
+    }
     std::fs::create_dir_all(&dir)?;
     std::fs::write(&file, &jpg)?;
     crate::shelf::prune(&dir, "jpg", 400);
-    Ok(jpeg(jpg))
+    Ok(fresh(jpg, true))
 }
 
 type Srv_ = State<Srv>;

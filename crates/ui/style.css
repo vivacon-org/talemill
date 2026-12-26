@@ -372,6 +372,10 @@ main:focus, .dialog:focus { outline: none; }
 .shot img { height: 104px; border-radius: 7px; background: var(--deep); min-width: 58px; }
 .shot i { position: absolute; left: 4px; top: 4px; background: #000a; color: #fff; font: 800 12px Nunito; border-radius: 6px; padding: 1px 7px; }
 .shot.on { border-color: var(--ink); }
+/* a picture that is not painted yet */
+.painted .shot.open img { opacity: .4; filter: grayscale(1); }
+.painted .strip { margin-top: 12px; }
+.painted .said { font-weight: 700; margin-top: 10px; }
 .place { display: flex; flex-wrap: wrap; gap: 14px 20px; align-items: center; padding: 12px 16px; }
 .place .field { margin: 0; }
 .where { display: flex; align-items: center; gap: 12px; text-align: left; border-radius: 12px; padding-right: 12px; }

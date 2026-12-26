@@ -1,7 +1,7 @@
 //! One idea -> chapters, each a short video of its own -> one long video.
 use super::desk::{Desk, Telling};
 use super::made::{WARNINGS, WRITER};
-use super::make::translate;
+use super::make::{describe, translate};
 use super::steps::{CHAPTERS, LINKS, VOICE};
 use super::worker::Next;
 use crate::Server;
@@ -17,6 +17,10 @@ pub fn write(s: &Server, d: &Desk, o: &Order, again: bool) -> Result<Next> {
         // every chapter that was ready is a video in the list; all of them again would double them
         ensure!(!again, "the studio was closed while it wrote the chapters. Those that were ready are in your list of videos; order the long video again for new ones");
         script(s, d, o)?;
+        // the long video shows the pictures of its chapters, so they are described there
+        for x in st.read_script(&o.channel, &o.slug)?.scenes.iter().filter(|x| !x.include.is_empty()) {
+            describe(s, d, &st.open_video(&o.channel, x.include.rsplit('/').next().unwrap_or("").trim())?)?;
+        }
     }
     let e = st.open_video(&o.channel, &o.slug)?;
     d.step(VOICE)?;

@@ -3,6 +3,7 @@
 use crate::keys::Keys;
 use crate::plugins::{unknown, writer};
 use crate::settings::{self, Config};
+use crate::setup;
 use crate::standin::StandIn;
 use anyhow::{Context, Result, bail, ensure};
 use std::collections::BTreeMap;
@@ -11,7 +12,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Instant;
 use studio_app::clock::{Clock, Timed};
 use studio_app::slot::Slot;
-use studio_domain::ports::{Choice, FactSource, Library, Listener, Part, PictureSource, Plugs, Writer};
+use studio_domain::ports::{Choice, FactSource, Library, Listener, Painter, Part, PictureSource, Plugs, Writer};
 
 pub struct Hub {
     pub root: PathBuf,
@@ -24,6 +25,7 @@ pub struct Hub {
     pub translator: Slot<dyn Writer>,
     pub facts: Slot<dyn FactSource>,
     pub pictures: Slot<dyn PictureSource>,
+    pub painter: Slot<dyn Painter>,
     /// Plug-in -> how far its download is, or why it failed.
     pub fetching: Arc<Mutex<BTreeMap<String, String>>>,
     pub keys: Keys,
@@ -51,11 +53,12 @@ impl Hub {
             translator: Slot::default(),
             facts: Slot::default(),
             pictures: Slot::default(),
+            painter: Slot::default(),
             fetching: Arc::default(),
             keys: Keys::load(),
             offers: Mutex::default(),
         };
-        for part in ["writer", "translator", "listener", "facts", "pictures"] {
+        for part in ["writer", "translator", "listener", "facts", "pictures", "painter"] {
             hub.fill(part, c)?;
         }
         Ok(hub)
@@ -104,6 +107,12 @@ impl Hub {
                 "none" => None,
                 x => return unknown(part, x),
             }),
+            "painter" => self.painter.set(match c.plugins.painter.as_str() {
+                // it says itself what it still needs
+                "sdcpp" => Some(Arc::new(painter_sdcpp::Sdcpp::new(&self.root.join(&c.sdcpp.dir), &self.root.join(".cache/work")))),
+                "none" => None,
+                x => return unknown(part, x),
+            }),
             _ => bail!("this part cannot be changed while the studio runs"),
         }
         Ok(())
@@ -145,6 +154,7 @@ impl Plugs for Hub {
             "facts" => &mut p.facts,
             "pictures" => &mut p.pictures,
             "listener" => &mut p.listener,
+            "painter" => &mut p.painter,
             _ => bail!("there is only one plug-in for this so far"),
         } = plug.into();
         self.fill(part, &c)?;
@@ -184,24 +194,35 @@ impl Plugs for Hub {
     }
 
     fn fetch(&self, plug: &str) -> Result<()> {
-        ensure!(plug == "ollama", "this plug-in has nothing to download");
         let c = self.config().clone();
-        ensure!(!writer_ollama::problem(&c.ollama.model).1.is_empty(), "it is there already");
-        let list = self.fetching.clone();
-        let put = move |t: Option<String>| {
-            let mut l = list.lock().unwrap_or_else(|e| e.into_inner());
-            match t {
-                Some(t) => l.insert("ollama".into(), t),
-                None => l.remove("ollama"),
-            };
+        type Job = Box<dyn FnOnce(&dyn Fn(&str)) -> Result<()> + Send>;
+        let job: Job = match plug {
+            "ollama" => {
+                ensure!(!writer_ollama::problem(&c.ollama.model).1.is_empty(), "it is there already");
+                Box::new(move |say| writer_ollama::Ollama::new(&c.ollama.model, &c.ollama.url).pull(say))
+            }
+            "sdcpp" => {
+                ensure!(!painter_sdcpp::Sdcpp::missing(&self.root.join(&c.sdcpp.dir)).is_empty(), "it is there already");
+                let root = self.root.clone();
+                Box::new(move |say| setup::painter(&root, say))
+            }
+            _ => bail!("this plug-in has nothing to download"),
         };
+        let (list, plug) = (self.fetching.clone(), plug.to_string());
         {
-            let l = self.fetching.lock().unwrap_or_else(|e| e.into_inner());
-            ensure!(l.get("ollama").is_none_or(|t| t.starts_with("It did not work")), "a download is running already");
+            let mut l = list.lock().unwrap_or_else(|e| e.into_inner());
+            ensure!(l.get(&plug).is_none_or(|t| t.starts_with("It did not work")), "a download is running already");
+            l.insert(plug.clone(), "starting".into());
         }
-        put(Some("starting".into()));
         std::thread::spawn(move || {
-            let r = writer_ollama::Ollama::new(&c.ollama.model, &c.ollama.url).pull(&|t| put(Some(t.into())));
+            let put = |t: Option<String>| {
+                let mut l = list.lock().unwrap_or_else(|e| e.into_inner());
+                match t {
+                    Some(t) => l.insert(plug.clone(), t),
+                    None => l.remove(&plug),
+                };
+            };
+            let r = job(&|t| put(Some(t.into())));
             put(r.err().map(|e| format!("It did not work: {e:#}")));
         });
         Ok(())

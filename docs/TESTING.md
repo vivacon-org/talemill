@@ -34,6 +34,10 @@ pictures: the same moment is the same picture from every thread, and the other s
 untouched. Its pictures are not compared with stored ones, because every graphics chip rounds a
 little differently; without a graphics chip these tests are skipped.
 
+A painted film is tested with a painter that needs no model: pictures are painted once, only what
+changed is painted again, a stopped painting goes on where it was, and every video keeps its own
+pictures. With the real model: `cargo test --release -p painter-sdcpp -- --ignored`.
+
 The loops that correct a video have tests of their own: every reason to stop, a writer that
 never learns, a correction that brings a new mistake. All short scripts are corrected twice:
 the first time must not make anything worse or change a word, the second must find nothing.
@@ -77,7 +81,7 @@ second time by a new art engine in another order: both must be the same, bit by 
 
 ## What is not covered
 
-- The plug-ins themselves: Ollama, Claude, Kokoro, Whisper, Wikipedia, Commons, FFmpeg.
+- The plug-ins themselves: Ollama, Claude, Kokoro, Whisper, Wikipedia, Commons, FFmpeg, the painter.
   *Plug-ins* in the browser has a test button for them.
 - Whether a story is good, a joke works or a voice sounds natural. Watch it once.
 - Very weak changes of a look: a tenth less grain or glow is not noticed.

@@ -5,10 +5,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 use std::time::Duration;
 
-/// A short name for a text; the same text always has the same.
-pub fn fnv(s: &str) -> u64 {
-    s.bytes().fold(0xcbf2_9ce4_8422_2325, |h, b| (h ^ b as u64).wrapping_mul(0x0100_0000_01b3))
-}
+pub use studio_domain::files::fnv;
 
 /// A folder for programs that need real files. It goes when the work is over, also when it breaks.
 pub struct Workroom(PathBuf);

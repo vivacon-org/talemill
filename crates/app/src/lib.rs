@@ -18,6 +18,7 @@ pub mod film;
 pub mod folders;
 mod hints;
 mod ideas;
+mod imagine;
 pub mod inspector;
 pub mod kinds;
 pub mod lessons;
@@ -25,6 +26,7 @@ pub mod long;
 mod memory;
 pub mod narrator;
 mod notes;
+pub mod paint;
 pub mod polish;
 pub mod posts;
 pub mod production;
@@ -74,6 +76,8 @@ pub struct Studio {
     /// Tells what the physics engine works out, for the kinds that need no writer.
     pub teller: Option<Arc<dyn Teller>>,
     pub artist: Box<dyn Artist>,
+    /// Paints the pictures for the styles that need them.
+    pub painter: Slot<dyn Painter>,
     pub mixer: Arc<dyn SoundMixer>,
     /// The music and the effects that a script can name.
     pub sounds: Arc<dyn SoundLibrary>,
@@ -128,7 +132,7 @@ impl Studio {
 
     /// Script -> storyboard, without a complaint about mistakes: for previews.
     pub fn board(&self, e: &Episode) -> Result<Storyboard> {
-        Ok(compile(&e.script, &self.speak(&e.script)?, &e.style))
+        Ok(self.placed(compile(&e.script, &self.speak(&e.script)?, &e.style), &e.place))
     }
 
     /// Script -> storyboard, or what is wrong with the script.

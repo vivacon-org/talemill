@@ -3,7 +3,7 @@ use super::desk::{Desk, Telling};
 use super::made::{IMPROVED, WARNINGS, WRITER};
 use super::steps::{FACTS, PICTURES, PROOF, STORY, VOICE, WORKED, formats};
 use super::worker::Next;
-use super::make::translate;
+use super::make::{describe, translate};
 use crate::Server;
 use anyhow::Result;
 use studio_api::Order;
@@ -40,6 +40,7 @@ pub fn write(s: &Server, d: &Desk, o: &Order) -> Result<Next> {
     d.step(PROOF)?;
     let p = st.polish_video(&o.channel, &o.slug, &formats(&o.formats), &|t| d.note(t))?;
     st.keep_note(&e, IMPROVED, &records.iter().map(Record::text).chain([p.text()]).collect::<Vec<_>>())?;
+    describe(s, d, &open()?)?;
     // is it boring? Without an answer the video is just as complete
     if st.writer.as_ref().is_some() {
         d.note("Somebody hears the story for the first time");

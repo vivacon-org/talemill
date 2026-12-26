@@ -3,7 +3,7 @@
 use crate::sounds::Sounds;
 use crate::voices::STYLE;
 use anyhow::{Result, anyhow};
-use ort::{environment, session::Session, value::Tensor};
+use ort::{session::Session, value::Tensor};
 use std::path::Path;
 use std::sync::Mutex;
 
@@ -22,11 +22,7 @@ pub struct Engine(Mutex<Session>);
 
 impl Engine {
     pub fn load(model: &Path, threads: usize) -> Result<Self> {
-        let env = environment::init().with_name("studio").with_telemetry(false).build().map_err(e)?;
-        let cores = std::thread::available_parallelism().map_or(4, |n| n.get());
-        // threads that spin while they wait make nothing faster, and others need the processor
-        let session = Session::builder(&env).map_err(e)?.with_intra_threads(threads.clamp(1, cores)).map_err(e)?.with_intra_op_spinning(false).map_err(e)?;
-        Ok(Self(Mutex::new({ session }.commit_from_file(model).map_err(e)?)))
+        Ok(Self(Mutex::new(studio_onnx::session(model, threads)?)))
     }
 
     pub fn speak(&self, s: &Sounds, style: Vec<f32>, speed: f32) -> Result<Spoken> {

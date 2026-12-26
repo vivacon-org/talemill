@@ -3,6 +3,7 @@
 mod finish;
 mod languages;
 mod look;
+mod painted;
 mod pictures;
 mod posts;
 mod scene;
@@ -18,8 +19,10 @@ use crate::home::{Steps, stop};
 use crate::parts::{Empty, clock, window_open};
 use leptos::prelude::*;
 use leptos::task::spawn_local;
+use std::collections::BTreeSet;
 use studio_api::domain::edit::Moment;
 use studio_api::domain::script::Script;
+use studio_api::domain::shots::is_painted;
 use studio_api::domain::storyboard::Scene;
 use studio_api::{Job, Plan, Video};
 
@@ -35,6 +38,8 @@ pub struct Ed {
     pub t: RwSignal<f32>,
     pub playing: RwSignal<bool>,
     pub wide: RwSignal<bool>,
+    /// The painted pictures that are there; only a painted style has them.
+    pub painted: RwSignal<BTreeSet<String>>,
     /// The scene and the word the user looks at.
     pub scene: RwSignal<usize>,
     pub here: RwSignal<Moment>,
@@ -68,6 +73,14 @@ impl Ed {
     }
     pub fn style(self) -> String {
         self.plan.with(|p| p.board.style.id.clone())
+    }
+    /// A painter makes the pictures of this video.
+    pub fn is_painted(self) -> bool {
+        self.plan.with(|p| is_painted(&p.board.style))
+    }
+    /// What changes when a picture changes: the plan, and the painted pictures that are there.
+    pub fn look_of(self) -> String {
+        format!("{}/{}", self.plan.with(|p| p.key.clone()), self.painted.with(BTreeSet::len))
     }
 
     /// Every change goes through here: it can be undone, and it is saved.
@@ -331,6 +344,7 @@ pub fn Editor(channel: String, slug: String) -> impl IntoView {
         t: RwSignal::new(0.0),
         playing: RwSignal::new(false),
         wide: RwSignal::new(false),
+        painted: RwSignal::default(),
         scene: RwSignal::new(0),
         here: RwSignal::new(Moment::Start),
         thing: RwSignal::new(None),
@@ -383,6 +397,21 @@ pub fn Editor(channel: String, slug: String) -> impl IntoView {
             // the job corrects the script, and the finished video belongs to it
             ed.renew();
         }
+    });
+    // painted pictures come one after the other while a job paints them
+    let brush = Memo::new(move |_| job.with(|j| j.as_ref().map(|j| (j.id, j.over, (j.progress * 1000.0) as i32))));
+    Effect::new(move |_| {
+        let _ = brush.get();
+        let key = ed.plan.with(|p| p.key.clone());
+        if key.is_empty() || !ed.is_painted() {
+            return;
+        }
+        spawn_local(async move {
+            let Ok(v) = api::get::<BTreeSet<String>>(&format!("/api/plans/{key}/painted")).await else { return };
+            if ed.plan.try_with_untracked(|p| p.key == key) == Some(true) && ed.painted.with_untracked(|p| *p != v) {
+                ed.painted.set(v);
+            }
+        });
     });
     let keys = window_event_listener(leptos::ev::keydown, move |e| {
         use wasm_bindgen::JsCast;
@@ -478,7 +507,7 @@ pub fn Editor(channel: String, slug: String) -> impl IntoView {
                         <section class="tools">
                             {move || match step.get() {
                                 Step::Story => view! { <story::Story next=Callback::new(move |()| go(Step::Pictures)) /> }.into_any(),
-                                Step::Pictures => view! { <pictures::Pictures next=Callback::new(move |()| go(Step::Sound)) /> }.into_any(),
+                                Step::Pictures => view! { <pictures::Pictures next=Callback::new(move |()| go(Step::Sound)) busy=Signal::derive(move || running.get().is_some()) /> }.into_any(),
                                 Step::Sound => view! { <sound::Sound next=Callback::new(move |()| go(Step::Style)) /> }.into_any(),
                                 Step::Style => view! { <look::Looks next=Callback::new(move |()| go(Step::Finish)) /> }.into_any(),
                                 Step::Finish => view! { <finish::Finish job=job /> }.into_any(),

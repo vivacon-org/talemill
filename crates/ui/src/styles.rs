@@ -7,11 +7,12 @@ use leptos::prelude::*;
 use leptos::task::spawn_local;
 use studio_api::What;
 use studio_api::domain::catalog::Named;
+use studio_api::domain::shots::is_painted;
 use studio_api::domain::style::Style;
 use wasm_bindgen::JsValue;
 
 /// Kinds of look that have nothing to do with one another, as the user sees them.
-const FAMILIES: &[Named] = &[("anime", "Anime"), ("3d", "3D cartoon"), ("documentary", "Documentary"), ("", "Drawings on paper")];
+const FAMILIES: &[Named] = &[("painted", "Painted"), ("anime", "Anime"), ("3d", "3D cartoon"), ("documentary", "Documentary"), ("", "Drawings on paper")];
 
 /// All styles as pictures, in groups. "shot" gives the start of a picture address, to show
 /// the user's own video in every style.
@@ -40,7 +41,9 @@ pub fn StyleCards(#[prop(into)] value: Signal<String>, pick: Callback<String>, #
                 let (group, real) = (family(s), !s.family.is_empty());
                 let (a, b, c) = (s.id.clone(), s.id.clone(), s.clone());
                 let id = StoredValue::new(s.id.clone());
-                let src = move || match shot.map(|s| s.get()).filter(|s| !s.is_empty()) {
+                // a painted picture of the user's own video does not exist before somebody paints it
+                let by_hand = is_painted(s);
+                let src = move || match shot.map(|s| s.get()).filter(|s| !s.is_empty() && !by_hand) {
                     Some(u) => format!("{u}&style={}", id.get_value()),
                     None => format!("/api/styles/{}/picture", id.get_value()),
                 };

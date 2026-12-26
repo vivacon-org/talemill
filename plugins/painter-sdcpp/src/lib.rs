@@ -1,0 +1,148 @@
+//! Paints on this computer, with stable-diffusion.cpp and the model FLUX.2 klein 4B (both free, also
+//! to earn money). The program runs for one picture and ends: so it can be stopped at any time, and
+//! its four gigabytes are free again for the film.
+mod cutout;
+mod run;
+
+use anyhow::{Context, Result, ensure};
+use image::{DynamicImage, ImageFormat, imageops::FilterType};
+use run::{Room, run};
+use std::io::Cursor;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::sync::Mutex;
+use studio_domain::ports::{Painted, Painter, Wanted};
+
+/// What has to be in the folder of the painter.
+pub const PARTS: [&str; 6] = ["bin/sd-cli", "klein.gguf", "qwen3.gguf", "vae.safetensors", "sharp.pth", "figure.onnx"];
+
+pub struct Sdcpp {
+    dir: PathBuf,
+    work: PathBuf,
+    cutter: Mutex<Option<cutout::Cutter>>,
+    /// Two at once do not fit into the memory.
+    one: Mutex<()>,
+}
+
+impl Sdcpp {
+    /// "dir" has the program and the models; "work" is a folder for files that are gone afterwards.
+    pub fn new(dir: &Path, work: &Path) -> Self {
+        Self { dir: dir.into(), work: work.into(), cutter: Mutex::default(), one: Mutex::default() }
+    }
+
+    /// What is not there yet.
+    pub fn missing(dir: &Path) -> Vec<&'static str> {
+        PARTS.into_iter().filter(|p| !dir.join(p).is_file()).collect()
+    }
+
+    fn program(&self) -> Command {
+        let mut c = Command::new(self.dir.join("bin/sd-cli"));
+        // it looks for its library beside itself
+        c.current_dir(self.dir.join("bin"));
+        c
+    }
+
+    fn sketch(&self, w: &Wanted, room: &Room, go_on: &dyn Fn() -> bool) -> Result<PathBuf> {
+        let out = room.file("picture.png");
+        let mut c = self.program();
+        c.arg("--diffusion-model").arg(self.dir.join("klein.gguf")).arg("--vae").arg(self.dir.join("vae.safetensors")).arg("--llm").arg(self.dir.join("qwen3.gguf"));
+        c.args(["--cfg-scale", "1.0", "--steps", "4", "--sampling-method", "euler"]);
+        c.arg("-W").arg(w.width.to_string()).arg("-H").arg(w.height.to_string()).arg("-s").arg(w.seed.to_string());
+        for (i, like) in w.like.iter().enumerate() {
+            let f = room.file(&format!("like{i}.png"));
+            let mut p = image::load_from_memory(like).context("the picture of a person cannot be read")?;
+            // every pixel of it costs time, and more than it paints itself it does not need
+            if p.width() > w.width || p.height() > w.height {
+                p = p.resize(w.width, w.height, FilterType::CatmullRom);
+            }
+            p.save_with_format(&f, ImageFormat::Png)?;
+            c.arg("-r").arg(f);
+        }
+        // words that begin with "-" are words too
+        c.arg("-p").arg(format!(" {}", w.words.replace(['\n', '\r'], " "))).arg("-o").arg(&out);
+        run(&mut c, room, go_on).context("the painter did not finish its picture")?;
+        ensure!(out.is_file(), "the painter ended without a picture");
+        Ok(out)
+    }
+
+    /// Four times larger with clean lines, and then as large as a film needs it.
+    fn sharpen(&self, small: &Path, room: &Room, go_on: &dyn Fn() -> bool) -> Result<DynamicImage> {
+        let out = room.file("large.png");
+        let mut c = self.program();
+        c.args(["-M", "upscale", "--upscale-model"]).arg(self.dir.join("sharp.pth")).arg("-i").arg(small).arg("-o").arg(&out);
+        run(&mut c, room, go_on).context("the picture could not be made larger")?;
+        let large = image::open(&out)?;
+        Ok(large.resize(large.width() * 5 / 8, large.height() * 5 / 8, FilterType::CatmullRom))
+    }
+}
+
+impl Painter for Sdcpp {
+    fn name(&self) -> &str {
+        "FLUX.2 klein 4B"
+    }
+
+    fn ready(&self) -> Result<()> {
+        let missing = Self::missing(&self.dir);
+        ensure!(missing.is_empty(), "the painter is not complete yet ({} is missing): download it under Settings, Plug-ins", missing.join(", "));
+        Ok(())
+    }
+
+    fn paint(&self, w: &Wanted, go_on: &dyn Fn() -> bool) -> Result<Painted> {
+        ensure!(w.width % 16 == 0 && w.height % 16 == 0 && (256..=1536).contains(&w.width.max(w.height)), "the painter cannot make a picture of this size");
+        self.ready()?;
+        let _one = self.one.lock().unwrap_or_else(|e| e.into_inner());
+        let room = Room::open(&self.work)?;
+        let small = self.sketch(w, &room, go_on)?;
+        if !w.fine {
+            return Ok(Painted { picture: std::fs::read(small)?, figure: vec![] });
+        }
+        let large = self.sharpen(&small, &room, go_on)?;
+        let mut cutter = self.cutter.lock().unwrap_or_else(|e| e.into_inner());
+        if cutter.is_none() {
+            *cutter = Some(cutout::Cutter::load(&self.dir.join("figure.onnx"))?);
+        }
+        let figure = cutter.as_mut().context("no cutter")?.figure(&large)?;
+        Ok(Painted { picture: jpeg(&large)?, figure })
+    }
+}
+
+fn jpeg(i: &DynamicImage) -> Result<Vec<u8>> {
+    let mut out = vec![];
+    i.to_rgb8().write_with_encoder(image::codecs::jpeg::JpegEncoder::new_with_quality(&mut Cursor::new(&mut out), 91))?;
+    Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn says_what_is_missing_before_it_begins() {
+        let p = Sdcpp::new(Path::new("/nowhere"), Path::new("/nowhere/work"));
+        let w = Wanted { words: "a boat".into(), width: 512, height: 512, ..Default::default() };
+        let e = format!("{:#}", p.paint(&w, &|| true).unwrap_err());
+        assert!(e.contains("klein.gguf") && e.contains("Plug-ins"), "{e}");
+        assert!(p.paint(&Wanted { width: 500, ..w }, &|| true).is_err(), "a size the model does not know");
+    }
+
+    /// With the real model: cargo test --release -p painter-sdcpp -- --ignored
+    #[test]
+    #[ignore]
+    fn paints_a_picture() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").canonicalize().unwrap();
+        let p = Sdcpp::new(&root.join("models/painter"), &root.join(".cache/work"));
+        let start = std::time::Instant::now();
+        let w = Wanted { words: "Japanese anime film still, crisp ink lines. Medium shot: a fisherman with a yellow coat stands on a pier".into(), width: 576, height: 1024, seed: 7, fine: true, ..Default::default() };
+        let r = p.paint(&w, &|| true).unwrap();
+        println!("{:.1} s, {} KB, figure {} KB", start.elapsed().as_secs_f32(), r.picture.len() / 1000, r.figure.len() / 1000);
+        std::fs::write(root.join(".cache/painter-test.jpg"), &r.picture).unwrap();
+        std::fs::write(root.join(".cache/painter-test.png"), &r.figure).unwrap();
+        let i = image::load_from_memory(&r.picture).unwrap();
+        assert_eq!((i.width(), i.height()), (1440, 2560));
+        assert!(!r.figure.is_empty());
+        // it stops at once
+        let start = std::time::Instant::now();
+        assert!(p.paint(&w, &|| start.elapsed().as_secs() < 2).is_err());
+        assert!(start.elapsed().as_secs() < 5);
+    }
+}

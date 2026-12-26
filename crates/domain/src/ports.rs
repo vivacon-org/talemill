@@ -162,6 +162,40 @@ pub trait PictureSource: Send + Sync {
     fn site(&self) -> &str;
 }
 
+/// What a painter shall paint.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Wanted {
+    /// The look and what can be seen.
+    pub words: String,
+    pub width: u32,
+    pub height: u32,
+    /// The same number and the same words give the same picture.
+    pub seed: u64,
+    /// Pictures (JPEG or PNG) of the people who must look the same, the first one first.
+    pub like: Vec<Vec<u8>>,
+    /// For the film: large and clear, and with the figure cut out. Otherwise a sketch is enough.
+    pub fine: bool,
+}
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Painted {
+    /// JPEG or PNG.
+    pub picture: Vec<u8>,
+    /// White where somebody stands, black where the background is, as PNG; empty = it is not known.
+    pub figure: Vec<u8>,
+}
+
+/// Paints a picture from words. It takes a minute or two, so every picture is kept.
+pub trait Painter: Send + Sync {
+    fn name(&self) -> &str;
+    /// An error says what it still needs before it can paint.
+    fn ready(&self) -> Result<()> {
+        Ok(())
+    }
+    /// "go_on" is asked again and again; no = stop with an error.
+    fn paint(&self, w: &Wanted, go_on: &dyn Fn() -> bool) -> Result<Painted>;
+}
+
 /// Works out what happens and tells it, without a writer: the same idea and the same number
 /// always give the same story.
 pub trait Teller: Send + Sync {

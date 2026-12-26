@@ -96,7 +96,7 @@ pub fn Player() -> impl IntoView {
             ed.t.set(0.0);
             return false;
         }
-        let of = untrack(|| format!("{}/{}", ed.plan.with(|p| p.key.clone()), shape()));
+        let of = untrack(|| format!("{}/{}", ed.look_of(), shape()));
         let i = (now * FPS) as usize;
         let last = (end * FPS) as usize;
         let mut wanted = vec![];
@@ -179,7 +179,7 @@ pub fn Player() -> impl IntoView {
 
     let still = move || {
         let key = ed.plan.with(|p| p.key.clone());
-        if key.is_empty() { String::new() } else { format!("/api/plans/{key}/frame?t={:.2}&a={}&w={}", ed.t.get(), shape(), width()) }
+        if key.is_empty() { String::new() } else { format!("/api/plans/{key}/frame?t={:.2}&a={}&w={}&v={}", ed.t.get(), shape(), width(), ed.painted.with(BTreeSet::len)) }
     };
 
     // ---- what is where ----
@@ -328,7 +328,7 @@ pub fn Player() -> impl IntoView {
             <input class="scrub" type="range" min="0" step="0.04" aria-label="Time" prop:max=move || ed.plan.with(|p| p.board.duration).to_string() prop:value=move || ed.t.get().to_string()
                 on:input=move |e| { ed.playing.set(false); ed.t.set(event_target_value(&e).parse().unwrap_or(0.0)); ed.stopped() } />
             <div class="marks">{marks}</div>
-            <p class="hint">"Click on something in the picture to change it. Pull it to move it."</p>
+            <p class="hint">{move || if ed.is_painted() { "The pictures are painted: say what they show under Pictures." } else { "Click on something in the picture to change it. Pull it to move it." }}</p>
             {move || ed.plan.with(|p| (!p.mistakes.is_empty()).then(|| view! { <p class="error">{p.mistakes.join(". ")}</p> }))}
             <audio node_ref=audio preload="auto" on:error=move |_| {
                 // not when nothing was asked for, or when a new version took its place

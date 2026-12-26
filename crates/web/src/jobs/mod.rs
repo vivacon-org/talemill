@@ -10,6 +10,7 @@ mod steps;
 mod worker;
 
 pub use made::{IMPROVED, WARNINGS, made, measured, note_made};
+pub use make::imagine;
 pub use queue::{Hand, Jobs, Work};
 pub use steps::formats;
 pub use worker::work;

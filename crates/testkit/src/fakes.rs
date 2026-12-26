@@ -158,6 +158,33 @@ impl PictureSource for FakePictures {
     }
 }
 
+/// Paints a field with somebody in the middle, in colours that come from the words.
+#[derive(Default)]
+pub struct FakePainter {
+    /// Everything that was wanted.
+    pub asked: Mutex<Vec<Wanted>>,
+}
+
+impl Painter for FakePainter {
+    fn name(&self) -> &str {
+        "fake-painter"
+    }
+    fn paint(&self, w: &Wanted, go_on: &dyn Fn() -> bool) -> Result<Painted> {
+        ensure!(go_on(), "stopped");
+        self.asked.lock().unwrap_or_else(|e| e.into_inner()).push(w.clone());
+        let seed = fingerprint(w.seed, w.words.as_bytes());
+        let c = |k: u64| (seed >> (k * 8)) as u8;
+        let (width, height) = (w.width as usize / 4, w.height as usize / 4);
+        let paint = |back: [u8; 3], front: [u8; 3]| {
+            let inside = |x: usize, y: usize| (width * 2 / 5..width * 3 / 5).contains(&x) && y > height * 3 / 10;
+            let rgb = (0..width * height).flat_map(|i| if inside(i % width, i / width) { front } else { back }).collect();
+            Image { width, height, rgb }.png()
+        };
+        let figure = if w.fine { paint([0; 3], [255; 3])? } else { vec![] };
+        Ok(Painted { picture: paint([c(0) / 2 + 60, c(1) / 2 + 60, c(2) / 2 + 60], [c(3), 40, 40])?, figure })
+    }
+}
+
 /// What is known about a finished film. It is written into the file instead of the film.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Film {

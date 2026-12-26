@@ -82,6 +82,7 @@ Moving drawings, worked out from real numbers. In plain narration a short name i
 | `{+bubble on=c text="No."}` | speech bubble at its mouth |
 | `{!boom gain=0.6}` | a sound; `{!hush gain=0.8}` stops the music for 0.8 s |
 | `{cam zoom=1.3 on=c}` `{cam punch}` `{cam shake}` `{cam reset}` | camera |
+| `{cam see="the rower in a small boat" shot=close}` | painted styles only: here a new picture begins, and this is what it shows. `shot=wide\|medium\|close`; `take=2` paints it another time ([painted](PAINTED.md)) |
 | `(0.4)` | a pause. The pause before the joke is the joke |
 | `IBM~eye_bee_em` | shown one way, spoken another |
 

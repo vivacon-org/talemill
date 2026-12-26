@@ -1,0 +1,13 @@
+[package]
+name = "painter-sdcpp"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[dependencies]
+studio-domain.workspace = true
+studio-onnx.workspace = true
+anyhow.workspace = true
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+ort = "=2.0.0-rc.15"
+ndarray = "0.17"

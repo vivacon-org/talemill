@@ -1,0 +1,17 @@
+[package]
+name = "studio-paint"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[dependencies]
+studio-domain.workspace = true
+studio-art.workspace = true
+studio-art3d = { path = "../art3d" }
+anyhow.workspace = true
+skia-safe = { version = "0.159", default-features = false, features = ["binary-cache", "embed-icudtl", "pdf"] }
+
+[dev-dependencies]
+rayon.workspace = true
+files-folder = { path = "../../plugins/files-folder" }
+toml = "1"

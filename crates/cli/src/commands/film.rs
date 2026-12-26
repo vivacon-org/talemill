@@ -10,7 +10,7 @@ use studio_domain::storyboard::{Aspect, Storyboard};
 use studio_domain::subtitle::{mistakes, spoken};
 
 /// The formats that the user wants and the script allows.
-fn formats(tall: bool, wide: bool, script: &Script) -> Vec<Aspect> {
+pub fn formats(tall: bool, wide: bool, script: &Script) -> Vec<Aspect> {
     let only = script.get("formats");
     let chosen = |a: Aspect| tall == wide || if a == Aspect::Tall { tall } else { wide };
     [Aspect::Tall, Aspect::Wide].into_iter().filter(|a| chosen(*a) && (only.is_empty() || only.contains(a.name()))).collect()
@@ -29,6 +29,9 @@ fn find(s: &Studio, name: &str) -> Result<String> {
 struct Steps(Instant);
 
 impl Watch for Steps {
+    fn painting(&self, what: &str, done: usize, all: usize) -> bool {
+        super::paint::tell(self.0, what, done, all)
+    }
     fn drawing(&self, a: Aspect) -> Result<()> {
         println!("{:>5.1} s  drawing {}", self.0.elapsed().as_secs_f32(), a.name());
         Ok(())

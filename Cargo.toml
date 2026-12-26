@@ -14,6 +14,7 @@ studio-domain = { path = "crates/domain" }
 studio-app = { path = "crates/app" }
 studio-art = { path = "crates/art" }
 studio-audio = { path = "crates/audio" }
+studio-onnx = { path = "crates/onnx" }
 anyhow = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

@@ -5,6 +5,7 @@ use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use studio_app::{Episode, Studio};
+use studio_domain::painting::PLACE;
 use studio_domain::storyboard::Storyboard;
 
 pub struct Shelf {
@@ -44,7 +45,8 @@ impl Shelf {
     /// The storyboard of a video; worked out when it is new.
     pub fn plan(&self, studio: &Studio, e: &Episode) -> Result<(String, Arc<Storyboard>)> {
         let key = studio.fingerprint(e);
-        if let Ok(b) = self.get(&key) {
+        // two videos with the same words share a plan, but not their painted pictures
+        if let Ok(b) = self.get(&key).and_then(|b| { anyhow::ensure!(b.meta.get(PLACE).is_none_or(|p| *p == e.place)); Ok(b) }) {
             return Ok((key, b));
         }
         let b = Arc::new(studio.board(e)?);

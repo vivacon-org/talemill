@@ -112,7 +112,8 @@ impl Studio {
     pub fn sample(&self, style: &Style) -> Result<Storyboard> {
         let mut s = script::parse("title: Sample\n---\n== city era=victorian\n@ major#a l face=smug pose=hips; queen#b r face=shock pose=shrug; label#t c.top text=\"THE PLAN\"\nThis is fine.\n")?;
         s.cast = self.shared_cast();
-        Ok(compile(&s, &[LineTiming { duration: 2.0, words: vec![(0.1, 0.6), (0.6, 1.1), (1.1, 1.9)], ..Default::default() }], style))
+        let b = compile(&s, &[LineTiming { duration: 2.0, words: vec![(0.1, 0.6), (0.6, 1.1), (1.1, 1.9)], ..Default::default() }], style);
+        Ok(self.placed(b, &Self::sample_place(style)))
     }
 
     /// A background with nobody on it.

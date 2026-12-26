@@ -22,6 +22,8 @@ pub enum Work {
     Make { channel: String, slug: String, formats: Vec<Aspect> },
     /// The tall video with the words in the picture in another language.
     Words { channel: String, slug: String, language: String },
+    /// Only the pictures of a painted film; of one shot, or of all.
+    Paint { channel: String, slug: String, formats: Vec<Aspect>, shot: Option<usize> },
 }
 
 /// The two workers. The writer needs the language model, the drawer the processor.
@@ -39,7 +41,7 @@ impl Work {
     pub fn whose(&self) -> (&str, &str) {
         match self {
             Work::Order(o) => (&o.channel, &o.slug),
-            Work::Make { channel, slug, .. } | Work::Words { channel, slug, .. } => (channel, slug),
+            Work::Make { channel, slug, .. } | Work::Words { channel, slug, .. } | Work::Paint { channel, slug, .. } => (channel, slug),
         }
     }
 }

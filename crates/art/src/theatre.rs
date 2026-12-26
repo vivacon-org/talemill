@@ -73,6 +73,11 @@ impl Theatre {
         Pen { c, res: &self.res, pack: &self.pack, look, t, w: 5.5, reveal: 1.0 }
     }
 
+    /// For another drawing engine: a pen with the fonts and colours of this style.
+    pub fn with_pen(&self, c: &Canvas, style: &studio_domain::style::Style, t: f32, f: impl FnOnce(&Pen)) {
+        f(&self.pen(c, &Look::new(style), t));
+    }
+
     /// For another drawing engine: draws one part of the storyboard over the picture that engine made.
     /// Answers what lies where, like the boxes of a frame.
     pub fn over(&self, b: &Storyboard, aspect: Aspect, t: f32, scale: f32, rgba: &mut [u8], part: Over) -> Result<Vec<(String, [f32; 4])>> {

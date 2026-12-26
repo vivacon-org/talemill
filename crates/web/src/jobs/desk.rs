@@ -73,6 +73,17 @@ impl<'a> Desk<'a> {
         Ok(())
     }
 
+    /// Starts a step that not every job has; when it is new, it comes before the films.
+    pub fn extra(&self, name: &'static str) -> Result<()> {
+        self.change(|j| {
+            if !j.steps.iter().any(|s| s.name == name) {
+                let at = j.steps.iter().position(|s| steps::is_drawing(&s.name)).unwrap_or(j.steps.len());
+                j.steps.insert(at, Step { name: name.into(), ..Default::default() });
+            }
+        });
+        self.step(name)
+    }
+
     /// Does a step while the others go on. Its time is its own.
     pub fn beside<T>(&self, name: &'static str, work: impl FnOnce() -> T) -> T {
         let start = Instant::now();
@@ -163,6 +174,15 @@ impl<'a> Desk<'a> {
 }
 
 impl Watch for Desk<'_> {
+    fn painting(&self, what: &str, done: usize, all: usize) -> bool {
+        let mut new = true;
+        self.change(|j| new = !j.steps.iter().any(|s| s.name == steps::PAINT && s.mark == Mark::Doing));
+        if new && self.extra(steps::PAINT).is_err() {
+            return false;
+        }
+        self.change(|j| j.progress = done as f32 / all.max(1) as f32);
+        self.note_at(steps::PAINT, &if what.is_empty() { format!("{all} pictures") } else { format!("{} of {all}: {what}", done + 1) })
+    }
     fn drawing(&self, a: Aspect) -> Result<()> {
         self.step(steps::drawing(a))
     }
@@ -197,5 +217,29 @@ impl Audience for Telling<'_> {
     }
     fn part(&self, script: &Script) {
         self.voice.next(script.clone());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::queue::{Hand, Work};
+    use super::*;
+
+    #[test]
+    fn the_painting_is_a_step_before_the_films() {
+        let q = Jobs::default();
+        let id = q.add(Work::Make { channel: "c".into(), slug: "one".into(), formats: vec![Aspect::Tall] }, "One").id;
+        let d = Desk::new(&q, &q.take(Hand::Drawer));
+        d.step(steps::VOICE).unwrap();
+        assert!(d.painting("the rower in the boat", 3, 12) && d.painting("a white lighthouse", 4, 12));
+        let job = || q.all().into_iter().find(|j| j.id == id).unwrap();
+        let names = |j: &Job| j.steps.iter().map(|s| (s.name.clone(), s.mark)).collect::<Vec<_>>();
+        let j = job();
+        assert_eq!(names(&j)[..3], [(steps::VOICE.to_string(), Mark::Done), (steps::PAINT.to_string(), Mark::Doing), (steps::drawing(Aspect::Tall).to_string(), Mark::Waiting)]);
+        assert_eq!((j.steps[1].note.as_str(), (j.progress * 12.0).round()), ("5 of 12: a white lighthouse", 4.0));
+        d.drawing(Aspect::Tall).unwrap();
+        assert_eq!(names(&job())[1..3].iter().map(|n| n.1).collect::<Vec<_>>(), [Mark::Done, Mark::Doing]);
+        q.stop(id);
+        assert!(!d.painting("more", 5, 12), "stop ends the painting");
     }
 }

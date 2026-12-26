@@ -42,6 +42,7 @@ fn one(s: &Server, d: &Desk, job: &Taken) -> Result<Next> {
         Work::Order(o) => return order::write(s, d, o),
         Work::Make { formats, .. } => make::films(s, d, &episode()?, formats)?,
         Work::Words { language, .. } => make::words(s, d, &episode()?, language)?,
+        Work::Paint { formats, shot, .. } => make::paint(s, d, &episode()?, formats, *shot)?,
     }
     Ok(Next::default())
 }

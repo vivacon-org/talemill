@@ -10,6 +10,11 @@ use studio_domain::storyboard::{Aspect, Storyboard};
 
 /// Sees how far a production is, and can stop it with an error.
 pub trait Watch: Sync {
+    /// The pictures of a painted film are made first: what is painted now, how many are ready, and
+    /// how many it needs. false stops it.
+    fn painting(&self, _: &str, _done: usize, _all: usize) -> bool {
+        true
+    }
     fn drawing(&self, _: Aspect) -> Result<()> {
         Ok(())
     }
@@ -32,9 +37,10 @@ fn done<T>(h: ScopedJoinHandle<'_, Result<T>>, what: &str) -> Result<T> {
 impl Studio {
     /// The films of a video in these formats and its thumbnails; answers a report for each film. "scale": 1 for the real thing.
     pub fn produce(&self, e: &Episode, b: &Storyboard, formats: &[Aspect], scale: f32, watch: &dyn Watch) -> Result<Vec<Report>> {
+        self.paint(b, formats, &|what, done, all| watch.painting(what, done, all))?;
         let (inspector, room) = (&self.inspector(), self.workroom()?);
         let wav = &room.file("sound.wav");
-        scope(|s| {
+        let reports = scope(|s| {
             let thumbnails = s.spawn(|| self.thumbnails(e, b));
             self.sound_to(b, wav)?;
             let heard = s.spawn(|| inspector.heard(wav));
@@ -53,7 +59,9 @@ impl Studio {
             films
                 .into_iter()
                 .map(|(a, facts)| inspector.judge(&e.script, b, a, &done(facts, "the measuring")?, heard.as_deref()))
-                .collect()
-        })
+                .collect::<Result<Vec<Report>>>()
+        })?;
+        self.tidy_painted(e, b)?;
+        Ok(reports)
     }
 }

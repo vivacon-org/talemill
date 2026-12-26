@@ -8,6 +8,8 @@ studio has to change.
 | Name | What | Lost? |
 |---|---|---|
 | `output/<channel>/<video>/...` | films and thumbnails | can be made again |
+| `output/<channel>/<video>/painted/...` | the painted pictures of a video in a painted style | can be painted again, one or two minutes each |
+| `output/.styles/<style>/painted/...` | the pictures on the cards of the painted styles | can be painted again |
 | `output/.trash/<channel>/<video>-<time>/...` | the same for videos in the trash | the script is in the database |
 | `pictures/<file>` | real pictures, and your own | found pictures can be found again, **your own cannot** |
 

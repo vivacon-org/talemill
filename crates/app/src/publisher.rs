@@ -51,7 +51,13 @@ impl Publisher<'_> {
             t += &format!("\nMusic:\n{}\n", credits.join("\n"));
         }
         let real = b.scenes.iter().any(|s| s.bg == "photo");
-        t += if real { "\nThe narration is a computer voice. The pictures are real and free to use." } else { "\nThe voices are computer voices and the animation is made with code." };
+        t += if real {
+            "\nThe narration is a computer voice. The pictures are real and free to use."
+        } else if studio_domain::shots::is_painted(&b.style) {
+            "\nThe voices are computer voices. The pictures are painted by an AI model, and the animation is made with code."
+        } else {
+            "\nThe voices are computer voices and the animation is made with code."
+        };
         if !e.channel.footer.is_empty() {
             t += &format!("\n\n{}", e.channel.footer);
         }

@@ -27,4 +27,6 @@ ebur128 = "0.1"
 skia-safe = { version = "0.159", default-features = false, features = ["binary-cache", "embed-icudtl", "pdf"] }
 
 [dev-dependencies]
+studio-art3d = { path = "../art3d" }
+studio-paint = { path = "../paint" }
 files-folder = { path = "../../plugins/files-folder" }

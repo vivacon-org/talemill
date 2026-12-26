@@ -1,12 +1,14 @@
 //! A script -> the finished files: films, thumbnails, subtitles, report.
 use super::desk::Desk;
 use super::made::{made, note_made};
-use super::steps::{TRANSLATE, VOICE, drawing};
+use super::steps::{DESCRIBE, PAINT, TRANSLATE, VOICE, drawing};
 use crate::Server;
 use anyhow::{Context, Result, anyhow, bail};
 use studio_app::Episode;
 use studio_app::production::Watch;
 use studio_domain::lint::Level;
+use studio_domain::shots::is_painted;
+use studio_domain::script::{self, Script};
 use studio_domain::storyboard::{Aspect, Storyboard};
 
 pub fn films(s: &Server, d: &Desk, e: &Episode, formats: &[Aspect]) -> Result<()> {
@@ -29,7 +31,52 @@ pub fn films(s: &Server, d: &Desk, e: &Episode, formats: &[Aspect]) -> Result<()
             st.files.remove(&e.film(a.name()))?;
         }
     }
-    note_made(st, e, key, &formats.iter().copied().zip(reports).collect::<Vec<_>>())
+    note_made(st, e, key, &formats.iter().copied().zip(reports).collect::<Vec<_>>())?;
+    // the card of a painted style shows a painted picture; the video is ready also without it
+    if is_painted(&b.style) {
+        let _ = st.paint_sample(&st.style(&b.style.id), &|_, _, _| d.wanted());
+    }
+    Ok(())
+}
+
+/// Only the pictures of a painted film, so that somebody can look at them first.
+pub fn paint(s: &Server, d: &Desk, e: &Episode, formats: &[Aspect], shot: Option<usize>) -> Result<()> {
+    let st = &s.studio;
+    d.step(VOICE)?;
+    let (_, b) = s.shelf.plan(st, e)?;
+    d.step(PAINT)?;
+    let brush = |what: &str, done, all| d.painting(what, done, all);
+    match shot {
+        Some(i) => st.paint_shot(&b, i, formats, &brush)?,
+        None => st.paint(&b, formats, &brush)?,
+    };
+    Ok(())
+}
+
+/// The writer says what the pictures of a painted film show. Without an answer the rules say it, and
+/// the video is just as complete.
+pub fn describe(s: &Server, d: &Desk, e: &Episode) -> Result<()> {
+    let st = &s.studio;
+    if !is_painted(&e.style) || !st.writer.is_some() {
+        return Ok(());
+    }
+    d.extra(DESCRIBE)?;
+    if let Err(x) = imagine(s, e, false, &|t| d.note(t)) {
+        d.go_on()?;
+        eprintln!("{}: the pictures are described by the rules: {x:#}", e.slug);
+        d.note("The writer did not answer; the rules describe them");
+    }
+    Ok(())
+}
+
+/// Asks the writer, and keeps the answer in the script.
+pub fn imagine(s: &Server, e: &Episode, all: bool, go_on: &dyn Fn(&str) -> bool) -> Result<Script> {
+    let st = &s.studio;
+    let was = st.written(&e.channel.id, &e.slug)?;
+    let (_, b) = s.shelf.plan(st, e)?;
+    let new = st.imagine(e, &script::parse(&was.script)?, &b, all, go_on)?;
+    st.save_script_after(&e.channel.id, &e.slug, &new, Some(was.version))?;
+    Ok(new)
 }
 
 /// Brings all languages of a video up to date. A translator that fails must not cost the
@@ -61,6 +108,7 @@ pub fn words(s: &Server, d: &Desk, e: &Episode, code: &str) -> Result<()> {
         st.translate(e, &b, lang, &|t| d.note(t))?;
     }
     let b = st.board_in(e, &b, lang)?;
+    st.paint(&b, &[Aspect::Tall], &|what, done, all| d.painting(what, done, all))?;
     d.step(drawing(Aspect::Tall))?;
     st.render(e, &b, Aspect::Tall, 1.0, &|p| d.progress(p)).context("drawing")?;
     Ok(())

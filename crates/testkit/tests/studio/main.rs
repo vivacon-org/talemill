@@ -7,6 +7,7 @@ mod idea;
 mod kit;
 mod languages;
 mod library;
+mod painted;
 mod scripts;
 mod trash;
 

@@ -26,6 +26,9 @@ pub enum Cmd {
         /// Skip the AI model that writes stories
         #[arg(long)]
         no_writer: bool,
+        /// Also the painter for the painted styles: 5.5 GB, only for a Mac with an Apple chip
+        #[arg(long)]
+        painter: bool,
     },
     /// Write a script about a topic with the local AI model and Wikipedia
     Write {
@@ -68,6 +71,25 @@ pub enum Cmd {
         /// Half size, for a quick look
         #[arg(long)]
         draft: bool,
+    },
+    /// Paint the pictures of videos in a painted style, to look at them before the film is made
+    Paint {
+        scripts: Vec<String>,
+        /// Only for 9:16
+        #[arg(long)]
+        tall: bool,
+        /// Only for 16:9
+        #[arg(long)]
+        wide: bool,
+        /// Let the writer describe the pictures first
+        #[arg(long)]
+        describe: bool,
+        /// Only say what would be painted
+        #[arg(long)]
+        look: bool,
+        /// The pictures that show the painted styles on their cards
+        #[arg(long)]
+        styles: bool,
     },
     /// Only the thumbnails and the text for the upload, without the video
     Package {

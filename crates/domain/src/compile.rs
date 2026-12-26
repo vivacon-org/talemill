@@ -13,7 +13,7 @@ pub struct LineTiming {
 }
 
 /// Cues land a touch before the word, so the eye is ready when the ear hears it.
-const LEAD: f32 = 0.10;
+pub(crate) const LEAD: f32 = 0.10;
 const HEAD: f32 = 0.12;
 const TAIL: f32 = 0.9;
 
@@ -83,13 +83,16 @@ pub fn compile(script: &Script, timings: &[LineTiming], style: &Style) -> Storyb
     }
     director::add_sounds(&mut b);
     b.sfx.sort_by(|a, b| a.at.total_cmp(&b.at));
+    if crate::shots::is_painted(style) {
+        b.shots = crate::shots::shots(&b);
+    }
     b
 }
 
 fn apply(b: &mut Storyboard, scene: &mut Scene, script: &Script, c: &Cue, at: f32, preset: bool) {
     match c {
         Cue::Enter { id, kind, args } => {
-            let (mut kind, mut args) = (kind.clone(), args.clone());
+            let (name, mut kind, mut args) = (kind, kind.clone(), args.clone());
             // resolve the script's own characters (a cast member may extend another)
             for _ in 0..4 {
                 let Some((base, base_args)) = script.cast.get(&kind) else { break };
@@ -102,6 +105,10 @@ fn apply(b: &mut Storyboard, scene: &mut Scene, script: &Script, c: &Cue, at: f3
                 kind = base.clone();
             }
             args.remove("voice"); // for the ear only
+            if kind != *name && crate::shots::is_painted(&b.style) {
+                // a painter is told who it is
+                args.insert("cast".into(), name.clone());
+            }
             // entering again replaces the one on stage, and a card replaces
             // the card that hangs in the same place
             let spot = args.get("at").cloned().unwrap_or_default();

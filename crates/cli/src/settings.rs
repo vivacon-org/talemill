@@ -22,6 +22,7 @@ pub struct Config {
     pub anthropic: Online,
     pub sqlite: Sqlite,
     pub folder: Folder,
+    pub sdcpp: Sdcpp,
 }
 
 #[derive(Deserialize, Clone)]
@@ -40,6 +41,15 @@ pub struct Plugins {
     pub ledger: String,
     /// Where films and real pictures are kept.
     pub files: String,
+    /// Paints the pictures for the painted styles.
+    pub painter: String,
+}
+
+#[derive(Deserialize, Clone)]
+#[serde(default, deny_unknown_fields)]
+pub struct Sdcpp {
+    /// Has the program and its models.
+    pub dir: String,
 }
 
 #[derive(Deserialize, Clone)]
@@ -119,7 +129,12 @@ impl Config {
 
 impl Default for Plugins {
     fn default() -> Self {
-        Self { voice: "kokoro".into(), listener: "whisper".into(), writer: "ollama".into(), standin: "none".into(), translator: "same".into(), facts: "wikipedia".into(), pictures: "commons".into(), encoder: "ffmpeg".into(), ledger: "sqlite".into(), files: "folder".into() }
+        Self { voice: "kokoro".into(), listener: "whisper".into(), writer: "ollama".into(), standin: "none".into(), translator: "same".into(), facts: "wikipedia".into(), pictures: "commons".into(), encoder: "ffmpeg".into(), ledger: "sqlite".into(), files: "folder".into(), painter: "sdcpp".into() }
+    }
+}
+impl Default for Sdcpp {
+    fn default() -> Self {
+        Self { dir: "models/painter".into() }
     }
 }
 impl Default for Folder {

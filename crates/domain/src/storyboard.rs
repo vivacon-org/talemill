@@ -1,5 +1,6 @@
 //! The technical input of the renderer: everything timed, nothing left to decide.
 use crate::script::Args;
+use crate::shots::Shot;
 use crate::style::Style;
 use serde::{Deserialize, Serialize};
 
@@ -15,6 +16,9 @@ pub struct Storyboard {
     pub words: Vec<TimedWord>,
     pub voice: Vec<VoiceClip>,
     pub sfx: Vec<SfxCue>,
+    /// The pictures of a painted film; they stay the same when the captions get another language.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub shots: Vec<Shot>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]

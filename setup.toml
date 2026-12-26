@@ -93,3 +93,57 @@ sha256 = "3712b9bd32cae83a22f67ee7a4466d8d7a4f21646ac8a07d19bf9418e8767a70"
 licence = "Apache-2.0"
 only = "writer"
 
+# The painter, for the painted styles: only with "./run.sh setup --painter", or with the button under
+# Settings, Plug-ins. The program is stable-diffusion.cpp; everything is free, also to earn money.
+
+[[file]]
+path = "models/painter/bin/sd.zip"
+url = "https://github.com/leejet/stable-diffusion.cpp/releases/download/master-1307-0a45f1e/sd-master-0a45f1e-bin-Darwin-macOS-26.7.3-arm64.zip"
+sha256 = "01c76ce533a1b1071a6e9c790de6a48f0cbdf254b19f039948e4b94caa6b3b11"
+licence = "MIT"
+only = "painter"
+on = "macos-aarch64"
+unzip = ["sd-cli", "libstable-diffusion.dylib", "stable-diffusion.cpp.txt", "ggml.txt"]
+mb = 49
+
+[[file]]
+path = "models/painter/klein.gguf"
+url = "https://huggingface.co/leejet/FLUX.2-klein-4B-GGUF/resolve/main/flux-2-klein-4b-Q4_0.gguf"
+sha256 = "d1023499ef3f2f82ff7c50e6778495195c1b6cc34835741778868428111f9ff4"
+licence = "Apache-2.0"
+only = "painter"
+mb = 2460
+
+[[file]]
+path = "models/painter/qwen3.gguf"
+url = "https://huggingface.co/unsloth/Qwen3-4B-GGUF/resolve/main/Qwen3-4B-Q4_K_M.gguf"
+sha256 = "f6f851777709861056efcdad3af01da38b31223a3ba26e61a4f8bf3a2195813a"
+licence = "Apache-2.0"
+only = "painter"
+mb = 2497
+
+[[file]]
+path = "models/painter/vae.safetensors"
+url = "https://huggingface.co/black-forest-labs/FLUX.2-small-decoder/resolve/main/full_encoder_small_decoder.safetensors"
+sha256 = "ea4273f02d1fafbf8e1d1c2cf6018ed8748652eb0bf34f2dd91171f16f15ab62"
+licence = "Apache-2.0"
+only = "painter"
+mb = 250
+
+# makes the pictures larger, with clean lines
+[[file]]
+path = "models/painter/sharp.pth"
+url = "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.2.4/RealESRGAN_x4plus_anime_6B.pth"
+sha256 = "f872d837d3c90ed2e05227bed711af5671a6fd1c9f7d7e91c911a61f155e99da"
+licence = "BSD-3-Clause"
+only = "painter"
+mb = 18
+
+# finds the figure in a picture
+[[file]]
+path = "models/painter/figure.onnx"
+url = "https://huggingface.co/skytnt/anime-seg/resolve/main/isnetis.onnx"
+sha256 = "f15622d853e8260172812b657053460e20806f04b9e05147d49af7bed31a6e99"
+licence = "Apache-2.0"
+only = "painter"
+mb = 176

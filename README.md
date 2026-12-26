@@ -59,7 +59,19 @@ to copy it: [docs/DATABASE.md](docs/DATABASE.md).
 
 ## Styles
 
-29 of them. Three are a world of their own, not paper:
+31 of them. In two of them every picture is **painted by a picture model on this computer**, free and
+without a network ([docs/PAINTED.md](docs/PAINTED.md)):
+
+- **Anime film:** pictures that fill the screen, close-ups, whip pans, speed lines, eyes that blink
+- **American comic:** pages with panels, the camera travels from one to the next, sound words,
+  people who step out of their panel
+
+Get the painter once: `./run.sh setup --painter` (5.4 GB), or *Settings*, *Plug-ins*, *Painter*. It
+needs a Mac with an Apple chip, and time: one or two minutes for every picture. So order such a
+video and do something else. The painter makes mistakes, a hand too many for example: under
+*Pictures* every one has its words and a button **Draw again**.
+
+Three are a world of their own, not paper:
 
 - **Anime:** tall people with large shining eyes, light and shadow on faces and clothes, painted
   skies and places
@@ -145,6 +157,7 @@ letters, too long to read. It cannot judge whether a joke works in Hindi.
 | Sound effects | made by this program | no |
 | Characters and backgrounds | drawn by this program | no |
 | Icons: Fluent Emoji | MIT | no, in videos |
+| Painted pictures: FLUX.2 klein 4B | Apache 2.0, also to earn money | no; the upload text says that an AI model painted them |
 | Voice: Kokoro 82M | Apache 2.0 | no |
 | Real pictures: Wikimedia Commons | only CC0 and public domain | no, but it is shown and in the upload text |
 | Facts: Wikipedia | CC BY-SA 4.0 | the sources are in the upload text; leave them there |
@@ -207,6 +220,7 @@ A video is `<channel>/<video>`, as in the address of its page, or a file with a 
 | `stage <file.txt>` | your own text -> script, without AI |
 | `build <videos>` | the finished videos (`--tall`, `--wide`, `--draft`) |
 | `sheet <video>` | the whole video in one picture (`--style comic`, `--every 2`) |
+| `paint <videos>` | only the pictures of a painted style, to look at them first (`--describe`: the writer says what they show, `--look`: only list them) |
 | `lint`, `check` | mistakes, quality |
 | `package <videos>` | thumbnails and the text for the upload (`--out <folder>`: also captions and text as files) |
 | `watch <videos>` | is it boring? A first viewer hears the story and says where they would leave (`--prove`: tests the viewer) |
@@ -217,4 +231,4 @@ A video is `<channel>/<video>`, as in the address of its page, or a file with a 
 | `profile <video>` | how long each part of making this video takes |
 | `bench "<article>" --with ollama:<model> --with claude:sonnet` | writers against each other: time and mistakes |
 
-More: [script format](docs/SCRIPT-FORMAT.md) · [architecture, plug-ins, styles](docs/ARCHITECTURE.md) · [the 3D look](docs/3D.md) · [the physics](docs/PHYSICS.md) · [writers compared](docs/WRITERS.md) · [testing](docs/TESTING.md) · [database](docs/DATABASE.md) · [films and pictures](docs/FILES.md) · [what platforms pay for](docs/EARNING.md) · [the subject to begin with](docs/NICHE.md)
+More: [script format](docs/SCRIPT-FORMAT.md) · [architecture, plug-ins, styles](docs/ARCHITECTURE.md) · [the 3D look](docs/3D.md) · [the painted styles](docs/PAINTED.md) · [the physics](docs/PHYSICS.md) · [writers compared](docs/WRITERS.md) · [testing](docs/TESTING.md) · [database](docs/DATABASE.md) · [films and pictures](docs/FILES.md) · [what platforms pay for](docs/EARNING.md) · [the subject to begin with](docs/NICHE.md)

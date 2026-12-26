@@ -33,6 +33,10 @@ impl Both {
     pub fn new(flat: Theatre, root: &Path) -> Result<Self> {
         Ok(Self { flat, things: Things::load(root)?, gpu: OnceLock::new(), chip: OnceLock::new(), quality: None })
     }
+    /// The flat engine, for whoever draws over its pictures.
+    pub fn flat(&self) -> &Theatre {
+        &self.flat
+    }
     /// Fixes what a picture may cost. Without this small pictures are drawn faster than large ones.
     pub fn with_quality(self, q: Quality) -> Self {
         Self { quality: Some(q), ..self }

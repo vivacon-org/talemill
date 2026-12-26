@@ -1,0 +1,9 @@
+[package]
+name = "studio-onnx"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+ort = "=2.0.0-rc.15"

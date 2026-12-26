@@ -2,9 +2,10 @@
 use crate::hub::{Hub, WRITERS, variable};
 use crate::plugins::{files, writer};
 use crate::settings::Config;
+use crate::setup;
 use anyhow::{Context, Result, bail, ensure};
 use std::time::Instant;
-use studio_domain::ports::{Choice, Field, Part, PictureSource, FactSource, Plug};
+use studio_domain::ports::{Choice, Field, Painter, Part, PictureSource, FactSource, Plug, Wanted};
 
 impl Hub {
     /// The models of an online service. It is asked at most every ten minutes, and never
@@ -84,6 +85,16 @@ impl Hub {
                 say("Wikimedia Commons", "Photos and paintings that everybody may use, also to earn money.");
                 p.online = true;
             }
+            "sdcpp" => {
+                say("FLUX.2 klein, on this computer", "Paints with stable-diffusion.cpp. One picture takes about a minute, and a video of a minute needs about 20 for each format. Free, also to earn money.");
+                if !painter_sdcpp::Sdcpp::missing(&self.root.join(&c.sdcpp.dir)).is_empty() {
+                    p.problem = "The program and its models are not here yet.".into();
+                    p.fetch = setup::painter_size(&self.root).map(|gb| format!("Download, {gb:.1} GB")).unwrap_or_default();
+                    if p.fetch.is_empty() {
+                        p.problem = "There is no such program for this kind of computer yet; it needs a Mac with an Apple chip.".into();
+                    }
+                }
+            }
             "kokoro" => say("Kokoro", "11 voices on this computer."),
             "ffmpeg" => say("FFmpeg", "Makes the video files on this computer."),
             "folder" => say("A folder", &format!("Films are in the folder \"output\", real pictures in \"pictures\"{}. Copy them to keep them safe.", if c.folder.dir == "." { " of the studio".into() } else { format!(" of {}", c.folder.dir) })),
@@ -123,6 +134,7 @@ impl Hub {
             part("translator", "Translator", "Writes the subtitles in other languages.", &p.translator, true, &[&["same"], &WRITERS[..]].concat()),
             part("facts", "Facts", "Where stories are looked up.", &p.facts, true, &["wikipedia", "review", "books", "all"]),
             part("pictures", "Real pictures", "Where photos and paintings come from.", &p.pictures, true, &["commons"]),
+            part("painter", "Painter", "Paints the pictures for the painted styles, where every picture is made for the story.", &p.painter, true, &["sdcpp"]),
             part("listener", "Listener", "Hears the finished voice for the quality check.", &p.listener, true, &["whisper"]),
             part("voice", "Voice", "Speaks the story.", &p.voice, false, &["kokoro"]),
             part("encoder", "Video files", "Makes the files for YouTube, TikTok and Reels.", &p.encoder, false, &["ffmpeg"]),
@@ -171,6 +183,12 @@ impl Hub {
                 format!("It works: found a story about an alligator farm in {}.", secs(start))
             }
             ("pictures", "commons") => format!("It works: {} free pictures of the Eiffel Tower in {}.", pictures_commons::Commons.find("Eiffel Tower")?.len(), secs(start)),
+            ("painter", "sdcpp") => {
+                let p = painter_sdcpp::Sdcpp::new(&self.root.join(&c.sdcpp.dir), &self.root.join(".cache/work"));
+                let r = p.paint(&Wanted { words: "Japanese anime film still, crisp ink lines, two-tone cel shading: a small wooden boat on a quiet blue sea".into(), width: 512, height: 512, seed: 1, ..Default::default() }, &|| true)?;
+                ensure!(r.picture.len() > 20_000, "It painted, but the picture is empty.");
+                format!("It works: painted a small picture in {}.", secs(start))
+            }
             ("listener", "whisper") => {
                 ensure!(asr_whisper::Whisper::new(&self.root.join(&c.whisper.model)).ready(), "The model is missing: run ./run.sh setup once.");
                 "The model is there.".into()

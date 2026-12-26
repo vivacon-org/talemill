@@ -58,6 +58,8 @@ fn words(method: &Method, path: &str) -> Option<(&'static str, String, String)> 
         ["videos", _, _, "posts", _] if delete => video("removed a post"),
         ["videos", _, _, "copy"] => video("copied the video"),
         ["videos", _, _, "restage"] => video("chose all pictures again"),
+        ["videos", _, _, "paint"] => video("ordered painted pictures"),
+        ["videos", _, _, "imagine"] => video("let the writer describe the pictures"),
         ["videos", _, _, "text"] if put => video("changed the script"),
         ["videos", _, _, "viewer"] if post => video("asked a first viewer"),
         ["styles"] if put => Some(("saved a look", String::new(), String::new())),

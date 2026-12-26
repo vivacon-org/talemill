@@ -6,6 +6,7 @@ publish.workspace = true
 
 [dependencies]
 studio-domain.workspace = true
+studio-onnx.workspace = true
 anyhow.workspace = true
 serde_json.workspace = true
 misaki-rs = "0.12"

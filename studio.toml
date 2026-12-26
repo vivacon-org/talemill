@@ -13,6 +13,7 @@ encoder = "ffmpeg"
 ledger = "sqlite"     # the database: channels, topics, videos, jobs, posts (docs/DATABASE.md)
 files = "folder"      # films and real pictures, which are too big for the database (docs/FILES.md)
 standin = "ollama"
+painter = "sdcpp"     # paints the pictures of the painted styles; "none" to switch off (docs/PAINTED.md)
 
 [video]
 fps = 30
@@ -43,6 +44,9 @@ model = "gemini-3.6-flash"
 
 [sqlite]
 file = "data/studio.db"   # one file, not in git; a copy for each day is in data/backups
+
+[sdcpp]
+dir = "models/painter"    # stable-diffusion.cpp and FLUX.2 klein: ./run.sh setup --painter
 
 [folder]
 dir = "."                 # has the folders output/ and pictures/; may be on another disk

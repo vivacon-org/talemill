@@ -17,9 +17,90 @@ struct File {
     path: String,
     url: String,
     sha256: String,
-    /// "writer": skipped with --no-writer.
+    /// "writer": skipped with --no-writer. "painter": only with --painter.
     #[serde(default)]
     only: String,
+    /// For this kind of computer only: "macos-aarch64".
+    #[serde(default)]
+    on: String,
+    /// It is an archive: these files of it are put beside "path".
+    #[serde(default)]
+    unzip: Vec<String>,
+    /// How large it is; for the button that downloads it.
+    #[serde(default)]
+    mb: u64,
+}
+
+impl File {
+    fn fits(&self) -> bool {
+        self.on.is_empty() || self.on == format!("{}-{}", std::env::consts::OS, std::env::consts::ARCH)
+    }
+    /// It is there, and it is the right one. An archive leaves a note about where its files come from.
+    fn there(&self, root: &Path) -> Result<bool> {
+        let to = root.join(&self.path);
+        if self.unzip.is_empty() {
+            return Ok(to.exists() && sum(&to)? == self.sha256);
+        }
+        let all = self.unzip.iter().all(|f| to.with_file_name(f).is_file());
+        Ok(all && std::fs::read_to_string(to.with_extension("from")).is_ok_and(|s| s.trim() == self.sha256))
+    }
+    fn fetch(&self, root: &Path, say: Say) -> Result<()> {
+        let to = root.join(&self.path);
+        get(&self.url, &to, Some(&self.sha256), say)?;
+        if !self.unzip.is_empty() {
+            unpack(&to, &self.unzip)?;
+            std::fs::write(to.with_extension("from"), &self.sha256)?;
+            std::fs::remove_file(to)?;
+        }
+        Ok(())
+    }
+}
+
+/// Hears how many MB are there, and of how many.
+type Say<'a> = &'a dyn Fn(u64, u64);
+
+/// Takes only the files that are wanted out of an archive, wherever they lie in it.
+fn unpack(zip: &Path, wanted: &[String]) -> Result<()> {
+    let mut all = zip::ZipArchive::new(std::fs::File::open(zip)?)?;
+    let names: Vec<String> = all.file_names().filter_map(|n| Some(n.ok()?.to_string())).collect();
+    for w in wanted {
+        let name = names.iter().find(|n| n.rsplit('/').next() == Some(w)).with_context(|| format!("{w} is not in the archive"))?;
+        let (mut from, to) = (all.by_name(name)?, zip.with_file_name(w));
+        std::io::copy(&mut from, &mut std::fs::File::create(&to)?)?;
+        #[cfg(unix)]
+        std::fs::set_permissions(&to, std::os::unix::fs::PermissionsExt::from_mode(if w.contains(".txt") { 0o644 } else { 0o755 }))?;
+    }
+    Ok(())
+}
+
+fn list(root: &Path) -> Result<Vec<File>> {
+    let list: List = toml::from_str(&std::fs::read_to_string(root.join("setup.toml"))?).context("setup.toml")?;
+    Ok(list.file)
+}
+
+fn painters(root: &Path) -> Result<Vec<File>> {
+    let all: Vec<File> = list(root)?.into_iter().filter(|f| f.only == "painter").collect();
+    ensure!(!all.is_empty() && all.iter().all(File::fits), "there is no painter for this kind of computer yet; it needs a Mac with an Apple chip");
+    Ok(all)
+}
+
+/// How many GB the painter is, if it can work on this computer.
+pub fn painter_size(root: &Path) -> Option<f32> {
+    painters(root).ok().map(|all| all.iter().map(|f| f.mb).sum::<u64>() as f32 / 1000.0)
+}
+
+/// Gets the program and the models that paint.
+pub fn painter(root: &Path, say: &dyn Fn(&str)) -> Result<()> {
+    let all = painters(root)?;
+    let total: u64 = all.iter().map(|f| f.mb).sum();
+    let mut before = 0;
+    for f in &all {
+        if !f.there(root)? {
+            f.fetch(root, &|mb, _| say(&format!("{:.1} of {:.1} GB", (before + mb) as f32 / 1000.0, total as f32 / 1000.0)))?;
+        }
+        before += f.mb;
+    }
+    Ok(())
 }
 
 #[derive(Deserialize)]
@@ -37,7 +118,7 @@ fn sum(f: &Path) -> Result<String> {
 
 /// Downloads next to the target and renames at the end, so that a half file
 /// never looks like a whole one.
-fn get(url: &str, to: &Path, sha: Option<&str>) -> Result<()> {
+fn get(url: &str, to: &Path, sha: Option<&str>, say: Say) -> Result<()> {
     if let Some(d) = to.parent() {
         std::fs::create_dir_all(d)?;
     }
@@ -56,9 +137,9 @@ fn get(url: &str, to: &Path, sha: Option<&str>) -> Result<()> {
         out.write_all(&buf[..n])?;
         hash.update(&buf[..n]);
         done += n as u64;
-        if done - shown > 200_000_000 {
+        if done - shown > 20_000_000 {
             shown = done;
-            println!("    {} of {} MB", done / 1_000_000, size.unwrap_or(0) / 1_000_000);
+            say(done / 1_000_000, size.unwrap_or(0) / 1_000_000);
         }
     }
     drop(out);
@@ -72,16 +153,24 @@ fn get(url: &str, to: &Path, sha: Option<&str>) -> Result<()> {
     Ok(())
 }
 
-pub fn run(root: &Path, writer: bool) -> Result<()> {
-    let list: List = toml::from_str(&std::fs::read_to_string(root.join("setup.toml"))?).context("setup.toml")?;
-    for f in list.file.iter().filter(|f| writer || f.only != "writer") {
-        let to = root.join(&f.path);
-        if to.exists() && sum(&to)? == f.sha256 {
+/// Says on the terminal how far a large file is.
+fn told(mb: u64, all: u64) {
+    if mb / 200 != mb.saturating_sub(21) / 200 {
+        println!("    {mb} of {all} MB");
+    }
+}
+
+pub fn run(root: &Path, writer: bool, painter: bool) -> Result<()> {
+    if painter {
+        painters(root)?;
+    }
+    for f in list(root)?.iter().filter(|f| match f.only.as_str() { "writer" => writer, "painter" => painter, _ => true }) {
+        if f.there(root)? {
             println!("have    {}", f.path);
             continue;
         }
         println!("getting {}", f.path);
-        get(&f.url, &to, Some(&f.sha256))?;
+        f.fetch(root, &told)?;
     }
     let music = root.join("assets/music");
     let tracks: BTreeMap<String, Track> = serde_json::from_str(&std::fs::read_to_string(music.join("catalog.json"))?)?;
@@ -91,7 +180,7 @@ pub fn run(root: &Path, writer: bool) -> Result<()> {
         if !to.exists() {
             println!("getting music: {}", t.title);
             // one missing tune is no reason to stop; the studio offers only what is there
-            if let Err(e) = get(&t.url, &to, None) {
+            if let Err(e) = get(&t.url, &to, None, &told) {
                 lost.push(format!("{}: {e:#}", t.title));
             }
         }

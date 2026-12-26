@@ -74,6 +74,7 @@ impl Kit {
             facts: Slot::from(Arc::new(FakeFacts::read(&project.join("tests/articles"))?) as Arc<dyn studio_domain::ports::FactSource>),
             pictures: Slot::from(Arc::new(FakePictures) as Arc<dyn studio_domain::ports::PictureSource>),
             artist: Box::new(Shared(common.theatre.clone())),
+            painter: Slot::from(Arc::new(FakePainter::default()) as Arc<dyn studio_domain::ports::Painter>),
             mixer: Arc::new(Scribe(mixer.clone())),
             sounds: mixer,
             encoder: Arc::new(encoder.clone()),

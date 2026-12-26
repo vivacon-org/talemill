@@ -161,7 +161,8 @@ impl Studio {
         let files = std::fs::read_dir(self.root.join("packs/styles")).into_iter().flatten().flatten().map(|f| f.path());
         let mut v: Vec<Style> = files.filter(|f| f.extension().is_some_and(|e| e == "toml")).filter_map(|f| read_style(&f).map_err(|e| eprintln!("{e:#}")).ok()).collect();
         v.extend(self.own_styles());
-        const ORDER: [&str; 18] = [
+        const ORDER: [&str; 20] = [
+            "painted-anime", "painted-comic",
             "sticker", "toy3d", "doodle", "modern", "comic", "chalk", "film", "blueprint", "pixel", "clay", "papercut", "watercolour", "whiteboard", "neon", "noir", "shadow", "engraving", "documentary",
         ];
         v.sort_by_key(|s| (ORDER.iter().position(|o| *o == s.id).unwrap_or(ORDER.len()), s.name.to_lowercase()));

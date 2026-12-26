@@ -7,7 +7,7 @@
  crates/web  (server) ◀── crates/cli   reads studio.toml, picks plug-ins
      │                        │
      ▼                        ▼
- crates/app ◀──────────── plugins/*, crates/art, crates/art3d, crates/sim, crates/audio
+ crates/app ◀──────────── plugins/*, crates/art, art3d, paint, crates/sim, crates/audio
      │        use cases: ideas, write, stage, plan, sound, render, check, subtitles, bench
      ▼
  crates/domain   the language, the compiler, the rules, the ports
@@ -24,6 +24,8 @@ the browser, so the editor changes a script with the same code that reads it.
 | `app` | the use cases, one file for each ([below](#one-file-one-job)); `slot` holds a plug-in that can be exchanged while the studio runs; `clock` measures every call of a writer; `bench` compares writers |
 | `art` | `theatre` draws a frame; `look` turns a style into pens and colours; `person`, `animals`, `widgets`, `backgrounds`, `world` and `motion` (moving drawings); `cache` and `raster` make it fast |
 | `art3d` | the second drawing engine, for styles with `engine = "3d"`: rooms and people from simple shapes, light and shadow on the graphics chip; writing still comes from `art` ([3D](3D.md)) |
+| `paint` | the third engine, for styles with `engine = "paint"`: it films pictures that a painter made, as an anime or as pages of a comic; writing still comes from `art` ([painted](PAINTED.md)) |
+| `onnx` | the one environment that ONNX Runtime allows in a program, for all plug-ins with such a model |
 | `sim` | the physics: 16 experiments, the data of worlds, places and things with their sources, and the stories told about them ([physics](PHYSICS.md)) |
 | `net` | the way to the internet for all plug-ins that ask a website: IPv4 first |
 | `audio` | makes all sound effects, cleans the voice, ducks the music, hits -14 LUFS |
@@ -31,7 +33,7 @@ the browser, so the editor changes a script with the same code that reads it.
 | `web` | axum server: `guard` (who may ask), `history` (who did what), `routes`, `jobs/` (two hands: one writes, one draws, so a new idea does not wait for a long video; `queue`, `desk` = what the page sees, `order` and `chapters` = writing, `make` = drawing), `shelf` (worked-out storyboards), `pictures` |
 | `cli` | `args` (what can be typed), `commands/` (one function each), `settings` (studio.toml), `plugins` (builds the studio), `hub` (exchanges plug-ins while it runs), `catalog` (describes and tests them) |
 | `ui` | Leptos pages; own workspace, because it is built for WebAssembly by `trunk` |
-| `plugins/*` | the ports: `Voice`, `Listener`, `Writer`, `FactSource`, `PictureSource`, `Library` and `Ledger` (the [database](DATABASE.md): channels, topics, scripts and choices; jobs, posts and numbers), both in `ledger-sqlite`; `Files` ([films and pictures](FILES.md)) in `files-folder`; FFmpeg does three small ones: `Encoder` (films), `ImageFiles` (pictures), `Meter` (measures a film). Music has two: `SoundMixer` and `SoundLibrary` |
+| `plugins/*` | the ports: `Voice`, `Listener`, `Writer`, `FactSource`, `PictureSource`, `Library` and `Ledger` (the [database](DATABASE.md): channels, topics, scripts and choices; jobs, posts and numbers), both in `ledger-sqlite`; `Files` ([films and pictures](FILES.md)) in `files-folder`; `Painter` ([painted pictures](PAINTED.md)) in `painter-sdcpp`; FFmpeg does three small ones: `Encoder` (films), `ImageFiles` (pictures), `Meter` (measures a film). Music has two: `SoundMixer` and `SoundLibrary` |
 | `testkit` | stand-ins for all plug-ins and the checks behind `studio test` ([testing](TESTING.md)) |
 
 Two plug-ins wrap others: `source-review` adds the essays of The Public Domain Review to
@@ -51,6 +53,7 @@ whole studio, so it can be read, tested and exchanged alone:
 | `hints`, `staging`, `polish` | story to a script that moves | writer; none |
 | `viewer` | is it boring? The story as somebody hears it for the first time | writer |
 | `narrator`, `rehearsal` | words to voice; the same while the story is written | voice |
+| `imagine`, `paint` | what the pictures of a painted film show; painting those that are missing | writer; painter, files |
 | `film` | storyboard to frames to a file | artist, encoder |
 | `publisher` | thumbnails, captions, upload text | artist, images, mixer, files |
 | `inspector` | measures and judges a finished film | artist, meter, listener |
@@ -208,7 +211,7 @@ own* in the studio. Every field is explained in `crates/domain/src/style.rs`.
 
 `family` says how the picture is made, and the app lists styles by it: `anime` and
 `documentary` have their own way of drawing people, places and light (`crates/art/src/anime`),
-`3d` is another engine, everything else shares the flat drawings.
+`3d` and `painted` are other engines, everything else shares the flat drawings.
 
 ## Add a way of telling
 

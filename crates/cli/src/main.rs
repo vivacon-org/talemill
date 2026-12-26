@@ -13,7 +13,7 @@ mod standin;
 use anyhow::{Context, Result};
 use args::{Cli, Cmd};
 use clap::Parser;
-use commands::{channel, film, plan, profile, story, vocab, watch};
+use commands::{channel, film, paint, plan, profile, story, vocab, watch};
 use std::path::PathBuf;
 use studio_app::Studio;
 use studio_domain::storyboard::Aspect;
@@ -42,7 +42,7 @@ fn studio() -> Result<Studio> {
 fn main() -> Result<()> {
     match Cli::parse().cmd {
         Cmd::Serve { listen, open } => studio_web::serve(studio()?, studio_web::Options { listen, open, password: std::env::var("STUDIO_PASSWORD").ok() }),
-        Cmd::Setup { no_writer } => setup::run(&root()?, !no_writer),
+        Cmd::Setup { no_writer, painter } => setup::run(&root()?, !no_writer, painter),
         Cmd::Write { topic, spirit, channel, rounds } => story::write(&studio()?, &topic, &spirit, &channel, rounds),
         Cmd::Stage { texts, kind } => story::stage(&studio()?, texts, &kind),
         Cmd::Bench { topic, writers, channel, out } => story::bench(&studio()?, topic, &writers, &channel, &out),
@@ -58,6 +58,7 @@ fn main() -> Result<()> {
             plan::sheet(&studio()?, plan::Sheet { script, aspect: if wide { Aspect::Wide } else { Aspect::Tall }, times, cols, scale, style, out })
         }
         Cmd::Build { scripts, tall, wide, draft } => film::build(&studio()?, scripts, tall, wide, draft),
+        Cmd::Paint { scripts, tall, wide, describe, look, styles } => paint::paint(&studio()?, &paint::Wish { scripts, tall, wide, describe, look, styles }),
         Cmd::Package { scripts, out } => film::package(&studio()?, scripts, out.as_deref()),
         Cmd::Subtitles { scripts, to, video, out } => film::subtitles(&studio()?, scripts, &to, video, out.as_deref()),
         Cmd::Speed { script } => profile::speed(&studio()?, &script),

@@ -1,6 +1,6 @@
 //! The addresses of the web app.
 use crate::history::{self, Tell, tell};
-use crate::jobs::{IMPROVED, WARNINGS, Work, formats, made, measured};
+use crate::jobs::{IMPROVED, WARNINGS, Work, formats, imagine, made, measured};
 use crate::shelf::prune;
 use crate::{Server, guard, pictures};
 use anyhow::{Context, bail, ensure};
@@ -26,6 +26,7 @@ use studio_domain::plan::{Sheet, Thoughts};
 use studio_domain::play;
 use studio_domain::ports::Picture;
 use studio_domain::script::{self, Script};
+use studio_domain::shots::is_painted;
 use studio_domain::stage;
 use studio_domain::storyboard::Storyboard;
 use studio_app::subtitles::known;
@@ -107,6 +108,8 @@ pub fn router(s: Srv) -> Router {
         .route("/api/videos/{c}/{v}/posts/{id}", put(count).delete(remove_post))
         .route("/api/videos/{c}/{v}/copy", post(copy_video))
         .route("/api/videos/{c}/{v}/restage", post(restage))
+        .route("/api/videos/{c}/{v}/paint", post(paint))
+        .route("/api/videos/{c}/{v}/imagine", post(describe))
         .route("/api/videos/{c}/{v}/text", get(text).put(save_text))
         .route("/api/videos/{c}/{v}/check", get(check))
         .route("/api/videos/{c}/{v}/viewer", get(watched).post(watch))
@@ -116,6 +119,7 @@ pub fn router(s: Srv) -> Router {
         .route("/api/plans/{key}/frame", get(pictures::frame))
         .route("/api/plans/{key}/frames", get(pictures::frames))
         .route("/api/plans/{key}/spots", get(pictures::spots))
+        .route("/api/plans/{key}/painted", get(painted))
         .route("/api/plans/{key}/sound", get(sound))
         .route("/api/rewrite", post(rewrite))
         .route("/api/styles", put(save_style))
@@ -235,7 +239,7 @@ async fn order(State(s): State<Srv>, Json(mut o): Json<Order>) -> Told<Job> {
         ensure!(o.idea.len() < 2000 && o.spirit.len() < 2000 && o.text.len() < 60_000, "this is too long for one video");
         let channel = s.studio.channel(&o.channel)?;
         // better now than after the story is written
-        s.studio.artist.ready(&s.studio.style(if o.style.is_empty() { &channel.style } else { &o.style }))?;
+        s.studio.ready_for(&s.studio.style(if o.style.is_empty() { &channel.style } else { &o.style }))?;
         let kind = s.studio.kind(&channel.kind);
         (o.fun, o.computed) = (kind.fun(), kind.computed());
         if o.computed && o.text.trim().is_empty() {
@@ -611,11 +615,49 @@ async fn make(State(s): State<Srv>, Path((c, v)): Path<(String, String)>, Json(n
     let j = slow(&s, move |s| {
         ensure!(!s.jobs.busy(&c, &v), "this video is already being made");
         let e = open(s, &c, &v)?;
-        s.studio.artist.ready(&s.studio.style(e.script.get("style")))?;
+        s.studio.ready_for(&e.style)?;
         let title = e.script.get("title").to_string();
         Ok(s.jobs.add(Work::Make { channel: c, slug: v, formats: formats(&names) }, &title))
     });
     Ok(Json(j.await?))
+}
+
+/// What to paint: these formats, and only this shot if one is named.
+#[derive(Deserialize)]
+#[serde(default)]
+#[derive(Default)]
+struct Brush {
+    formats: Vec<String>,
+    shot: Option<usize>,
+}
+
+/// Paints the pictures of a painted film before it is made, so that somebody can look at them.
+async fn paint(State(s): State<Srv>, Path((c, v)): Path<(String, String)>, Json(b): Json<Brush>) -> Answer<Json<Job>> {
+    let j = slow(&s, move |s| {
+        ensure!(!s.jobs.busy(&c, &v), "this video is being made already");
+        let e = open(s, &c, &v)?;
+        ensure!(is_painted(&e.style), "the style \"{}\" is drawn by the studio; nothing has to be painted", e.style.name);
+        s.studio.ready_for(&e.style)?;
+        let title = e.script.get("title").to_string();
+        Ok(s.jobs.add(Work::Paint { channel: c, slug: v, formats: formats(&b.formats), shot: b.shot }, &title))
+    });
+    Ok(Json(j.await?))
+}
+
+/// The writer says what the pictures show. "all": also those that have words already.
+async fn describe(State(s): State<Srv>, Path((c, v)): Path<(String, String)>, Json(all): Json<bool>) -> Answer<Json<Script>> {
+    let sc = slow(&s, move |s| {
+        let e = open(s, &c, &v)?;
+        ensure!(is_painted(&e.style), "only a painted style needs words for its pictures");
+        imagine(s, &e, all, &|_| true)
+    });
+    Ok(Json(sc.await?))
+}
+
+/// The names of the painted pictures that are there.
+async fn painted(State(s): State<Srv>, Path(key): Path<String>) -> Answer<Json<BTreeSet<String>>> {
+    let b = s.shelf.get(&key)?;
+    Ok(Json(slow(&s, move |s| s.studio.painted(&b)).await?))
 }
 
 /// The script as text, for people who like to write it.

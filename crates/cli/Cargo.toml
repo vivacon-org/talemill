@@ -9,6 +9,7 @@ studio-domain.workspace = true
 studio-app.workspace = true
 studio-art.workspace = true
 studio-art3d = { path = "../art3d" }
+studio-paint = { path = "../paint" }
 studio-audio.workspace = true
 studio-sim = { path = "../sim" }
 studio-web = { path = "../web" }
@@ -32,4 +33,6 @@ source-wikipedia = { path = "../../plugins/source-wikipedia" }
 source-wikisource = { path = "../../plugins/source-wikisource" }
 source-review = { path = "../../plugins/source-review" }
 pictures-commons = { path = "../../plugins/pictures-commons" }
+painter-sdcpp = { path = "../../plugins/painter-sdcpp" }
+zip = { version = "9", default-features = false, features = ["deflate"] }
 serde.workspace = true

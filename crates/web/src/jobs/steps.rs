@@ -12,6 +12,9 @@ pub const PICTURES: &str = "Choosing the pictures";
 pub const VOICE: &str = "Recording the voice";
 pub const PROOF: &str = "Checking the plan before drawing";
 pub const TRANSLATE: &str = "Translating the subtitles";
+/// Only a video in a painted style has these two.
+pub const DESCRIBE: &str = "Describing the pictures for the painter";
+pub const PAINT: &str = "Painting the pictures";
 const TALL: &str = "Drawing the tall video";
 const WIDE: &str = "Drawing the wide video";
 pub const CHECK: &str = "Checking the quality";
@@ -23,6 +26,7 @@ pub fn of(work: &Work) -> Vec<&'static str> {
         Work::Order(o) => [words(o), vec![PICTURES, VOICE, PROOF], if o.look_first { vec![] } else { films(&formats(&o.formats)) }].concat(),
         Work::Make { formats, .. } => [vec![VOICE], films(formats)].concat(),
         Work::Words { .. } => vec![TRANSLATE, TALL],
+        Work::Paint { .. } => vec![VOICE, PAINT],
     }
 }
 
@@ -41,6 +45,11 @@ fn films(f: &[Aspect]) -> Vec<&'static str> {
 
 pub fn drawing(a: Aspect) -> &'static str {
     if a == Aspect::Tall { TALL } else { WIDE }
+}
+
+/// What belongs before the films.
+pub fn is_drawing(name: &str) -> bool {
+    matches!(name, TALL | WIDE)
 }
 
 /// "tall", "wide"; nothing means both.

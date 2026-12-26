@@ -14,9 +14,17 @@ pub struct Style {
     /// How the app groups it: "anime", "3d", "documentary", or "" for a drawing on paper.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub family: String,
-    /// Which engine draws it: "" is the flat one, "3d" the one for the graphics chip (crates/art3d).
+    /// Which engine draws it: "" is the flat one, "3d" the one for the graphics chip (crates/art3d),
+    /// "paint" the one that films pictures of a painter (crates/paint).
     #[serde(skip_serializing_if = "String::is_empty")]
     pub engine: String,
+    /// For "paint": how the painter paints, in words for it.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub brush: String,
+    /// For "paint": how its pictures become a film: "anime" (they fill the screen and are cut
+    /// fast) or "comic" (they are panels, and the camera travels over the page).
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub staging: String,
 
     // ---- lines ----
     /// Colour of outlines, eyes and writing.
@@ -117,6 +125,8 @@ impl Default for Style {
             good_for: "funny history".into(),
             family: String::new(),
             engine: String::new(),
+            brush: String::new(),
+            staging: String::new(),
             ink: "2b2126".into(),
             outline: 1.0,
             own_outline: 0.0,
