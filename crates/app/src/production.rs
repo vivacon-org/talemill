@@ -1,6 +1,7 @@
 //! From a storyboard to the finished, checked files. What does not need the result of
-//! something else is done beside it: the thumbnails while the sound is mixed, the listening
-//! and the measuring while the films are drawn.
+//! something else is done beside it: the thumbnails while the sound is mixed, the listening,
+//! the measuring and the keeping while the films are drawn.
+use crate::film::Reel;
 use crate::{Episode, Studio};
 use anyhow::{Context, Result, anyhow};
 use std::thread::{ScopedJoinHandle, scope};
@@ -31,20 +32,23 @@ fn done<T>(h: ScopedJoinHandle<'_, Result<T>>, what: &str) -> Result<T> {
 impl Studio {
     /// All files of a video in these formats, and a report for each. "scale": 1 for the real thing.
     pub fn produce(&self, e: &Episode, b: &Storyboard, formats: &[Aspect], scale: f32, watch: &dyn Watch) -> Result<Vec<Report>> {
-        std::fs::create_dir_all(&e.out)?;
-        let inspector = &self.inspector();
+        let (inspector, room) = (&self.inspector(), self.workroom()?);
+        let wav = &room.file("sound.wav");
         scope(|s| {
             let papers = s.spawn(|| self.package(e, b));
-            let wav = self.sound(e, b)?;
-            let heard = s.spawn({
-                let wav = wav.clone();
-                move || inspector.heard(&wav)
+            self.sound_to(b, wav)?;
+            let heard = s.spawn(|| {
+                self.files.put(&e.file("sound.wav"), wav)?;
+                inspector.heard(wav)
             });
             let mut films = vec![];
             for a in formats {
                 watch.drawing(*a)?;
-                let film = self.render(e, b, *a, scale, &wav, &|p| watch.progress(p)).context("drawing")?;
-                films.push((*a, s.spawn(move || inspector.film(&film))));
+                let film = self.film_maker().make(&Reel { dir: room.dir(), slug: &e.slug, aspect: *a, scale }, b, wav, &|p| watch.progress(p)).context("drawing")?;
+                films.push((*a, s.spawn(move || {
+                    self.files.put(&e.film(a.name()), &film)?;
+                    inspector.film(&film)
+                })));
             }
             done(papers, "the packing")?;
             watch.checking()?;

@@ -45,14 +45,15 @@ pub mod write;
 
 pub use episode::Episode;
 
-use anyhow::{Result, bail};
-use film::{FilmMaker, Progress, Reel};
+use anyhow::{Result, bail, ensure};
+use film::{FilmMaker, Progress, Reel, format_of};
 use inspector::Inspector;
 use narrator::Narrator;
 use publisher::Publisher;
 use slot::Slot;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use store::Workroom;
 use studio_domain::compile::{LineTiming, compile};
 use studio_domain::lint::Level;
 use studio_domain::ports::*;
@@ -84,6 +85,8 @@ pub struct Studio {
     pub clock: Arc<clock::Clock>,
     /// Channels, topics, videos, subtitles and choices: what everybody shares.
     pub library: Arc<dyn Library>,
+    /// Films and real pictures: what is too big for the library.
+    pub files: Arc<dyn Files>,
     /// Remembers jobs, posts and numbers.
     pub ledger: Option<Arc<dyn Ledger>>,
 }
@@ -100,7 +103,10 @@ impl Studio {
         Inspector { artist: self.artist.as_ref(), meter: self.meter.as_ref(), listener: self.listener.as_ref() }
     }
     pub fn publisher(&self) -> Publisher<'_> {
-        Publisher { artist: self.artist.as_ref(), images: self.images.as_ref(), mixer: self.mixer.as_ref() }
+        Publisher { artist: self.artist.as_ref(), images: self.images.as_ref(), mixer: self.mixer.as_ref(), files: self.files.as_ref() }
+    }
+    fn workroom(&self) -> Result<Workroom> {
+        Workroom::open(&self.root)
     }
 }
 
@@ -132,29 +138,32 @@ impl Studio {
             bail!("{}:\n  {}", e.slug, bad.join("\n  "));
         }
         let b = self.board(e)?;
-        std::fs::create_dir_all(&e.out)?;
-        std::fs::write(e.out.join("storyboard.json"), serde_json::to_string_pretty(&b)?)?;
+        self.keep_board(e, &b)?;
         Ok(b)
     }
 
-    pub fn sound(&self, e: &Episode, b: &Storyboard) -> Result<PathBuf> {
-        let wav = e.out.join("sound.wav");
-        self.sound_to(b, &wav)?;
-        Ok(wav)
+    pub fn keep_board(&self, e: &Episode, b: &Storyboard) -> Result<()> {
+        self.files.write(&e.file("storyboard.json"), &serde_json::to_vec(b)?)
     }
 
-    /// The sound of a storyboard, anywhere.
+    /// The sound of a storyboard, as a file of this computer.
     pub fn sound_to(&self, b: &Storyboard, wav: &Path) -> Result<()> {
         self.mixer.mix(b, &self.voice_dir(), wav)
     }
 
-    pub fn render(&self, e: &Episode, b: &Storyboard, aspect: Aspect, scale: f32, wav: &Path, progress: Progress) -> Result<PathBuf> {
-        self.film_maker().make(&Reel { dir: &e.out, slug: &e.slug, aspect, scale }, b, wav, progress)
+    /// One film with its sound, and nothing else. Answers its name.
+    pub fn render(&self, e: &Episode, b: &Storyboard, aspect: Aspect, scale: f32, progress: Progress) -> Result<String> {
+        let room = self.workroom()?;
+        let (wav, name) = (room.file("sound.wav"), e.film(&format_of(aspect, b)));
+        self.sound_to(b, &wav)?;
+        let film = self.film_maker().make(&Reel { dir: room.dir(), slug: &e.slug, aspect, scale }, b, &wav, progress)?;
+        self.files.put(&name, &film)?;
+        Ok(name)
     }
 
     /// Everything around the video: captions, thumbnails, upload text.
     pub fn package(&self, e: &Episode, b: &Storyboard) -> Result<()> {
-        self.publisher().package(e, b)?;
+        self.publisher().package(e, b, &self.workroom()?)?;
         self.package_languages(e, b)
     }
 
@@ -170,9 +179,15 @@ impl Studio {
 
     /// Tall and wide have the same sound, so it is listened to only once.
     pub fn check_all(&self, e: &Episode, b: &Storyboard, aspects: &[Aspect]) -> Result<Vec<Report>> {
-        let i = self.inspector();
-        let films = aspects.iter().map(|a| i.film(&e.out.join(format!("{}-{}.mp4", e.slug, a.name())))).collect::<Result<Vec<_>>>()?;
-        let heard = i.heard(&e.out.join("sound.wav"))?;
+        let (i, room) = (self.inspector(), self.workroom()?);
+        // FFmpeg and the listener want files of this computer
+        let here = |name: String| {
+            let to = room.file(name.rsplit('/').next().unwrap_or(&name));
+            ensure!(self.files.take(&name, &to)?, "{name} is not there: make the video first");
+            Ok(to)
+        };
+        let films = aspects.iter().map(|a| i.film(&here(e.film(a.name()))?)).collect::<Result<Vec<_>>>()?;
+        let heard = i.heard(&here(e.file("sound.wav"))?)?;
         aspects
             .iter()
             .zip(films)
@@ -185,8 +200,8 @@ impl Studio {
     }
 
     fn keep_report(&self, e: &Episode, a: Aspect, r: &Report) -> Result<()> {
-        std::fs::write(e.out.join(format!("report-{}.txt", a.name())), r.text())?;
-        Ok(std::fs::write(e.out.join(format!("report-{}.json", a.name())), serde_json::to_string_pretty(r)?)?)
+        self.files.write(&e.file(&format!("report-{}.txt", a.name())), r.text().as_bytes())?;
+        self.files.write(&e.file(&format!("report-{}.json", a.name())), &serde_json::to_vec_pretty(r)?)
     }
 
     /// The same review without a finished video: only script, pace and picture.

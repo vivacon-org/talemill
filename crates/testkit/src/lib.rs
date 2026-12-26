@@ -16,7 +16,7 @@ use studio_app::slot::Slot;
 use studio_app::{Episode, Studio};
 use studio_art::Theatre;
 use studio_domain::channel::Channel;
-use studio_domain::ports::{Artist, Frame};
+use studio_domain::ports::{Artist, Files, Frame};
 use studio_domain::script::{self, Args};
 use studio_domain::storyboard::{Aspect, Storyboard};
 use studio_domain::style::Style;
@@ -37,6 +37,8 @@ pub struct Kit {
     pub writer: Option<Arc<ScriptedWriter>>,
     pub encoder: FakeEncoder,
     pub listener: Arc<FakeListener>,
+    /// Films and pictures; they are in no folder.
+    pub far: Arc<FarFiles>,
     // after the studio: the last one takes the folder away
     _common: Arc<Common>,
 }
@@ -56,10 +58,10 @@ impl Kit {
         let root = common.dir.join(format!("studio-{}", COUNT.fetch_add(1, Relaxed)));
         copy(&project.join("packs"), &root.join("packs"))?;
         link(&project.join("assets"), &root.join("assets"))?;
-        link(&common.dir.join("pictures"), &root.join("pictures"))?;
         let writer = writer.map(Arc::new);
         let slot = || writer.clone().map(|w| Slot::from(w as Arc<dyn studio_domain::ports::Writer>)).unwrap_or_default();
-        let (encoder, listener) = (FakeEncoder::default(), Arc::new(FakeListener::default()));
+        let far = Arc::new(FarFiles::with_pictures_of(&common.pictures));
+        let (encoder, listener) = (FakeEncoder::default(), Arc::new(FakeListener { files: far.clone(), ..Default::default() }));
         let mixer = Arc::new(studio_audio::Mixer::load(&root.join("assets"))?);
         // the real database, in memory: every studio has its own
         let db = Arc::new(ledger_sqlite::Sqlite::open(Path::new(":memory:"))?);
@@ -81,11 +83,12 @@ impl Kit {
             clock: Default::default(),
             teller: Some(Arc::new(studio_sim::Lab)),
             library: db.clone(),
+            files: far.clone(),
             ledger: Some(db),
             root,
         };
         studio.save_channel(Channel { id: CHANNEL.into(), name: "Test".into(), ..Default::default() })?;
-        Ok(Self { studio, writer, encoder, listener, _common: common })
+        Ok(Self { studio, writer, encoder, listener, far, _common: common })
     }
 
     pub fn channel(&self) -> Result<Channel> {
@@ -100,7 +103,23 @@ impl Kit {
 
     /// The same art engine, but it has drawn nothing yet.
     pub fn new_artist(&self) -> Result<Theatre> {
-        Theatre::load(&self.studio.root)
+        Ok(Theatre::load(&self.studio.root)?.with_pictures(self.far.clone()))
+    }
+
+    /// The files that are kept for a video.
+    pub fn kept(&self, e: &Episode) -> Vec<String> {
+        let all = self.far.list(&e.place).unwrap_or_default();
+        all.iter().filter_map(|f| f.name.strip_prefix(&format!("{}/", e.place)).map(String::from)).collect()
+    }
+    pub fn has(&self, e: &Episode, file: &str) -> bool {
+        self.kept(e).iter().any(|f| f == file)
+    }
+    /// One of them.
+    pub fn read(&self, e: &Episode, file: &str) -> Result<Vec<u8>> {
+        self.far.read(&e.file(file))?.with_context(|| format!("{file} is not there"))
+    }
+    pub fn text(&self, e: &Episode, file: &str) -> Result<String> {
+        Ok(String::from_utf8(self.read(e, file)?)?)
     }
 
     /// Every file in a folder of this studio, with the folders before it.
@@ -133,6 +152,7 @@ struct Common {
     project: PathBuf,
     dir: PathBuf,
     theatre: Arc<Theatre>,
+    pictures: Arc<FarFiles>,
 }
 
 impl Common {
@@ -144,11 +164,12 @@ impl Common {
             return Ok(c);
         }
         let dir = std::env::temp_dir().join(format!("video-studio-test-{}-{}", std::process::id(), COUNT.fetch_add(1, Relaxed)));
-        std::fs::create_dir_all(dir.join("pictures"))?;
+        std::fs::create_dir_all(&dir)?;
         for d in ["packs", "assets"] {
             link(&project.join(d), &dir.join(d))?;
         }
-        let c = Arc::new(Self { project: project.into(), theatre: Arc::new(Theatre::load(&dir)?), dir });
+        let pictures = Arc::new(FarFiles::default());
+        let c = Arc::new(Self { project: project.into(), theatre: Arc::new(Theatre::load(&dir)?.with_pictures(pictures.clone())), pictures, dir });
         *now = Arc::downgrade(&c);
         Ok(c)
     }

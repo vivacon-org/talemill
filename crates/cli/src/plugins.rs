@@ -7,7 +7,7 @@ use std::path::Path;
 use std::sync::Arc;
 use studio_app::Studio;
 use studio_app::clock::Timed;
-use studio_domain::ports::{Voice, Writer};
+use studio_domain::ports::{Files, Voice, Writer};
 
 pub fn unknown<T>(part: &str, x: &str) -> Result<T> {
     bail!("studio.toml: no {part} plug-in is called '{x}'")
@@ -57,6 +57,16 @@ fn database(root: &Path, c: &Config) -> Result<Arc<ledger_sqlite::Sqlite>> {
     Ok(Arc::new(ledger_sqlite::Sqlite::open(&root.join(&c.sqlite.file))?))
 }
 
+/// Where films and real pictures are kept. A bucket of S3 or R2 would be one line more (docs/FILES.md).
+pub fn files(root: &Path, c: &Config) -> Result<Arc<dyn Files>> {
+    match c.plugins.files.as_str() {
+        // without the "." the paths are easier to read
+        "folder" if c.folder.dir == "." => Ok(Arc::new(files_folder::Folder::new(root.to_path_buf()))),
+        "folder" => Ok(Arc::new(files_folder::Folder::new(root.join(&c.folder.dir)))),
+        x => unknown("files", x),
+    }
+}
+
 pub fn studio(root: &Path) -> Result<Studio> {
     // the file says where the database is, the database what was chosen on the page
     let c = settings::read(root)?;
@@ -66,6 +76,7 @@ pub fn studio(root: &Path) -> Result<Studio> {
         eprintln!("No copy of the database today: {e:#}");
     }
     let c = settings::chosen(root, db.as_ref())?;
+    let files = files(root, &c)?;
     let (encoder, mixer, hub) = (encoder(&c)?, Arc::new(studio_audio::Mixer::load(&root.join("assets"))?), Hub::new(root, &c, db.clone())?);
     Ok(Studio {
         fps: c.video.fps,
@@ -78,7 +89,8 @@ pub fn studio(root: &Path) -> Result<Studio> {
         clock: hub.clock.clone(),
         teller: Some(Arc::new(studio_sim::Lab)),
         plugs: Box::new(hub),
-        artist: Box::new(studio_art3d::Both::new(studio_art::Theatre::load(root)?, root)?),
+        artist: Box::new(studio_art3d::Both::new(studio_art::Theatre::load(root)?.with_pictures(files.clone()), root)?),
+        files,
         mixer: mixer.clone(),
         sounds: mixer,
         encoder: encoder.clone(),

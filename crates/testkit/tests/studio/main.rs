@@ -1,6 +1,7 @@
 //! The whole way of a video, without any AI: idea, facts, draft, checks, script, pictures,
 //! files. One program, so that everything shares one art engine.
 mod archive;
+mod files;
 mod film;
 mod idea;
 mod kit;

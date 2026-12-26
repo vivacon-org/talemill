@@ -14,7 +14,7 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::Path;
 use std::sync::{Arc, RwLock};
 use studio_domain::sky;
-use studio_domain::ports::{Artist, Frame};
+use studio_domain::ports::{Artist, Files, Frame};
 use studio_domain::script::Args;
 use studio_domain::storyboard::*;
 
@@ -58,7 +58,12 @@ impl Theatre {
     pub fn load(root: &Path) -> Result<Self> {
         let assets = root.join("assets");
         backgrounds::load_maps(&assets);
-        Ok(Self { res: Res::load(&assets)?, pack: Pack::load(&root.join("packs"), &assets)?, cels: Cache::new(700 << 20), sets: Cache::new(500 << 20), corners: RwLock::default(), stones: RwLock::default(), album: Album::new(root.join("pictures")) })
+        Ok(Self { res: Res::load(&assets)?, pack: Pack::load(&root.join("packs"), &assets)?, cels: Cache::new(700 << 20), sets: Cache::new(500 << 20), corners: RwLock::default(), stones: RwLock::default(), album: Album::default() })
+    }
+    /// Real pictures come from here.
+    pub fn with_pictures(mut self, files: Arc<dyn Files>) -> Self {
+        self.album.files = Some(files);
+        self
     }
     pub fn icon_names(&self) -> Vec<String> {
         self.pack.icon_names()

@@ -50,7 +50,8 @@ STUDIO_PASSWORD='at least 8 letters' ./run.sh serve --listen 0.0.0.0:4100
 - **Two people, one video:** nobody writes over the other. Who saves second is asked which
   version should stay.
 - **Topics that wait** is one list for all: add yours, take one, or take one off the list.
-- Films are not in the database. They are in `output/` on the computer that runs the studio.
+- Films are not in the database. They are in `output/` on the computer that runs the studio, and
+  can move to another disk, later to S3 or R2 ([docs/FILES.md](docs/FILES.md)).
 
 New here? [example/](example/README.md) shows the whole way as text files, from a topic to the
 finished script. A studio with an empty database begins with them. More about the database and how
@@ -165,7 +166,7 @@ letters, too long to read. It cannot judge whether a joke works in Hindi.
 | `data/studio.db` | the database: everything that somebody decided ([docs](docs/DATABASE.md)); not in git, **back this up** |
 | `data/backups/` | a copy of it for each of the last 14 days on which it was used |
 | `example/` | one video of every channel as text, to understand the work and to begin with |
-| `pictures/` | real pictures; their licences are in the database. Only on your computer, not in git |
+| `pictures/` | real pictures; their licences are in the database. Not in git: **back up your own ones** ([docs](docs/FILES.md)) |
 | `output/<channel>/<video>/` | finished files; can be made again |
 | `output/.trash/` | the films of videos in the trash. Delete them yourself |
 | `.cache/` | can be deleted at any time |
@@ -214,4 +215,4 @@ A video is `<channel>/<video>`, as in the address of its page, or a file with a 
 | `profile <video>` | how long each part of making this video takes |
 | `bench "<article>" --with ollama:<model> --with claude:sonnet` | writers against each other: time and mistakes |
 
-More: [script format](docs/SCRIPT-FORMAT.md) · [architecture, plug-ins, styles](docs/ARCHITECTURE.md) · [the 3D look](docs/3D.md) · [the physics](docs/PHYSICS.md) · [writers compared](docs/WRITERS.md) · [testing](docs/TESTING.md) · [database](docs/DATABASE.md) · [what platforms pay for](docs/EARNING.md) · [the subject to begin with](docs/NICHE.md)
+More: [script format](docs/SCRIPT-FORMAT.md) · [architecture, plug-ins, styles](docs/ARCHITECTURE.md) · [the 3D look](docs/3D.md) · [the physics](docs/PHYSICS.md) · [writers compared](docs/WRITERS.md) · [testing](docs/TESTING.md) · [database](docs/DATABASE.md) · [films and pictures](docs/FILES.md) · [what platforms pay for](docs/EARNING.md) · [the subject to begin with](docs/NICHE.md)

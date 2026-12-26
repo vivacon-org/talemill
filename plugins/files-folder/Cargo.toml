@@ -1,0 +1,9 @@
+[package]
+name = "files-folder"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[dependencies]
+studio-domain.workspace = true
+anyhow.workspace = true

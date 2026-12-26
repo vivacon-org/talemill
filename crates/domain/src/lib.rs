@@ -9,6 +9,7 @@ pub mod craft;
 pub mod director;
 pub mod earning;
 pub mod edit;
+pub mod files;
 pub mod improve;
 pub mod kind;
 pub mod ledger;

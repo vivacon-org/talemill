@@ -172,16 +172,16 @@ impl Studio {
     /// Everything to upload in the other languages, next to the video. Without AI: it
     /// uses only what is translated already.
     pub fn package_languages(&self, e: &Episode, b: &Storyboard) -> Result<()> {
-        for l in LANGUAGES.iter() {
-            for f in [format!("subtitles-{}.srt", l.code), format!("upload-{}.txt", l.code)] {
-                let _ = std::fs::remove_file(e.out.join(f));
-            }
-        }
+        let names = |l: &Language| [format!("subtitles-{}.srt", l.code), format!("upload-{}.txt", l.code)].map(|f| e.file(&f));
+        let mut old: Vec<String> = self.files.list(&e.place)?.into_iter().map(|f| f.name).filter(|f| LANGUAGES.iter().any(|l| names(l).contains(f))).collect();
         for (lang, t, _) in self.tracks_of(&e.channel.id, &e.slug) {
-            std::fs::write(e.out.join(format!("subtitles-{}.srt", lang.code)), self.srt_in(e, b, lang)?)?;
-            std::fs::write(e.out.join(format!("upload-{}.txt", lang.code)), format!("LANGUAGE\n{} ({})\n\nTITLE\n{}\n\nDESCRIPTION\n{}\n", lang.english, lang.tag, t.title.to, t.about.to))?;
+            let [words, upload] = names(lang);
+            self.files.write(&words, self.srt_in(e, b, lang)?.as_bytes())?;
+            self.files.write(&upload, format!("LANGUAGE\n{} ({})\n\nTITLE\n{}\n\nDESCRIPTION\n{}\n", lang.english, lang.tag, t.title.to, t.about.to).as_bytes())?;
+            old.retain(|f| *f != words && *f != upload);
         }
-        Ok(())
+        // a language that was taken away
+        old.iter().try_for_each(|f| self.files.remove(f))
     }
 }
 

@@ -3,7 +3,7 @@ use anyhow::{Result, anyhow};
 use ebur128::{EbuR128, Mode};
 use std::path::Path;
 
-#[derive(Debug, Clone, Default, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Sound {
     pub seconds: f32,
     /// LUFS

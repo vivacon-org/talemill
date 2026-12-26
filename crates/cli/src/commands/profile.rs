@@ -2,6 +2,7 @@
 use anyhow::Result;
 use std::time::Instant;
 use studio_app::Studio;
+use studio_app::film::Reel;
 use studio_domain::storyboard::Aspect;
 
 pub fn speed(s: &Studio, script: &str) -> Result<()> {
@@ -14,10 +15,9 @@ pub fn speed(s: &Studio, script: &str) -> Result<()> {
 
 /// Every step of making a video, one after the other, so that the times do not mix.
 pub fn profile(s: &Studio, script: &str, secs: f32) -> Result<()> {
-    let mut e = s.find(script)?;
+    let e = s.find(script)?;
     let room = std::env::temp_dir().join(format!("video-studio-profile-{}", std::process::id()));
     std::fs::create_dir_all(&room)?;
-    e.out = room.clone();
     let mut rows: Vec<(&str, f32, String)> = vec![];
     let mut time = |name: &'static str, note: String, start: Instant| rows.push((name, start.elapsed().as_secs_f32(), note));
     let lines: Vec<(String, String)> = e.script.scenes.iter().flat_map(|x| x.lines.iter().map(move |l| (x, l))).map(|(x, l)| (l.spoken_text(), e.script.voice_of(x, &l.who).unwrap_or(e.script.get("voice")).to_string())).collect();
@@ -30,13 +30,14 @@ pub fn profile(s: &Studio, script: &str, secs: f32) -> Result<()> {
     }
     time("voice", format!("{} sentences, {spoken:.0} s of speech", lines.len()), t);
     // once for the cache, which may be empty, and once for the clock
-    s.plan(&e)?;
+    s.board(&e)?;
     let t = Instant::now();
-    let mut b = s.plan(&e)?;
+    let mut b = s.board(&e)?;
     let whole = b.duration;
     time("storyboard", "with the voice from the cache".into(), t);
     let t = Instant::now();
-    let wav = s.sound(&e, &b)?;
+    let wav = room.join("sound.wav");
+    s.sound_to(&b, &wav)?;
     time("sound mix", format!("{whole:.0} s"), t);
     let part = secs.min(whole);
     let up = whole / part;
@@ -46,7 +47,7 @@ pub fn profile(s: &Studio, script: &str, secs: f32) -> Result<()> {
     time("drawing, tall", format!("{n} frames, {:.0} a second", n as f32 / draw), t);
     b.duration = part;
     let t = Instant::now();
-    let film = s.render(&e, &b, Aspect::Tall, 1.0, &wav, &|_| true)?;
+    let film = s.film_maker().make(&Reel { dir: &room, slug: &e.slug, aspect: Aspect::Tall, scale: 1.0 }, &b, &wav, &|_| true)?;
     time("drawing + file, tall", format!("{part:.0} s; the file alone costs {:.1} s more than drawing", (t.elapsed().as_secs_f32() - draw).max(0.0)), t);
     let t = Instant::now();
     s.meter.probe(&film)?;

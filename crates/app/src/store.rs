@@ -1,14 +1,48 @@
-//! Files that are complete or not there at all, also when two threads make the same one.
+//! Files of this computer: the cache, and rooms for work that is not finished. What shall stay goes
+//! through the port "Files".
 use anyhow::{Context, Result};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
+use std::time::Duration;
 
 /// A short name for a text; the same text always has the same.
 pub fn fnv(s: &str) -> u64 {
     s.bytes().fold(0xcbf2_9ce4_8422_2325, |h, b| (h ^ b as u64).wrapping_mul(0x0100_0000_01b3))
 }
 
-/// "make" writes a file under another name; when it is complete it gets the right one.
+/// A folder for programs that need real files. It goes when the work is over, also when it breaks.
+pub struct Workroom(PathBuf);
+
+impl Workroom {
+    pub fn open(root: &Path) -> Result<Self> {
+        static COUNT: AtomicU64 = AtomicU64::new(0);
+        let all = root.join(".cache/work");
+        // a studio that was killed could not tidy up
+        for f in std::fs::read_dir(&all).into_iter().flatten().flatten() {
+            if f.metadata().and_then(|m| m.modified()).is_ok_and(|m| m.elapsed().is_ok_and(|e| e > Duration::from_secs(86400))) {
+                let _ = std::fs::remove_dir_all(f.path());
+            }
+        }
+        let dir = all.join(format!("{}-{}", std::process::id(), COUNT.fetch_add(1, Relaxed)));
+        std::fs::create_dir_all(&dir).with_context(|| dir.display().to_string())?;
+        Ok(Self(dir))
+    }
+    pub fn dir(&self) -> &Path {
+        &self.0
+    }
+    pub fn file(&self, name: &str) -> PathBuf {
+        self.0.join(name)
+    }
+}
+
+impl Drop for Workroom {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+/// "make" writes a file under another name; when it is complete it gets the right one. Also when two
+/// threads make the same one, it is complete or not there at all.
 pub fn whole(file: &Path, make: impl FnOnce(&Path) -> Result<()>) -> Result<()> {
     static COUNT: AtomicU64 = AtomicU64::new(0);
     let name = file.file_name().and_then(|n| n.to_str()).context("a file needs a name")?;

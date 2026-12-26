@@ -3,7 +3,7 @@
 One place holds everything that somebody decided: `data/studio.db` (SQLite, one file, no
 server). Channels, topics and scripts used to be files; since 26 December 2026 they are here, so
 that everybody in the team works with the same ones. Films, voices and pictures are never in it:
-they are files, and the films can be made again.
+they are files ([films and pictures](FILES.md)), and the films can be made again.
 
 It is **not in git**. `data/backups/` gets a copy on every day on which the studio is used, and
 keeps 14. Copy one to another disk from time to time.
@@ -88,4 +88,4 @@ same rules but were **not** tried, and nothing was tried at Cloudflare itself. W
 3. Write `plugins/ledger-d1`: the same traits `Library` and `Ledger`, the same SQL, sent over HTTPS.
    Statements that belong together go into one batch, because D1 has no `BEGIN`.
 4. If two computers do jobs, `jobs` needs a column for the computer, or both do the same work. The
-   films need a common place too.
+   films need a common place too ([docs/FILES.md](FILES.md)).

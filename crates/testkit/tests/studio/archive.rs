@@ -22,12 +22,11 @@ fn nothing_is_lost_in_the_archive_until_it_is_deleted_for_good() {
     let k = Kit::new().unwrap();
     let s = &k.studio;
     let other = s.save_channel(Channel { name: "Other".into(), kind: "quiz".into(), ..Default::default() }).unwrap().id;
-    let films = s.root.join("output").join(CHANNEL).join("one");
     for c in [CHANNEL, &other] {
         s.save_script(c, "one", &script("")).unwrap();
     }
-    std::fs::create_dir_all(&films).unwrap();
-    std::fs::write(films.join("one-tall.mp4"), [0; 5000]).unwrap();
+    let film = s.open_video(CHANNEL, "one").unwrap().film("tall");
+    s.files.write(&film, &[0; 5000]).unwrap();
 
     assert!(s.delete_for_good(What::Channels, CHANNEL).unwrap_err().to_string().contains("only what is in the archive"));
     s.put_away(What::Channels, CHANNEL, DAY).unwrap();
@@ -35,14 +34,14 @@ fn nothing_is_lost_in_the_archive_until_it_is_deleted_for_good() {
     let away = item(CHANNEL).unwrap();
     assert_eq!((away.since.as_str(), away.videos, away.bytes == 5000), (DAY, 1, true));
     assert_eq!(item(&other).unwrap().since, "");
-    assert!(films.join("one-tall.mp4").exists() && s.read_script(CHANNEL, "one").is_ok());
+    assert!(s.files.read(&film).unwrap().is_some() && s.read_script(CHANNEL, "one").is_ok());
 
     // out and in again, then really away: only this one
     s.put_away(What::Channels, CHANNEL, "").unwrap();
     assert!(s.delete_for_good(What::Channels, CHANNEL).is_err());
     s.put_away(What::Channels, CHANNEL, DAY).unwrap();
     s.delete_for_good(What::Channels, CHANNEL).unwrap();
-    assert!(!films.exists() && item(CHANNEL).is_none() && s.read_script(CHANNEL, "one").is_err());
+    assert!(s.files.list("output/test").unwrap().is_empty() && item(CHANNEL).is_none() && s.read_script(CHANNEL, "one").is_err());
     assert!(s.read_script(&other, "one").is_ok());
     assert_eq!(s.archive(), Default::default());
 

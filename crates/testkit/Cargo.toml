@@ -25,3 +25,6 @@ hound = "3.5"
 ebur128 = "0.1"
 # only to read and write PNG; the same features as crates/art, so nothing is built twice
 skia-safe = { version = "0.159", default-features = false, features = ["binary-cache", "embed-icudtl", "pdf"] }
+
+[dev-dependencies]
+files-folder = { path = "../../plugins/files-folder" }

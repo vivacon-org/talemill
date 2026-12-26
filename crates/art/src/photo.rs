@@ -3,28 +3,28 @@ use crate::gfx::*;
 use crate::stage::Stage;
 use skia_safe::{Canvas, Image, Paint, Rect, SamplingOptions, canvas::SrcRectConstraint};
 use std::collections::HashMap;
-use std::path::PathBuf;
 use std::sync::{Arc, RwLock};
+use studio_domain::files;
+use studio_domain::ports::Files;
 use studio_domain::storyboard::Scene;
 
+#[derive(Default)]
 pub struct Album {
-    dir: PathBuf,
+    /// Without it no picture is ever there.
+    pub files: Option<Arc<dyn Files>>,
     /// The picture and a tiny one for the blurred background.
     seen: RwLock<HashMap<String, Option<Arc<(Image, Image)>>>>,
 }
 
 impl Album {
-    pub fn new(dir: PathBuf) -> Self {
-        Self { dir, seen: RwLock::default() }
-    }
-
     pub fn get(&self, name: &str) -> Option<Arc<(Image, Image)>> {
         if let Some(x) = self.seen.read().ok()?.get(name) {
             return x.clone();
         }
         let safe = !name.is_empty() && !name.contains("..") && name.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '.'));
         let load = || {
-            let raw = std::fs::read(self.dir.join(name)).ok().filter(|_| safe)?;
+            let files = self.files.as_ref().filter(|_| safe)?;
+            let raw = files.read(&files::picture(name)).unwrap_or_else(|e| { eprintln!("{e:#}"); None })?;
             let img = Image::from_encoded(skia_safe::Data::new_copy(&raw))?;
             let k = (2400.0 / img.width().max(img.height()) as f32).min(1.0);
             Some(Arc::new((small(&img, k)?, small(&img, 28.0 / img.width() as f32)?)))

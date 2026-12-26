@@ -17,8 +17,7 @@ pub fn films(s: &Server, d: &Desk, e: &Episode, formats: &[Aspect]) -> Result<()
     }
     d.step(VOICE)?;
     let (key, b) = s.shelf.plan(st, e)?;
-    std::fs::create_dir_all(&e.out)?;
-    std::fs::write(e.out.join("storyboard.json"), serde_json::to_vec(&*b)?)?;
+    st.keep_board(e, &b)?;
     // a translator waits for an answer most of the time; drawing needs the processor
     let reports = std::thread::scope(|t| {
         let words = t.spawn(|| translate(s, d, e, &b));
@@ -29,7 +28,7 @@ pub fn films(s: &Server, d: &Desk, e: &Episode, formats: &[Aspect]) -> Result<()
     // a format that was not made again would show the old story
     if made(st, e).is_none_or(|m| m.key != key) {
         for a in [Aspect::Tall, Aspect::Wide].iter().filter(|a| !formats.contains(a)) {
-            let _ = std::fs::remove_file(e.out.join(format!("{}-{}.mp4", e.slug, a.name())));
+            st.files.remove(&e.film(a.name()))?;
         }
     }
     note_made(st, e, key, &reports)
@@ -63,10 +62,8 @@ pub fn words(s: &Server, d: &Desk, e: &Episode, code: &str) -> Result<()> {
     if st.untranslated(e, &b, lang)? > 0 {
         st.translate(e, &b, lang, &|t| d.note(t))?;
     }
-    std::fs::create_dir_all(&e.out)?;
     let b = st.board_in(e, &b, lang)?;
-    let wav = st.sound(e, &b)?;
     d.step(drawing(Aspect::Tall))?;
-    st.render(e, &b, Aspect::Tall, 1.0, &wav, &|p| d.progress(p)).context("drawing")?;
+    st.render(e, &b, Aspect::Tall, 1.0, &|p| d.progress(p)).context("drawing")?;
     Ok(())
 }

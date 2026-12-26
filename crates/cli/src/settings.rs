@@ -21,6 +21,7 @@ pub struct Config {
     pub openrouter: Online,
     pub anthropic: Online,
     pub sqlite: Sqlite,
+    pub folder: Folder,
 }
 
 #[derive(Deserialize, Clone)]
@@ -37,6 +38,15 @@ pub struct Plugins {
     pub encoder: String,
     /// The database.
     pub ledger: String,
+    /// Where films and real pictures are kept.
+    pub files: String,
+}
+
+#[derive(Deserialize, Clone)]
+#[serde(default, deny_unknown_fields)]
+pub struct Folder {
+    /// Has the folders "output" and "pictures".
+    pub dir: String,
 }
 
 #[derive(Deserialize, Clone)]
@@ -109,7 +119,12 @@ impl Config {
 
 impl Default for Plugins {
     fn default() -> Self {
-        Self { voice: "kokoro".into(), listener: "whisper".into(), writer: "ollama".into(), standin: "none".into(), translator: "same".into(), facts: "wikipedia".into(), pictures: "commons".into(), encoder: "ffmpeg".into(), ledger: "sqlite".into() }
+        Self { voice: "kokoro".into(), listener: "whisper".into(), writer: "ollama".into(), standin: "none".into(), translator: "same".into(), facts: "wikipedia".into(), pictures: "commons".into(), encoder: "ffmpeg".into(), ledger: "sqlite".into(), files: "folder".into() }
+    }
+}
+impl Default for Folder {
+    fn default() -> Self {
+        Self { dir: ".".into() }
     }
 }
 impl Default for Sqlite {

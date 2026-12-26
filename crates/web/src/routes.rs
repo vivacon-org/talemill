@@ -7,7 +7,7 @@ use anyhow::{Context, bail, ensure};
 use axum::body::Bytes;
 use axum::extract::{DefaultBodyLimit, Path, Query, Request, State};
 use axum::http::{HeaderValue, StatusCode, header};
-use axum::response::{Html, IntoResponse, Response};
+use axum::response::{Html, IntoResponse, Redirect, Response};
 use axum::routing::{delete, get, post, put};
 use axum::{Extension, Json, Router, middleware};
 use serde::Deserialize;
@@ -19,6 +19,7 @@ use studio_app::Episode;
 use studio_app::kinds::credit;
 use studio_app::posts::Film;
 use studio_domain::channel::Channel;
+use studio_domain::files::{self, Source};
 use studio_domain::library::OTHERS;
 use studio_domain::lint::Level;
 use studio_domain::plan::{Sheet, Thoughts};
@@ -149,7 +150,9 @@ async fn index(State(s): State<Srv>) -> Answer<Response> {
     let n: String = n.iter().map(|b| format!("{b:02x}")).collect();
     // small versions of the real pictures to choose from
     let site = s.studio.pictures.as_ref().map(|p| p.site().to_string()).unwrap_or_default();
-    let csp = format!("default-src 'self'; script-src 'self' 'nonce-{n}' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: {site}; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
+    // films and thumbnails, when they are not on this computer
+    let far = s.studio.files.site();
+    let csp = format!("default-src 'self'; script-src 'self' 'nonce-{n}' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: {site} {far}; media-src 'self' blob: {far}; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
     let mut r = Html(html.replace("{{__TRUNK NONCE__}}", &n).replace("{{__TRUNK_NONCE__}}", &n)).into_response();
     r.headers_mut().insert(header::CONTENT_SECURITY_POLICY, csp.parse()?);
     r.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static("no-cache"));
@@ -292,12 +295,17 @@ fn open(s: &Server, c: &str, v: &str) -> anyhow::Result<Episode> {
     s.studio.open_video(c, v)
 }
 
-fn card(s: &Server, c: &str, v: &str, posted: &BTreeSet<String>) -> anyhow::Result<Card> {
+/// The names of all files in a folder: one question, however many videos are shown.
+fn names(s: &Server, folder: &str) -> anyhow::Result<BTreeSet<String>> {
+    Ok(s.studio.files.list(folder)?.into_iter().map(|f| f.name).collect())
+}
+
+fn card(s: &Server, c: &str, v: &str, posted: &BTreeSet<String>, there: &BTreeSet<String>) -> anyhow::Result<Card> {
     let e = open(s, c, v)?;
     let key = s.studio.fingerprint(&e);
     let made = made(&s.studio, &e);
     let sc = &e.script;
-    let ready: Vec<String> = ["tall", "wide"].iter().filter(|a| e.out.join(format!("{}-{a}.mp4", e.slug)).exists()).map(|a| a.to_string()).collect();
+    let ready: Vec<String> = ["tall", "wide"].iter().filter(|a| there.contains(&e.film(a))).map(|a| a.to_string()).collect();
     let words = sc.narration().split_whitespace().count();
     Ok(Card {
         slug: v.into(),
@@ -318,8 +326,9 @@ fn card(s: &Server, c: &str, v: &str, posted: &BTreeSet<String>) -> anyhow::Resu
 async fn videos(State(s): State<Srv>, Path(c): Path<String>) -> Answer<Json<Vec<Card>>> {
     let list = slow(&s, move |s| {
         let broken = |v: &str, e: anyhow::Error| Card { slug: v.into(), title: v.replace('-', " "), broken: format!("{e:#}"), ..Default::default() };
-        let posted = s.studio.posted(&c);
-        Ok(s.studio.videos(&c)?.iter().map(|v| card(s, &c, v, &posted).unwrap_or_else(|e| broken(v, e))).collect())
+        let (posted, videos) = (s.studio.posted(&c), s.studio.videos(&c)?);
+        let there = if videos.is_empty() { BTreeSet::new() } else { names(s, &format!("{}/{c}", files::FILMS))? };
+        Ok(videos.iter().map(|v| card(s, &c, v, &posted, &there).unwrap_or_else(|e| broken(v, e))).collect())
     });
     Ok(Json(list.await?))
 }
@@ -387,7 +396,7 @@ async fn video(State(s): State<Srv>, Path((c, v)): Path<(String, String)>) -> An
         }
         let e = open(s, &c, &v)?;
         let w = s.studio.written(&c, &v)?;
-        Ok(Video { card: card(s, &c, &v, &s.studio.posted(&c))?, script: Some(script::parse(&w.script)?), warnings: s.studio.note(&e, WARNINGS).unwrap_or_default(), version: w.version })
+        Ok(Video { card: card(s, &c, &v, &s.studio.posted(&c), &names(s, &e.place)?)?, script: Some(script::parse(&w.script)?), warnings: s.studio.note(&e, WARNINGS).unwrap_or_default(), version: w.version })
     });
     Ok(Json(v.await?))
 }
@@ -507,8 +516,7 @@ fn all_languages(s: &Server, c: &str, v: &str) -> anyhow::Result<Vec<Subtitles>>
     let e = open(s, c, v)?;
     let (_, b) = s.shelf.plan(st, &e)?;
     let said = subtitle::spoken(&b);
-    // when a film was made, in seconds since 1970 as in the database
-    let when = |f: &std::path::Path| f.metadata().and_then(|m| m.modified()).ok()?.duration_since(std::time::UNIX_EPOCH).ok().map(|d| d.as_secs());
+    let there = st.files.list(&e.place)?;
     let (written, tracks) = (st.written(c, v)?.changed_at, st.tracks_of(c, v));
     let mut out = vec![];
     for l in st.languages_of(&e) {
@@ -519,7 +527,8 @@ fn all_languages(s: &Server, c: &str, v: &str) -> anyhow::Result<Vec<Subtitles>>
         };
         let head = [("title", &t.title), ("about", &t.about)].into_iter().filter(|(k, _)| !e.script.get(k).is_empty());
         let lines: Vec<SubLine> = head.map(|(k, p)| line(k, e.script.get(k), Some(p), 0.0, 0.0)).chain(said.iter().map(|x| line("", &x.text, t.of(&x.text), x.start, x.end - x.start))).collect();
-        let film = when(&e.out.join(format!("{v}-tall-{}.mp4", l.code)));
+        let name = e.film(&format!("tall-{}", l.code));
+        let film = there.iter().find(|f| f.name == name).map(|f| f.changed);
         let changed = tracks.iter().filter(|t| t.0.code == l.code).map(|t| t.2).chain([written]).max();
         out.push(Subtitles { code: l.code.into(), open: lines.iter().filter(|x| x.to.is_empty()).count(), lines, video: film.is_some(), old: film < changed });
     }
@@ -758,10 +767,22 @@ async fn file(State(s): State<Srv>, Path((c, v, name)): Path<(String, String, St
     if !ok.contains(&name) && !words {
         return Err(Fail::text("there is no such file"));
     }
-    let mut r = send(e.out.join(&name), req).await?;
-    if q.save {
-        let nice = if name.starts_with(&v) { name } else { format!("{v}-{name}") };
-        r.headers_mut().insert(header::CONTENT_DISPOSITION, format!("attachment; filename=\"{nice}\"").parse()?);
+    let nice = q.save.then(|| if name.starts_with(&v) { name.clone() } else { format!("{v}-{name}") });
+    let save_as = nice.clone();
+    let from = slow(&s, move |s| s.studio.files.source(&e.file(&name), save_as.as_deref())).await?;
+    hand_over(from, nice, req).await
+}
+
+/// A kept file: from here, or the way to it. A film that is far away does not go through the studio.
+async fn hand_over(from: Option<Source>, save_as: Option<String>, req: Request) -> Answer<Response> {
+    let mut r = match from {
+        Some(Source::Here(f)) => send(f, req).await?,
+        // the link works for a while only, so nobody may remember it
+        Some(Source::Link(to)) => return Ok(([(header::CACHE_CONTROL, "no-store")], Redirect::temporary(&to)).into_response()),
+        None => return Ok((StatusCode::NOT_FOUND, "this file is not there").into_response()),
+    };
+    if let Some(name) = save_as {
+        r.headers_mut().insert(header::CONTENT_DISPOSITION, format!("attachment; filename=\"{name}\"").parse()?);
     }
     Ok(r)
 }
@@ -832,4 +853,28 @@ async fn delete_for_good(State(s): State<Srv>, Path((what, id)): Path<(What, Str
         Ok(s.studio.items(what))
     });
     Ok(Json(left.await?))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn a_film_comes_from_here_or_from_far_away() {
+        let ask = || Request::builder().uri("/").header(header::RANGE, "bytes=2-4").body(axum::body::Body::empty()).unwrap();
+        let film = std::env::temp_dir().join(format!("studio-routes-{}.mp4", std::process::id()));
+        std::fs::write(&film, "0123456789").unwrap();
+        let answer = async |from, name: Option<&str>| hand_over(from, name.map(String::from), ask()).await.unwrap_or_else(|f| panic!("{}", f.1));
+        let text = |r: &Response, h: header::HeaderName| r.headers().get(h).map(|v| v.to_str().unwrap().to_string()).unwrap_or_default();
+
+        // a player asks for the part that it needs
+        let r = answer(Some(Source::Here(film.clone())), Some("a-tall.mp4")).await;
+        assert_eq!((r.status(), text(&r, header::CONTENT_TYPE).as_str(), text(&r, header::CONTENT_DISPOSITION).as_str()), (StatusCode::PARTIAL_CONTENT, "video/mp4", "attachment; filename=\"a-tall.mp4\""));
+        assert_eq!(axum::body::to_bytes(r.into_body(), 100).await.unwrap(), "234");
+        std::fs::remove_file(&film).unwrap();
+
+        let r = answer(Some(Source::Link("https://files.example.org/a?signed=1".into())), None).await;
+        assert_eq!((r.status(), text(&r, header::LOCATION).as_str(), text(&r, header::CACHE_CONTROL).as_str()), (StatusCode::TEMPORARY_REDIRECT, "https://files.example.org/a?signed=1", "no-store"));
+        assert_eq!(answer(None, None).await.status(), StatusCode::NOT_FOUND);
+    }
 }

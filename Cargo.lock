@@ -828,6 +828,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "files-folder"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "studio-domain",
+]
+
+[[package]]
 name = "filetime"
 version = "0.2.30"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2740,6 +2748,7 @@ dependencies = [
  "asr-whisper",
  "clap",
  "encoder-ffmpeg",
+ "files-folder",
  "ledger-sqlite",
  "pictures-commons",
  "serde",
@@ -2861,6 +2870,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "ebur128",
+ "files-folder",
  "hound",
  "ledger-sqlite",
  "rayon",

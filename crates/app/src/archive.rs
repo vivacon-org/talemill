@@ -3,23 +3,13 @@
 use crate::Studio;
 use crate::channels::safe;
 use crate::topics::topics_of;
-use anyhow::{Context, Result, ensure};
+use anyhow::{Result, ensure};
 use std::collections::BTreeMap;
-use std::path::Path;
 pub use studio_domain::archive::{Archive, Item, What};
 use studio_domain::channel::Channel;
+use studio_domain::files;
 use studio_domain::library::{Past, records};
 use studio_domain::style::Style;
-
-/// How many bytes are in a folder.
-fn size(dir: &Path) -> u64 {
-    let all = std::fs::read_dir(dir).into_iter().flatten().flatten();
-    all.filter_map(|f| f.metadata().ok().map(|m| if m.is_dir() { size(&f.path()) } else { m.len() })).sum()
-}
-
-fn wipe(dir: &Path) -> Result<()> {
-    if dir.exists() { std::fs::remove_dir_all(dir).with_context(|| dir.display().to_string()) } else { Ok(()) }
-}
 
 fn is_day(t: &str) -> bool {
     t.len() == 10 && t.bytes().enumerate().all(|(i, b)| if matches!(i, 4 | 7) { b == b'-' } else { b.is_ascii_digit() })
@@ -64,10 +54,12 @@ impl Studio {
         let (away, channels) = (self.archive(), self.channels());
         let since = |id: &str| away.of(what).get(id).cloned().unwrap_or_default();
         if what == What::Channels {
+            let all = self.files.list(files::FILMS).unwrap_or_else(|e| { eprintln!("{e:#}"); vec![] });
+            let size = |id: &str| all.iter().filter(|f| f.name.split('/').nth(1) == Some(id)).map(|f| f.bytes).sum();
             let item = |c: Channel| Item {
                 since: since(&c.id),
                 videos: self.videos(&c.id).map_or(0, |v| v.len()),
-                bytes: size(&self.root.join("output").join(&c.id)),
+                bytes: size(&c.id),
                 id: c.id.clone(),
                 name: c.name.clone(),
                 channel: Some(c),
@@ -116,8 +108,8 @@ impl Studio {
         let videos: Vec<_> = self.scripts(id).into_iter().map(|s| s.1).collect();
         let past = Past { videos: videos.len(), why: why.into(), channel: c, ..Default::default() };
         let topics = self.apart(topics_of(&past.channel, videos))?;
-        wipe(&self.root.join("output").join(id))?;
-        wipe(&self.trash(id)?)?;
+        self.files.remove(&format!("{}/{id}", files::FILMS))?;
+        self.files.remove(&files::trash(id))?;
         if let Some(l) = &self.ledger {
             l.channel_deleted(id)?;
         }

@@ -10,14 +10,13 @@ impl Studio {
         if !e.channel.id.is_empty() {
             return self.library.keep_note(&e.channel.id, &e.slug, name, &serde_json::to_string(what)?);
         }
-        std::fs::create_dir_all(&e.out)?;
-        Ok(std::fs::write(e.out.join(format!("{name}.json")), serde_json::to_vec(what)?)?)
+        self.files.write(&e.file(&format!("{name}.json")), &serde_json::to_vec(what)?)
     }
 
     pub fn note<T: DeserializeOwned>(&self, e: &Episode, name: &str) -> Option<T> {
         if !e.channel.id.is_empty() {
             return serde_json::from_str(&self.library.note(&e.channel.id, &e.slug, name).ok()??).ok();
         }
-        serde_json::from_slice(&std::fs::read(e.out.join(format!("{name}.json"))).ok()?).ok()
+        serde_json::from_slice(&self.files.read(&e.file(&format!("{name}.json"))).ok()??).ok()
     }
 }

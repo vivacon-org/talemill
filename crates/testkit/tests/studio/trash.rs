@@ -9,11 +9,10 @@ fn a_video_comes_back_from_the_trash_with_everything() {
     let s = &k.studio;
     let script = studio_domain::script::parse("title: Gone\n---\n== paper\nHello there.\n").unwrap();
     s.save_script(CHANNEL, "gone", &script).unwrap();
-    let films = s.films(CHANNEL, "gone");
-    std::fs::create_dir_all(&films).unwrap();
-    std::fs::write(films.join("gone-tall.mp4"), "film").unwrap();
+    let film = s.open_video(CHANNEL, "gone").unwrap().film("tall");
+    s.files.write(&film, b"film").unwrap();
     s.library.save_track(CHANNEL, "gone", &Track { language: "vi".into(), ..Default::default() }, 0).unwrap();
-    let there = || [s.has_video(CHANNEL, "gone").unwrap(), !s.tracks_of(CHANNEL, "gone").is_empty(), films.join("gone-tall.mp4").exists()];
+    let there = || [s.has_video(CHANNEL, "gone").unwrap(), !s.tracks_of(CHANNEL, "gone").is_empty(), s.files.read(&film).unwrap().is_some()];
 
     let name = s.throw_away(CHANNEL, "gone").unwrap();
     assert_eq!(there(), [false; 3]);

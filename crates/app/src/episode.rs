@@ -1,12 +1,13 @@
 //! A script with everything around it: its channel, its look, its shared characters and the
-//! place of its films.
+//! names of its files.
 use crate::Studio;
 use crate::store::fnv;
 use anyhow::{Context, Result, bail};
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use studio_domain::channel::Channel;
 use studio_domain::compile::{LineTiming, compile};
+use studio_domain::files;
 use studio_domain::lint::{Finding, Level, lint};
 use studio_domain::script::{self, Script};
 use studio_domain::storyboard::Storyboard;
@@ -18,7 +19,19 @@ pub struct Episode {
     pub channel: Channel,
     pub style: Style,
     pub script: Script,
-    pub out: PathBuf,
+    /// The folder of its files, as the port "Files" knows it.
+    pub place: String,
+}
+
+impl Episode {
+    /// The name of one of its files.
+    pub fn file(&self, name: &str) -> String {
+        format!("{}/{name}", self.place)
+    }
+    /// The name of a film: "tall", "wide", "tall-es".
+    pub fn film(&self, format: &str) -> String {
+        self.file(&format!("{}-{format}.mp4", self.slug))
+    }
 }
 
 impl Studio {
@@ -42,7 +55,7 @@ impl Studio {
     /// it looks as the channel.toml says that is one folder above it.
     pub fn open(&self, file: &Path) -> Result<Episode> {
         let read = |f: &Path| script::parse(&std::fs::read_to_string(f).with_context(|| f.display().to_string())?).with_context(|| f.display().to_string());
-        let slug = file.file_stem().and_then(|s| s.to_str()).unwrap_or("video").to_string();
+        let slug = files::plain(file.file_stem().and_then(|s| s.to_str()).unwrap_or("video"));
         self.complete(&slug, self.near(file), read(file)?, &|name| read(&file.with_file_name(format!("{name}.vs"))))
     }
 
@@ -73,8 +86,8 @@ impl Studio {
             s.meta.insert("watermark".into(), channel.handle.clone());
         }
         let style = self.style(s.get("style"));
-        let out = self.films(if channel.id.is_empty() { "misc" } else { &channel.id }, slug);
-        Ok(Episode { slug: slug.into(), channel, style, script: s, out })
+        let place = files::video(if channel.id.is_empty() { "misc" } else { &channel.id }, slug);
+        Ok(Episode { slug: slug.into(), channel, style, script: s, place })
     }
 
     /// Changes when anything changes that can be seen or heard in the video.

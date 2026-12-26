@@ -6,6 +6,7 @@ use crate::topics::STUDIO;
 use anyhow::{Context, Result, bail, ensure};
 use std::path::{Path, PathBuf};
 use studio_domain::channel::Channel;
+use studio_domain::files;
 use studio_domain::library::{OTHERS, Topic, Written, records};
 use studio_domain::script::{self, Script};
 use studio_domain::style::Style;
@@ -125,7 +126,6 @@ impl Studio {
     /// sounds as before.
     pub fn move_video(&self, channel: &str, slug: &str, to: &str) -> Result<()> {
         let (from, new) = (self.channel(channel)?, self.channel(to)?);
-        let (old_films, films) = (self.films(channel, slug), self.films(to, slug));
         ensure!(!self.has_video(to, slug)?, "'{to}' has a video with this name already");
         let before = self.fingerprint(&self.open_video(channel, slug)?);
         let mut s = pinned(self.read_script(channel, slug)?, &from);
@@ -133,10 +133,7 @@ impl Studio {
         if new.kind == "story" { s.meta.remove("kind") } else { s.meta.insert("kind".into(), new.kind) };
         self.save_script(channel, slug, &s)?;
         ensure!(self.library.move_video(channel, slug, to)?, "there is no video '{slug}'");
-        if old_films.exists() && !films.exists() {
-            std::fs::create_dir_all(films.parent().context("the folder of the films")?)?;
-            std::fs::rename(old_films, films)?;
-        }
+        self.films_go(&files::video(channel, slug), &files::video(to, slug))?;
         // the films show the same as before, so they are not old now
         let e = self.open_video(to, slug)?;
         if let Some(mut made) = self.note::<serde_json::Value>(&e, "made")
@@ -146,10 +143,6 @@ impl Studio {
             self.keep_note(&e, "made", &made)?;
         }
         Ok(())
-    }
-    /// Where the films of a video are. They are too big for the database.
-    pub fn films(&self, channel: &str, slug: &str) -> PathBuf {
-        self.root.join("output").join(channel).join(slug)
     }
 
     fn style_file(&self, id: &str) -> PathBuf {

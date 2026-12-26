@@ -107,6 +107,11 @@ pub struct FilmMaker<'a> {
     pub fps: u32,
 }
 
+/// "tall", or "tall-es": words in another language make another file.
+pub fn format_of(a: Aspect, b: &Storyboard) -> String {
+    b.meta.get("language").map_or(a.name().to_string(), |l| format!("{}-{l}", a.name()))
+}
+
 /// Where a film goes, and what it looks like from outside.
 pub struct Reel<'a> {
     pub dir: &'a Path,
@@ -117,13 +122,6 @@ pub struct Reel<'a> {
 }
 
 impl Reel<'_> {
-    /// Words in another language make another file.
-    fn name(&self, b: &Storyboard) -> String {
-        match b.meta.get("language") {
-            Some(l) => format!("{}-{l}", self.aspect.name()),
-            None => self.aspect.name().to_string(),
-        }
-    }
     /// Encoders want even numbers.
     fn size(&self) -> (i32, i32) {
         let (w, h) = self.aspect.size();
@@ -132,12 +130,11 @@ impl Reel<'_> {
 }
 
 impl FilmMaker<'_> {
-    /// The old film stays until the new one is complete.
+    /// Into a folder of this computer. The old film stays where it is kept until this one is complete.
     pub fn make(&self, r: &Reel, b: &Storyboard, wav: &Path, progress: Progress) -> Result<PathBuf> {
-        let name = r.name(b);
-        let (part, done) = (r.dir.join(format!(".new-{name}.mp4")), r.dir.join(format!("{}-{name}.mp4", r.slug)));
+        let film = r.dir.join(format!("{}-{}.mp4", r.slug, format_of(r.aspect, b)));
         let total = (b.duration * self.fps as f32) as usize;
-        let mut sink = self.encoder.open(&part, r.size(), self.fps, Some(wav))?;
+        let mut sink = self.encoder.open(&film, r.size(), self.fps, Some(wav))?;
         // drawing and encoding overlap
         let line = Line::default();
         let one = |i: usize| Ok(self.encoder.pack(self.frame(b, r.aspect, i, r.scale)?));
@@ -159,8 +156,7 @@ impl FilmMaker<'_> {
             return Err(e);
         }
         sink.finish()?;
-        std::fs::rename(&part, &done)?;
-        Ok(done)
+        Ok(film)
     }
 
     /// Draws and throws away: for measuring the art engine.

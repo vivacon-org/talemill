@@ -3,8 +3,11 @@ use crate::picture::Picture as Image;
 use crate::{fingerprint, list, sound};
 use anyhow::{Context, Result, bail, ensure};
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, MutexGuard};
+use std::time::{SystemTime, UNIX_EPOCH};
+use studio_domain::files::{self, Source, Stored};
 use studio_domain::ports::*;
 use studio_domain::storyboard::Storyboard;
 
@@ -48,6 +51,7 @@ impl Voice for FakeVoice {
 /// Hears exactly what was said, or what a test wants it to hear.
 #[derive(Default)]
 pub struct FakeListener {
+    pub files: Arc<FarFiles>,
     pub hears: Mutex<Option<String>>,
     /// How often it had to listen.
     pub times: std::sync::atomic::AtomicUsize,
@@ -60,8 +64,8 @@ impl Listener for FakeListener {
         if let Some(t) = self.hears.lock().unwrap_or_else(|e| e.into_inner()).clone() {
             return Ok(t);
         }
-        // the storyboard lies next to the sound
-        let b: Storyboard = serde_json::from_slice(&std::fs::read(wav.with_file_name("storyboard.json"))?)?;
+        // the storyboard is kept next to the sound
+        let b: Storyboard = serde_json::from_slice(&self.files.beside(&std::fs::read(wav)?, "storyboard.json").context("nobody knows this sound")?)?;
         Ok(b.words.iter().map(|w| w.text.as_str()).collect::<Vec<_>>().join(" "))
     }
 }
@@ -152,7 +156,87 @@ pub struct Film {
     pub black: usize,
     /// Most frames in a row that are the same.
     pub still: usize,
-    pub sound: Option<PathBuf>,
+    pub sound: Option<sound::Sound>,
+}
+
+/// Name -> the file, and when it came (seconds since 1970).
+type Shelf = Mutex<BTreeMap<String, (Vec<u8>, u64)>>;
+
+/// Keeps files in a place without paths, as S3 and R2 are. Whoever builds a path from a name, instead
+/// of asking for the file, finds nothing here.
+#[derive(Default)]
+pub struct FarFiles {
+    films: Shelf,
+    pictures: Arc<Shelf>,
+}
+
+impl FarFiles {
+    /// An empty store with the same pictures as another one: studios share their art engine, and that
+    /// looks for pictures in one place.
+    pub fn with_pictures_of(other: &Self) -> Self {
+        Self { pictures: other.pictures.clone(), ..Default::default() }
+    }
+    fn shelf(&self, name: &str) -> Result<MutexGuard<'_, BTreeMap<String, (Vec<u8>, u64)>>> {
+        files::steps(name)?;
+        let s = if name.split('/').next() == Some(files::PICTURES) { &self.pictures } else { &self.films };
+        Ok(s.lock().unwrap_or_else(|e| e.into_inner()))
+    }
+    /// Another file in the folder where this one is.
+    pub fn beside(&self, bytes: &[u8], other: &str) -> Option<Vec<u8>> {
+        let all = self.films.lock().unwrap_or_else(|e| e.into_inner());
+        let folder = all.iter().find(|f| f.1.0 == bytes)?.0.rsplit_once('/')?.0;
+        all.get(&format!("{folder}/{other}")).map(|f| f.0.clone())
+    }
+}
+
+/// Is it this file, or a file in this folder? "a/emu" is not the folder of "a/emu-war/1.mp4".
+fn within(name: &str, folder: &str) -> bool {
+    name.strip_prefix(folder).is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+}
+
+impl Files for FarFiles {
+    fn put(&self, name: &str, file: &Path) -> Result<()> {
+        self.write(name, &std::fs::read(file).with_context(|| file.display().to_string())?)
+    }
+    fn write(&self, name: &str, bytes: &[u8]) -> Result<()> {
+        ensure!(files::steps(name)? > 1, "'{name}' is a folder");
+        let now = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs();
+        self.shelf(name)?.insert(name.into(), (bytes.into(), now));
+        Ok(())
+    }
+    fn read(&self, name: &str) -> Result<Option<Vec<u8>>> {
+        Ok(self.shelf(name)?.get(name).map(|f| f.0.clone()))
+    }
+    fn take(&self, name: &str, to: &Path) -> Result<bool> {
+        let Some(bytes) = self.read(name)? else { return Ok(false) };
+        std::fs::write(to, bytes)?;
+        Ok(true)
+    }
+    fn list(&self, folder: &str) -> Result<Vec<Stored>> {
+        Ok(self.shelf(folder)?.iter().filter(|f| f.0 != folder && within(f.0, folder)).map(|(n, f)| Stored { name: n.clone(), bytes: f.0.len() as u64, changed: f.1 }).collect())
+    }
+    fn rename(&self, folder: &str, to: &str) -> Result<()> {
+        ensure!(files::steps(folder)? > 1 && files::steps(to)? > 1, "that is too much at once");
+        ensure!(self.list(to)?.is_empty(), "there are files in {to} already");
+        let mut all = self.shelf(folder)?;
+        for old in all.keys().filter(|n| *n != folder && within(n, folder)).cloned().collect::<Vec<_>>() {
+            let f = all.remove(&old).unwrap_or_default();
+            all.insert(format!("{to}{}", &old[folder.len()..]), f);
+        }
+        Ok(())
+    }
+    fn remove(&self, name: &str) -> Result<()> {
+        ensure!(files::steps(name)? > 1, "'{name}' is too much at once");
+        self.shelf(name)?.retain(|n, _| !within(n, name));
+        Ok(())
+    }
+    fn source(&self, name: &str, save_as: Option<&str>) -> Result<Option<Source>> {
+        let there = self.shelf(name)?.contains_key(name);
+        Ok(there.then(|| Source::Link(format!("{}/{name}{}", self.site(), save_as.map(|n| format!("?as={n}")).unwrap_or_default()))))
+    }
+    fn site(&self) -> &str {
+        "https://far.example.org"
+    }
 }
 
 /// Counts and measures instead of encoding.
@@ -188,7 +272,8 @@ impl Encoder for FakeEncoder {
             ensure!(a.exists(), "the sound is missing: {}", a.display());
         }
         std::fs::write(out, "not finished")?;
-        let film = Film { width, height, fps, sound: audio.map(Path::to_path_buf), ..Default::default() };
+        // the sound is gone when the film is measured
+        let film = Film { width, height, fps, sound: audio.map(sound::measure).transpose()?, ..Default::default() };
         Ok(Box::new(Sink { out: out.into(), film, last: 0, run: 0, films: self.films.clone() }))
     }
 }
@@ -205,7 +290,7 @@ impl ImageFiles for FakeEncoder {
 impl Meter for FakeEncoder {
     fn probe(&self, file: &Path) -> Result<MediaFacts> {
         let f: Film = serde_json::from_slice(&std::fs::read(file).with_context(|| file.display().to_string())?).context("this film was not finished")?;
-        let s = f.sound.as_deref().map(sound::measure).transpose()?.unwrap_or_default();
+        let s = f.sound.clone().unwrap_or_default();
         let secs = |n: usize| n as f32 / f.fps.max(1) as f32;
         Ok(MediaFacts {
             duration: secs(f.frames),

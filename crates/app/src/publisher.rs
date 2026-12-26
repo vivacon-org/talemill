@@ -1,22 +1,26 @@
 //! Everything around the film: captions, thumbnails, and the text to paste when it is uploaded.
 use crate::Episode;
+use crate::store::Workroom;
 use anyhow::Result;
-use studio_domain::ports::{Artist, ImageFiles, SoundMixer};
+use studio_domain::ports::{Artist, Files, ImageFiles, SoundMixer};
 use studio_domain::storyboard::{Aspect, Storyboard};
 
 pub struct Publisher<'a> {
     pub artist: &'a dyn Artist,
     pub images: &'a dyn ImageFiles,
     pub mixer: &'a dyn SoundMixer,
+    pub files: &'a dyn Files,
 }
 
 impl Publisher<'_> {
-    pub fn package(&self, e: &Episode, b: &Storyboard) -> Result<()> {
-        std::fs::write(e.out.join("captions.srt"), srt(b))?;
+    pub fn package(&self, e: &Episode, b: &Storyboard, room: &Workroom) -> Result<()> {
+        self.files.write(&e.file("captions.srt"), srt(b).as_bytes())?;
         for a in [Aspect::Wide, Aspect::Tall] {
-            self.images.save_image(&self.artist.thumbnail(b, a, 1.0)?, &e.out.join(format!("thumbnail-{}.jpg", a.name())))?;
+            let name = format!("thumbnail-{}.jpg", a.name());
+            self.images.save_image(&self.artist.thumbnail(b, a, 1.0)?, &room.file(&name))?;
+            self.files.put(&e.file(&name), &room.file(&name))?;
         }
-        Ok(std::fs::write(e.out.join("upload.txt"), self.upload_text(e, b))?)
+        self.files.write(&e.file("upload.txt"), self.upload_text(e, b).as_bytes())
     }
 
     /// Title, description and tags, ready to paste.

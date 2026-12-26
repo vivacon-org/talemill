@@ -1,6 +1,7 @@
 //! What the core needs from the outside. Each trait is a plug: a crate in
 //! plugins/ implements it and crates/cli picks one from studio.toml.
 use crate::channel::Channel;
+use crate::files::{Source, Stored};
 use crate::ledger::{Kept, Numbers, Post};
 use crate::library::{Deed, Past, State, Topic, Written};
 use crate::storyboard::{Aspect, Storyboard};
@@ -307,6 +308,36 @@ pub trait Ledger: Send + Sync {
     fn video_back(&self, channel: &str, slug: &str, when: u64) -> Result<()>;
     /// A channel was deleted for good: its posts, their numbers and its jobs go, too.
     fn channel_deleted(&self, channel: &str) -> Result<()>;
+}
+
+/// Keeps what is too big for the database: films, thumbnails, real pictures. Names are like paths
+/// (domain/files.rs); only the plug-in knows where that is, and it may be far away. So a page asks
+/// once for a whole folder instead of once for each file, and nobody builds a path from a name.
+/// A file is there completely or not at all.
+pub trait Files: Send + Sync {
+    /// Keeps a copy of a file of this computer. One that had this name before is replaced.
+    fn put(&self, name: &str, file: &Path) -> Result<()>;
+    /// The same with something small that never was a file.
+    fn write(&self, name: &str, bytes: &[u8]) -> Result<()>;
+    /// None = it is not there.
+    fn read(&self, name: &str) -> Result<Option<Vec<u8>>>;
+    /// Copies it to this computer, for a program that needs a real file; false = it is not there.
+    fn take(&self, name: &str, to: &Path) -> Result<bool>;
+    /// All files in a folder and in its folders, by name. Nobody has to make a folder first: one that
+    /// does not exist is empty.
+    fn list(&self, folder: &str) -> Result<Vec<Stored>>;
+    /// Gives a folder another name, with all that is in it. The new one must be empty.
+    fn rename(&self, folder: &str, to: &str) -> Result<()>;
+    /// Removes a file, or a folder with all that is in it. What is not there is no error, but a name
+    /// of only one step is: that would be everything.
+    fn remove(&self, name: &str) -> Result<()>;
+    /// Where a browser gets it; None = it is not there. With "save_as" it is saved under this name
+    /// instead of shown: a link has to say that itself.
+    fn source(&self, name: &str, save_as: Option<&str>) -> Result<Option<Source>>;
+    /// Where the links lead ("https://..."), so that the page may show them; "" = there are none.
+    fn site(&self) -> &str {
+        ""
+    }
 }
 
 pub trait Encoder: Send + Sync {

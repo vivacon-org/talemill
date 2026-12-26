@@ -4,7 +4,7 @@ use studio_domain::channel::Channel;
 use studio_domain::library::{OTHERS, State, Topic};
 use studio_domain::script::{Script, parse, print};
 use studio_testkit::writer::ask;
-use studio_testkit::{CHANNEL, Kit, list, project};
+use studio_testkit::{CHANNEL, Kit, project};
 
 fn script(words: &str) -> Script {
     parse(&format!("title: One\n---\n== paper\n{words}\n")).unwrap()
@@ -34,12 +34,11 @@ fn a_moved_video_looks_and_sounds_as_before() {
     s.save_script(CHANNEL, "one", &script("Hello there.")).unwrap();
     let e = s.open_video(CHANNEL, "one").unwrap();
     s.keep_note(&e, "made", &serde_json::json!({ "key": s.fingerprint(&e), "check": {} })).unwrap();
-    std::fs::create_dir_all(&e.out).unwrap();
-    std::fs::write(e.out.join("one-tall.mp4"), "film").unwrap();
+    s.files.write(&e.film("tall"), b"film").unwrap();
     s.move_video(CHANNEL, "one", &to).unwrap();
     let new = s.open_video(&to, "one").unwrap();
     assert_eq!((new.style.id.as_str(), new.script.get("voice"), new.script.get("kind")), ("chalk", "bf_emma", "countdown"));
-    assert!(new.out.join("one-tall.mp4").exists() && !e.out.exists() && s.videos(CHANNEL).unwrap().is_empty());
+    assert!(k.has(&new, "one-tall.mp4") && k.kept(&e).is_empty() && s.videos(CHANNEL).unwrap().is_empty());
     assert_eq!(s.note::<serde_json::Value>(&new, "made").unwrap()["key"], s.fingerprint(&new), "the film is not old");
     assert!(s.move_video(&to, "one", "nobody").is_err() && s.has_video(&to, "one").unwrap());
 }
@@ -120,5 +119,5 @@ fn a_folder_whose_way_is_taken_becomes_topics() {
     t.retain(|t| t.origin != "studio");
     assert!(t.len() == 2 && t.iter().any(|t| t.topic == "The third tale") && t.iter().any(|t| t.spirit.contains("grandmother") && !t.script.is_empty()), "{t:?}");
     assert!(s.bring(&s.root.join("packs")).is_err(), "nothing to bring");
-    assert!(list(&s.root.join("output")).is_empty());
+    assert!(s.files.list("output").unwrap().is_empty());
 }

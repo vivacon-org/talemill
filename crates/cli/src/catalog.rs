@@ -1,6 +1,6 @@
 //! The page "Plug-ins": what there is, what it costs, what it needs, and whether it works.
 use crate::hub::{Hub, WRITERS, variable};
-use crate::plugins::writer;
+use crate::plugins::{files, writer};
 use crate::settings::Config;
 use anyhow::{Context, Result, bail, ensure};
 use std::time::Instant;
@@ -86,6 +86,7 @@ impl Hub {
             }
             "kokoro" => say("Kokoro", "11 voices on this computer."),
             "ffmpeg" => say("FFmpeg", "Makes the video files on this computer."),
+            "folder" => say("A folder", &format!("Films are in the folder \"output\", real pictures in \"pictures\"{}. Copy them to keep them safe.", if c.folder.dir == "." { " of the studio".into() } else { format!(" of {}", c.folder.dir) })),
             "sqlite" => say("SQLite", "One file on this computer (data/studio.db). Copy it to keep it safe."),
             _ => match writer_server::service(id) {
                 Some(s) => {
@@ -126,6 +127,7 @@ impl Hub {
             part("voice", "Voice", "Speaks the story.", &p.voice, false, &["kokoro"]),
             part("encoder", "Video files", "Makes the files for YouTube, TikTok and Reels.", &p.encoder, false, &["ffmpeg"]),
             part("ledger", "Database", "Keeps everything that you and your team make: channels, topics, stories, subtitles, posts and numbers.", &p.ledger, false, &["sqlite"]),
+            part("files", "Films and pictures", "Where finished films and real pictures are kept.", &p.files, false, &["folder"]),
         ]
     }
 
@@ -174,6 +176,14 @@ impl Hub {
                 "The model is there.".into()
             }
             ("ledger", "sqlite") => "It works: the studio opened its file when it started.".into(),
+            ("files", _) => {
+                let (files, name) = (files(&self.root, &c)?, "output/.test/hello.txt");
+                files.write(name, b"hello")?;
+                let same = files.read(name)?.is_some_and(|b| b == b"hello");
+                files.remove("output/.test")?;
+                ensure!(same, "It kept a file, but gave back another one.");
+                format!("It works: kept a file, read it and removed it in {}.", secs(start))
+            }
             ("voice", "kokoro") => "The voices are loaded.".into(),
             ("encoder", "ffmpeg") => {
                 let o = std::process::Command::new("ffmpeg").arg("-version").output().context("FFmpeg is not installed (brew install ffmpeg)")?;

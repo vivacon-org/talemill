@@ -31,7 +31,7 @@ the browser, so the editor changes a script with the same code that reads it.
 | `web` | axum server: `guard` (who may ask), `history` (who did what), `routes`, `jobs/` (two hands: one writes, one draws, so a new idea does not wait for a long video; `queue`, `desk` = what the page sees, `order` and `chapters` = writing, `make` = drawing), `shelf` (worked-out storyboards), `pictures` |
 | `cli` | `args` (what can be typed), `commands/` (one function each), `settings` (studio.toml), `plugins` (builds the studio), `hub` (exchanges plug-ins while it runs), `catalog` (describes and tests them) |
 | `ui` | Leptos pages; own workspace, because it is built for WebAssembly by `trunk` |
-| `plugins/*` | the ports: `Voice`, `Listener`, `Writer`, `FactSource`, `PictureSource`, `Library` and `Ledger` (the [database](DATABASE.md): channels, topics, scripts and choices; jobs, posts and numbers), both in `ledger-sqlite`; FFmpeg does three small ones: `Encoder` (films), `ImageFiles` (pictures), `Meter` (measures a film). Music has two: `SoundMixer` and `SoundLibrary` |
+| `plugins/*` | the ports: `Voice`, `Listener`, `Writer`, `FactSource`, `PictureSource`, `Library` and `Ledger` (the [database](DATABASE.md): channels, topics, scripts and choices; jobs, posts and numbers), both in `ledger-sqlite`; `Files` ([films and pictures](FILES.md)) in `files-folder`; FFmpeg does three small ones: `Encoder` (films), `ImageFiles` (pictures), `Meter` (measures a film). Music has two: `SoundMixer` and `SoundLibrary` |
 | `testkit` | stand-ins for all plug-ins and the checks behind `studio test` ([testing](TESTING.md)) |
 
 Two plug-ins wrap others: `source-review` adds the essays of The Public Domain Review to
@@ -52,12 +52,13 @@ whole studio, so it can be read, tested and exchanged alone:
 | `viewer` | is it boring? The story as somebody hears it for the first time | writer |
 | `narrator`, `rehearsal` | words to voice; the same while the story is written | voice |
 | `film` | storyboard to frames to a file | artist, encoder |
-| `publisher` | thumbnails, captions, upload text | artist, images, mixer |
+| `publisher` | thumbnails, captions, upload text | artist, images, mixer, files |
 | `inspector` | measures and judges a finished film | artist, meter, listener |
 | `production` | all files of a video; what can run side by side does | the parts above |
 | `posts` | where a video was posted, what it was like then, its numbers | ledger |
 | `channels`, `topics`, `notes` | what the team shares: channels and scripts, topics with their spirit, what was found out about a video | library |
-| `archive`, `trash` | putting away, bringing back, deleting for good | library, ledger |
+| `archive`, `trash` | putting away, bringing back, deleting for good | library, ledger, files |
+| `store` | files of this computer: the cache, and the rooms in which films are made. What shall stay goes to `Files` | none |
 | `folders` | the database from and to text files ([example/](../example/README.md)) | library |
 
 Who follows the work implements a small trait: `Audience` hears how a story grows, `Watch`

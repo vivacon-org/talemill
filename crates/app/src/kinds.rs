@@ -2,10 +2,11 @@
 use crate::{Episode, Studio};
 use anyhow::{Context, Result, ensure};
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use studio_domain::channel::Channel;
 use studio_domain::compile::{LineTiming, compile};
 use studio_domain::earning::{Note, Other, earning};
+use studio_domain::files;
 use studio_domain::kind::Kind;
 use studio_domain::library::records;
 use studio_domain::play::{Shown, wanted_pictures};
@@ -32,10 +33,6 @@ impl Studio {
         file(id).or_else(|_| file("story")).unwrap_or_default()
     }
 
-    /// Where real pictures are kept. The database knows who made them and why they are free.
-    pub fn picture_dir(&self) -> PathBuf {
-        self.root.join("pictures")
-    }
     pub fn find_pictures(&self, words: &str) -> Result<Vec<Picture>> {
         let source = self.pictures.as_ref().context("no plug-in for pictures is set up in studio.toml")?;
         // the same question again within a month needs no answer from outside
@@ -50,10 +47,12 @@ impl Studio {
         std::fs::write(file, serde_json::to_vec(&found)?)?;
         Ok(found)
     }
-    /// Gets a picture and keeps it with its licence. Answers its file name.
+    /// Gets a picture and keeps it. The database knows who made it and why it is free. Answers its
+    /// file name.
     pub fn take_picture(&self, p: &Picture) -> Result<String> {
         let name = crate::channels::slug(p.id.rsplit_once('.').map_or(p.id.as_str(), |x| x.0).trim_start_matches("File:"), 8);
-        let known = ["jpg", "png"].map(|e| format!("{name}.{e}")).into_iter().find(|f| self.picture_dir().join(f).exists());
+        let there = self.files.list(files::PICTURES)?;
+        let known = ["jpg", "png"].map(|e| format!("{name}.{e}")).into_iter().find(|f| there.iter().any(|t| t.name == files::picture(f)));
         if let Some(f) = known {
             return Ok(f);
         }
@@ -65,8 +64,7 @@ impl Studio {
         let kind = if bytes.starts_with(&[0xff, 0xd8]) { "jpg" } else if bytes.starts_with(b"\x89PNG") { "png" } else { "" };
         ensure!(!kind.is_empty(), "only JPEG and PNG pictures can be used");
         let file = format!("{}.{kind}", crate::channels::safe(name)?);
-        std::fs::create_dir_all(self.picture_dir())?;
-        std::fs::write(self.picture_dir().join(&file), bytes)?;
+        self.files.write(&files::picture(&file), bytes)?;
         self.library.keep(records::PICTURES, &file, &serde_json::to_string(p)?)?;
         Ok(file)
     }
@@ -124,8 +122,8 @@ impl Studio {
 
     /// All pictures that are kept, the newest first.
     pub fn kept_pictures(&self) -> Vec<(String, Picture)> {
-        let files = std::fs::read_dir(self.picture_dir()).into_iter().flatten().flatten();
-        let mut v: Vec<(std::time::SystemTime, String)> = files.filter_map(|f| Some((f.metadata().ok()?.modified().ok()?, f.file_name().into_string().ok()?))).filter(|f| f.1.ends_with(".jpg") || f.1.ends_with(".png")).collect();
+        let all = self.files.list(files::PICTURES).unwrap_or_else(|e| { eprintln!("{e:#}"); vec![] });
+        let mut v: Vec<(u64, String)> = all.into_iter().filter_map(|f| Some((f.changed, f.name.rsplit_once('/')?.1.to_string()))).filter(|f| f.1.ends_with(".jpg") || f.1.ends_with(".png")).collect();
         v.sort_by(|a, b| b.cmp(a));
         let mut about = self.picture_notes();
         v.into_iter().map(|(_, f)| (about.remove(&f).unwrap_or_default(), f)).map(|(p, f)| (f, p)).collect()

@@ -1,8 +1,9 @@
 //! Commands that make the files of a video, or measure them.
 use anyhow::Result;
-use std::time::{Duration, Instant, UNIX_EPOCH};
+use std::time::{Instant, UNIX_EPOCH};
 use studio_app::Studio;
 use studio_app::production::Watch;
+use studio_domain::files::Source;
 use studio_domain::script::Script;
 use studio_domain::storyboard::Aspect;
 use studio_domain::subtitle::{mistakes, spoken};
@@ -12,6 +13,15 @@ fn formats(tall: bool, wide: bool, script: &Script) -> Vec<Aspect> {
     let only = script.get("formats");
     let chosen = |a: Aspect| tall == wide || if a == Aspect::Tall { tall } else { wide };
     [Aspect::Tall, Aspect::Wide].into_iter().filter(|a| chosen(*a) && (only.is_empty() || only.contains(a.name()))).collect()
+}
+
+/// Where somebody finds a file.
+fn find(s: &Studio, name: &str) -> Result<String> {
+    Ok(match s.files.source(name, None)? {
+        Some(Source::Here(f)) => f.display().to_string(),
+        Some(Source::Link(l)) => l,
+        None => format!("{name} is not there"),
+    })
 }
 
 /// Says what is being done, on the terminal.
@@ -38,7 +48,7 @@ pub fn build(s: &Studio, scripts: Vec<String>, tall: bool, wide: bool, draft: bo
         let reports = s.produce(&e, &b, &formats, if draft { 0.5 } else { 1.0 }, &Steps(t))?;
         println!("{:>5.1} s  done: {:.0} s of video", t.elapsed().as_secs_f32(), b.duration);
         for (a, r) in formats.iter().zip(&reports) {
-            println!("         {} score {:.0} -> {}", a.name(), r.score(), e.out.join(format!("{}-{}.mp4", e.slug, a.name())).display());
+            println!("         {} score {:.0} -> {}", a.name(), r.score(), find(s, &e.film(a.name()))?);
         }
         if !draft {
             studio_web::note_made(s, &e, s.fingerprint(&e), &reports)?;
@@ -51,7 +61,7 @@ pub fn package(s: &Studio, scripts: Vec<String>) -> Result<()> {
         for f in scripts {
         let e = s.find(&f)?;
         s.package(&e, &s.plan(&e)?)?;
-        println!("{}", e.out.display());
+        println!("{}", find(s, &e.file("upload.txt"))?);
     }
     Ok(())
 }
@@ -75,12 +85,11 @@ pub fn subtitles(s: &Studio, scripts: Vec<String>, to: &[String], video: bool) -
             look.iter().for_each(|l| println!("{l}"));
             if video {
                 let words = s.board_in(&e, &b, lang)?;
-                let wav = s.sound(&e, &b)?;
-                println!("{}", s.render(&e, &words, Aspect::Tall, 1.0, &wav, &|_| true)?.display());
+                println!("{}", find(s, &s.render(&e, &words, Aspect::Tall, 1.0, &|_| true)?)?);
             }
         }
         s.package(&e, &b)?;
-        println!("{}", e.out.display());
+        println!("{}", find(s, &e.file("upload.txt"))?);
     }
     Ok(())
 }
@@ -90,13 +99,14 @@ pub fn check(s: &Studio, scripts: Vec<String>) -> Result<()> {
     for f in scripts {
         let e = s.find(&f)?;
         let b = s.plan(&e)?;
-        let written = if e.channel.id.is_empty() { std::fs::metadata(&f)?.modified()? } else { UNIX_EPOCH + Duration::from_secs(s.written(&e.channel.id, &e.slug)?.changed_at) };
+        let written = if e.channel.id.is_empty() { std::fs::metadata(&f)?.modified()?.duration_since(UNIX_EPOCH)?.as_secs() } else { s.written(&e.channel.id, &e.slug)?.changed_at };
+        let there = s.files.list(&e.place)?;
         let (mut reports, mut old) = (vec![], false);
         for a in [Aspect::Tall, Aspect::Wide] {
-            if let Ok(film) = e.out.join(format!("{}-{}.mp4", e.slug, a.name())).metadata() {
+            if let Some(film) = there.iter().find(|f| f.name == e.film(a.name())) {
                 let r = s.check(&e, &b, a)?;
                 println!("== {} {}\n{}", e.slug, a.name(), r.text());
-                old |= film.modified()? < written;
+                old |= film.changed < written;
                 reports.push(r);
             }
         }
