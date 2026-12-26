@@ -39,7 +39,7 @@ fn studio() -> Result<Studio> {
 
 fn main() -> Result<()> {
     match Cli::parse().cmd {
-        Cmd::Serve { listen, open } => studio_web::serve(studio()?, studio_web::Options { listen, open, password: std::env::var("STUDIO_PASSWORD").ok() }),
+        Cmd::Serve { listen, open } => studio_web::serve(plugins::open_studio(&root()?)?, studio_web::Options { listen, open, password: std::env::var("STUDIO_PASSWORD").ok() }),
         Cmd::Setup { no_writer } => setup::run(&root()?, !no_writer),
         Cmd::Write { topic, channel, rounds, kind } => story::write(&studio()?, &topic, &channel, rounds, kind.as_deref()),
         Cmd::Stage { texts, kind } => story::stage(&studio()?, texts, &kind),

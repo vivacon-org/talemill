@@ -17,6 +17,7 @@ pub struct Config {
     pub groq: Online,
     pub openrouter: Online,
     pub anthropic: Online,
+    pub sqlite: Sqlite,
 }
 
 #[derive(Deserialize, Clone)]
@@ -31,6 +32,14 @@ pub struct Plugins {
     pub facts: String,
     pub pictures: String,
     pub encoder: String,
+    /// Remembers jobs, posts and numbers.
+    pub ledger: String,
+}
+
+#[derive(Deserialize, Clone)]
+#[serde(default, deny_unknown_fields)]
+pub struct Sqlite {
+    pub file: String,
 }
 
 #[derive(Deserialize, Clone)]
@@ -97,7 +106,12 @@ impl Config {
 
 impl Default for Plugins {
     fn default() -> Self {
-        Self { voice: "kokoro".into(), listener: "whisper".into(), writer: "ollama".into(), standin: "none".into(), translator: "same".into(), facts: "wikipedia".into(), pictures: "commons".into(), encoder: "ffmpeg".into() }
+        Self { voice: "kokoro".into(), listener: "whisper".into(), writer: "ollama".into(), standin: "none".into(), translator: "same".into(), facts: "wikipedia".into(), pictures: "commons".into(), encoder: "ffmpeg".into(), ledger: "sqlite".into() }
+    }
+}
+impl Default for Sqlite {
+    fn default() -> Self {
+        Self { file: "data/studio.db".into() }
     }
 }
 impl Default for Video {

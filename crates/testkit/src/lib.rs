@@ -78,6 +78,7 @@ impl Kit {
             plugs: Box::new(FakePlugs::default()),
             clock: Default::default(),
             teller: Some(Arc::new(studio_sim::Lab)),
+            ledger: None,
             root,
         };
         std::fs::create_dir_all(studio.root.join("channels").join(CHANNEL).join("videos"))?;

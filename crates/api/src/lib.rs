@@ -7,6 +7,7 @@ use studio_domain::earning::Note;
 use studio_domain::kind::Kind;
 use studio_domain::plan::Wish;
 use studio_domain::ports::{Choice, Picture};
+pub use studio_domain::ledger::{Job, Mark, NewPost, Numbers, Post, Step};
 pub use studio_domain::ports::{Field, Part, Plug};
 use studio_domain::script::Script;
 use studio_domain::storyboard::Storyboard;
@@ -94,43 +95,6 @@ impl Order {
     pub fn is_long(&self) -> bool {
         self.length == "long" && self.text.trim().is_empty()
     }
-}
-
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub enum Mark {
-    #[default]
-    Waiting,
-    Doing,
-    Done,
-    Failed,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct Step {
-    pub name: String,
-    pub mark: Mark,
-    pub note: String,
-    /// How long it took, when it is done.
-    #[serde(default)]
-    pub seconds: f32,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct Job {
-    pub id: u64,
-    pub channel: String,
-    pub slug: String,
-    pub title: String,
-    pub steps: Vec<Step>,
-    /// 0-1 inside the step that is being done.
-    pub progress: f32,
-    pub over: bool,
-    pub error: String,
-    /// The story while it is being written.
-    pub text: String,
-    /// The work so far. Less than all steps together when some are done side by side.
-    #[serde(default)]
-    pub seconds: f32,
 }
 
 /// A script with every moment worked out; "key" opens its pictures and sound.

@@ -1,11 +1,20 @@
-//! The list of jobs: who waits, who is done, who is stopped.
+//! The list of jobs: who waits, who is done, who is stopped. The ledger, if there is one, gets
+//! every change that matters, so the list is the same after the studio was closed.
 use super::steps;
+use anyhow::Result;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::time::Duration;
-use studio_api::{Job, Order, Step};
+use studio_api::{Job, Mark, Order, Step};
+use studio_domain::ledger::{Kept, STOPPED};
+use studio_domain::ports::Ledger;
 use studio_domain::storyboard::Aspect;
 
+/// A job during which the studio was closed is begun again, but not for ever: perhaps it was the
+/// job that broke the studio.
+const TRIES: u32 = 3;
+
+#[derive(serde::Serialize, serde::Deserialize)]
 pub enum Work {
     /// From an idea or the user's own words.
     Order(Order),
@@ -37,8 +46,50 @@ impl Work {
 
 struct Entry {
     job: Job,
+    /// Waits here until a hand takes it.
     work: Option<Work>,
+    /// The same as text, for the ledger.
+    again: String,
+    doing: bool,
+    tries: u32,
     stop: Arc<AtomicBool>,
+}
+
+impl Entry {
+    fn new(job: Job, work: Work) -> Self {
+        Self { job, again: text(&work), work: Some(work), doing: false, tries: 0, stop: Arc::default() }
+    }
+
+    /// A job as it was when the studio was closed.
+    fn again(k: Kept) -> Self {
+        let mut e = Self { job: k.job, work: None, again: k.work, doing: false, tries: k.tries, stop: Arc::default() };
+        if e.job.over {
+            return e;
+        }
+        e.work = serde_json::from_str(&e.again).ok().filter(|_| !k.doing || k.tries < TRIES);
+        let waits = e.work.is_some();
+        for s in e.job.steps.iter_mut().filter(|s| s.mark == Mark::Doing) {
+            s.mark = if waits { Mark::Waiting } else { Mark::Failed };
+        }
+        if !waits {
+            e.job.over = true;
+            e.job.error = "the studio was closed while it did this; start it again".into();
+        }
+        e
+    }
+
+    fn kept(&self) -> Kept {
+        Kept { job: self.job.clone(), work: self.again.clone(), doing: self.doing, tries: self.tries }
+    }
+
+    /// What is worth writing down; the progress of a film changes thirty times a second.
+    fn marks(&self) -> (bool, Vec<Mark>) {
+        (self.job.over, self.job.steps.iter().map(|s| s.mark).collect())
+    }
+}
+
+fn text(w: &Work) -> String {
+    serde_json::to_string(w).unwrap_or_default()
 }
 
 /// A job that somebody took from the list.
@@ -46,10 +97,13 @@ pub struct Taken {
     pub id: u64,
     pub work: Work,
     pub stop: Arc<AtomicBool>,
+    /// Somebody began with it before, and the studio was closed.
+    pub again: bool,
 }
 
 #[derive(Default)]
 pub struct Jobs {
+    ledger: Option<Arc<dyn Ledger>>,
     list: Mutex<Vec<Entry>>,
     wake: Condvar,
     next: AtomicU64,
@@ -58,6 +112,24 @@ pub struct Jobs {
 }
 
 impl Jobs {
+    /// Goes on where the studio was closed.
+    pub fn open(ledger: Arc<dyn Ledger>) -> Result<Self> {
+        let (kept, last) = (ledger.jobs()?, ledger.last_job()?);
+        let list: Vec<Entry> = kept.into_iter().map(Entry::again).collect();
+        let q = Self { ledger: Some(ledger), next: AtomicU64::new(last), list: Mutex::new(list), ..Default::default() };
+        for e in q.lock().iter().filter(|e| e.tries > 0) {
+            q.write_down(e);
+        }
+        Ok(q)
+    }
+
+    /// A video is worth more than the note about it: when this fails, the work goes on.
+    fn write_down(&self, e: &Entry) {
+        if let Some(Err(x)) = self.ledger.as_ref().map(|l| l.keep_job(&e.kept())) {
+            eprintln!("job {} could not be written down: {x:#}", e.job.id);
+        }
+    }
+
     fn lock(&self) -> MutexGuard<'_, Vec<Entry>> {
         self.list.lock().unwrap_or_else(|e| e.into_inner())
     }
@@ -76,7 +148,9 @@ impl Jobs {
         let steps = steps::of(&work).into_iter().map(|n| Step { name: n.into(), ..Default::default() }).collect();
         let job = Job { id: self.next.fetch_add(1, Relaxed) + 1, channel: channel.into(), slug: slug.into(), title: title.into(), steps, ..Default::default() };
         let mut l = self.lock();
-        l.push(Entry { job: job.clone(), work: Some(work), stop: Arc::default() });
+        let e = Entry::new(job.clone(), work);
+        self.write_down(&e);
+        l.push(e);
         // finished ones are only history
         while l.len() > 40 {
             let Some(i) = l.iter().position(|e| e.job.over) else { break };
@@ -95,7 +169,10 @@ impl Jobs {
             if let Some(e) = l.iter_mut().find(|e| e.work.as_ref().is_some_and(|w| w.hand() == hand))
                 && let Some(work) = e.work.take()
             {
-                return Taken { id: e.job.id, work, stop: e.stop.clone() };
+                let again = e.tries > 0;
+                (e.doing, e.tries) = (true, e.tries + 1);
+                self.write_down(e);
+                return Taken { id: e.job.id, work, stop: e.stop.clone(), again };
             }
             l = self.wake.wait_timeout(l, Duration::from_secs(3600)).unwrap_or_else(|e| e.into_inner()).0;
         }
@@ -104,7 +181,9 @@ impl Jobs {
     /// The same job waits again, for the hand that does this.
     pub fn go_on(&self, id: u64, work: Work) {
         if let Some(e) = self.lock().iter_mut().find(|e| e.job.id == id) {
+            (e.again, e.doing, e.tries) = (text(&work), false, 0);
             e.work = Some(work);
+            self.write_down(e);
         }
         self.wake.notify_all();
         self.changed();
@@ -112,7 +191,12 @@ impl Jobs {
 
     pub fn change(&self, id: u64, f: impl FnOnce(&mut Job)) {
         if let Some(e) = self.lock().iter_mut().find(|e| e.job.id == id) {
+            let before = e.marks();
             f(&mut e.job);
+            e.doing &= !e.job.over;
+            if e.marks() != before {
+                self.write_down(e);
+            }
         }
         self.changed();
     }
@@ -122,7 +206,14 @@ impl Jobs {
         let mut l = self.lock();
         if let Some(i) = l.iter().position(|e| e.job.id == id) {
             if l[i].job.over || l[i].work.is_some() {
-                l.remove(i);
+                let mut e = l.remove(i);
+                if !e.job.over {
+                    (e.job.over, e.job.error) = (true, STOPPED.into());
+                    self.write_down(&e);
+                }
+                if let Some(Err(x)) = self.ledger.as_ref().map(|l| l.hide_job(id)) {
+                    eprintln!("job {id} is still in the list: {x:#}");
+                }
             } else {
                 l[i].stop.store(true, Relaxed);
             }
@@ -159,5 +250,88 @@ mod tests {
         assert!(one.stop.load(Relaxed) && q.all().len() == 3);
         q.stop(q.all()[2].id);
         assert_eq!(q.all().len(), 2);
+    }
+
+    /// A ledger in a folder that is taken away afterwards.
+    struct Room(std::path::PathBuf);
+    impl Room {
+        fn new(name: &str) -> Self {
+            Self(std::env::temp_dir().join(format!("studio-queue-{}-{name}", std::process::id())))
+        }
+        /// Opens the studio (again).
+        fn open(&self) -> Jobs {
+            Jobs::open(Arc::new(ledger_sqlite::Sqlite::open(&self.0.join("studio.db")).unwrap())).unwrap()
+        }
+    }
+    impl Drop for Room {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+    fn order(slug: &str) -> Work {
+        Work::Order(Order { channel: "c".into(), slug: slug.into(), idea: "an \"idea\"".into(), ..Default::default() })
+    }
+    fn marks(q: &Jobs, i: usize) -> Vec<Mark> {
+        q.all()[i].steps.iter().map(|s| s.mark).collect()
+    }
+
+    #[test]
+    fn a_closed_studio_goes_on_where_it_was() {
+        let r = Room::new("again");
+        {
+            let q = r.open();
+            q.add(make("done"), "Done");
+            q.add(order("half"), "Half");
+            q.add(make("waits"), "Waits");
+            q.add(make("gone"), "Gone");
+            let d = q.take(Hand::Drawer);
+            assert!(!d.again);
+            q.change(d.id, |j| (j.over, j.seconds) = (true, 9.0));
+            let h = q.take(Hand::Writer);
+            q.change(h.id, |j| (j.steps[0].mark, j.steps[1].mark) = (Mark::Done, Mark::Doing));
+            q.stop(4);
+        }
+        let q = r.open();
+        assert_eq!(q.all().iter().map(|j| (j.id, j.over)).collect::<Vec<_>>(), [(1, true), (2, false), (3, false)], "what the user took away does not come back");
+        assert_eq!(q.all()[0].seconds, 9.0);
+        assert_eq!(marks(&q, 1)[..2], [Mark::Done, Mark::Waiting]);
+        let half = q.take(Hand::Writer);
+        assert!(half.again && matches!(&half.work, Work::Order(o) if o.idea == "an \"idea\""));
+        let waits = q.take(Hand::Drawer);
+        assert!(!waits.again && waits.work.whose() == ("c", "waits"));
+        // a number that was used is not used again
+        assert_eq!(q.add(make("new"), "New").id, 5);
+    }
+
+    #[test]
+    fn a_job_that_breaks_the_studio_is_not_begun_for_ever() {
+        let r = Room::new("breaks");
+        r.open().add(make("bad"), "Bad");
+        for n in 0..TRIES {
+            let q = r.open();
+            assert!(!q.all()[0].over, "try {n}");
+            let t = q.take(Hand::Drawer);
+            q.change(t.id, |j| j.steps[0].mark = Mark::Doing);
+        }
+        let q = r.open();
+        assert!(q.all()[0].over && q.all()[0].error.contains("closed"));
+        assert_eq!(marks(&q, 0)[0], Mark::Failed);
+        assert!(!q.busy("c", "bad"));
+        // and it stays like this
+        assert!(r.open().all()[0].over);
+    }
+
+    #[test]
+    fn a_story_that_is_written_is_not_written_again() {
+        let r = Room::new("written");
+        {
+            let q = r.open();
+            let id = q.add(order("two"), "Two").id;
+            q.take(Hand::Writer);
+            q.go_on(id, make("two"));
+        }
+        let q = r.open();
+        let t = q.take(Hand::Drawer);
+        assert!(matches!(t.work, Work::Make { .. }) && !t.again);
     }
 }

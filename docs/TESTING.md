@@ -77,5 +77,5 @@ second time by a new art engine in another order: both must be the same, bit by 
   *Plug-ins* in the browser has a test button for them.
 - Whether a story is good, a joke works or a voice sounds natural. Watch it once.
 - Very weak changes of a look: a tenth less grain or glow is not noticed.
-- The web pages and the server.
+- The web pages and the server, except the list of jobs and the database.
 - A finished file: `studio check` measures it.

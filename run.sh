@@ -17,7 +17,7 @@ old() {
 
 case "$1" in
   ui) pages; exit ;;
-  test) cargo test -q --release -p studio-domain -p studio-app -p studio-testkit -p studio-audio -p encoder-ffmpeg -p studio-sim -p studio-art3d -p writer-server -p studio || exit 1 ;;
+  test) cargo test -q --release -p studio-domain -p studio-app -p studio-testkit -p studio-audio -p encoder-ffmpeg -p studio-sim -p studio-art3d -p writer-server -p ledger-sqlite -p studio-web -p studio || exit 1 ;;
   "") set -- serve --open ;;
 esac
 if [ "$1" = serve ] && old; then pages || exit 1; fi

@@ -10,11 +10,13 @@ use axum::response::{Html, IntoResponse, Response};
 use axum::routing::{delete, get, post, put};
 use axum::{Json, Router, middleware};
 use serde::Deserialize;
+use std::collections::BTreeSet;
 use std::sync::Arc;
 use std::time::Duration;
 use studio_api::*;
 use studio_app::Episode;
 use studio_app::kinds::credit;
+use studio_app::posts::Film;
 use studio_domain::channel::{Channel, Idea};
 use studio_domain::lint::Level;
 use studio_domain::plan::{Sheet, Thoughts};
@@ -86,6 +88,8 @@ pub fn router(s: Srv) -> Router {
         .route("/api/videos/{c}/{v}/subtitles/{lang}", post(translate).put(correct).delete(remove_language))
         .route("/api/videos/{c}/{v}/subtitles/{lang}/srt", get(srt))
         .route("/api/videos/{c}/{v}/subtitles/{lang}/make", post(make_words))
+        .route("/api/videos/{c}/{v}/posts", get(posts).post(add_post))
+        .route("/api/videos/{c}/{v}/posts/{id}", put(count).delete(remove_post))
         .route("/api/videos/{c}/{v}/copy", post(copy_video))
         .route("/api/videos/{c}/{v}/restage", post(restage))
         .route("/api/videos/{c}/{v}/text", get(text).put(save_text))
@@ -269,7 +273,7 @@ fn open(s: &Server, c: &str, v: &str) -> anyhow::Result<Episode> {
     s.studio.open(&s.studio.video_file(c, v)?)
 }
 
-fn card(s: &Server, c: &str, v: &str) -> anyhow::Result<Card> {
+fn card(s: &Server, c: &str, v: &str, posted: &BTreeSet<String>) -> anyhow::Result<Card> {
     let e = open(s, c, v)?;
     let key = s.studio.fingerprint(&e);
     let made = made(&e);
@@ -287,14 +291,15 @@ fn card(s: &Server, c: &str, v: &str) -> anyhow::Result<Card> {
         score: made.map(|m| m.check.score),
         seconds: words as f32 / 2.8,
         stamp: u64::from_str_radix(&key[..12], 16).unwrap_or(0),
-        published: !sc.get("posted").is_empty(),
+        published: posted.contains(v) || !sc.get("posted").is_empty(),
     })
 }
 
 async fn videos(State(s): State<Srv>, Path(c): Path<String>) -> Answer<Json<Vec<Card>>> {
     let list = slow(&s, move |s| {
         let broken = |v: &str, e: anyhow::Error| Card { slug: v.into(), title: v.replace('-', " "), series: format!("{e:#}"), ..Default::default() };
-        Ok(s.studio.videos(&c)?.iter().map(|v| card(s, &c, v).unwrap_or_else(|e| broken(v, e))).collect())
+        let posted = s.studio.posted(&c);
+        Ok(s.studio.videos(&c)?.iter().map(|v| card(s, &c, v, &posted).unwrap_or_else(|e| broken(v, e))).collect())
     });
     Ok(Json(list.await?))
 }
@@ -341,7 +346,7 @@ async fn video(State(s): State<Srv>, Path((c, v)): Path<(String, String)>) -> An
         }
         let e = open(s, &c, &v)?;
         let warnings = std::fs::read(e.out.join("warnings.json")).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
-        Ok(Video { card: card(s, &c, &v)?, script: Some(s.studio.read_script(&c, &v)?), warnings })
+        Ok(Video { card: card(s, &c, &v, &s.studio.posted(&c))?, script: Some(s.studio.read_script(&c, &v)?), warnings })
     });
     Ok(Json(v.await?))
 }
@@ -394,9 +399,37 @@ async fn remove_video(State(s): State<Srv>, Path((c, v)): Path<(String, String)>
         if let Some(o) = out.filter(|o| o.exists()) {
             std::fs::rename(o, trash.join("output"))?;
         }
-        Ok(())
+        s.studio.forget_video(&c, &v)
     })
     .await
+}
+
+/// Where the video was posted, with its newest numbers.
+async fn posts(State(s): State<Srv>, Path((c, v)): Path<(String, String)>) -> Answer<Json<Vec<Post>>> {
+    Ok(Json(slow(&s, move |s| s.studio.posts(&c, &v)).await?))
+}
+
+async fn add_post(State(s): State<Srv>, Path((c, v)): Path<(String, String)>, Json(n): Json<NewPost>) -> Answer<Json<Vec<Post>>> {
+    let all = slow(&s, move |s| {
+        let e = open(s, &c, &v)?;
+        let m = made(&e);
+        let film = Film {
+            seconds: s.shelf.plan(&s.studio, &e).ok().map(|p| p.1.duration),
+            score: m.as_ref().map(|m| m.check.score),
+            made_from: m.map(|m| m.key).unwrap_or_default(),
+        };
+        s.studio.add_post(&e, &n, film)?;
+        s.studio.posts(&c, &v)
+    });
+    Ok(Json(all.await?))
+}
+
+async fn count(State(s): State<Srv>, Path((c, v, id)): Path<(String, String, u64)>, Json(n): Json<Numbers>) -> Answer<Json<Vec<Post>>> {
+    Ok(Json(slow(&s, move |s| s.studio.count(id, &n).and_then(|()| s.studio.posts(&c, &v))).await?))
+}
+
+async fn remove_post(State(s): State<Srv>, Path((_, _, id)): Path<(String, String, u64)>) -> Answer<()> {
+    slow(&s, move |s| s.studio.remove_post(id)).await
 }
 
 async fn copy_video(State(s): State<Srv>, Path((c, v)): Path<(String, String)>) -> Answer<Json<String>> {

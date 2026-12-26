@@ -7,7 +7,7 @@ use std::path::Path;
 use std::sync::Arc;
 use studio_app::Studio;
 use studio_app::clock::{Clock, Timed};
-use studio_domain::ports::{Voice, Writer};
+use studio_domain::ports::{Ledger, Voice, Writer};
 
 pub fn unknown<T>(part: &str, x: &str) -> Result<T> {
     bail!("studio.toml: no {part} plug-in is called '{x}'")
@@ -50,6 +50,17 @@ fn voice(root: &Path, c: &Config) -> Result<Box<dyn Voice>> {
     }
 }
 
+/// The studio with its memory, for the page. A command needs none, so it also works without.
+pub fn open_studio(root: &Path) -> Result<Studio> {
+    let c = settings::read(root)?;
+    let ledger: Option<Arc<dyn Ledger>> = match c.plugins.ledger.as_str() {
+        "sqlite" => Some(Arc::new(ledger_sqlite::Sqlite::open(&root.join(&c.sqlite.file))?)),
+        "none" => None,
+        x => return unknown("ledger", x),
+    };
+    Ok(Studio { ledger, ..studio(root)? })
+}
+
 pub fn studio(root: &Path) -> Result<Studio> {
     let c = settings::read(root)?;
     let (encoder, mixer, hub) = (encoder(&c)?, Arc::new(studio_audio::Mixer::load(&root.join("assets"))?), Hub::new(root, &c)?);
@@ -70,6 +81,7 @@ pub fn studio(root: &Path) -> Result<Studio> {
         encoder: encoder.clone(),
         images: encoder.clone(),
         meter: encoder,
+        ledger: None,
         root: root.to_path_buf(),
     })
 }

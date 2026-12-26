@@ -1,6 +1,7 @@
 //! Step 5: check, thumbnail, make the video, take it along.
 use super::Ed;
 use super::languages::Languages;
+use super::posts::Posts;
 use crate::api;
 use crate::home::{Formats, Steps};
 use crate::parts::*;
@@ -62,7 +63,6 @@ pub fn Finish(job: Memo<Option<Job>>) -> impl IntoView {
     let busy = move || starting.get() || job.with(|j| j.as_ref().is_some_and(|j| !j.over));
     let ready = move || card.get().map(|c| c.ready).unwrap_or_default();
     let stale = move || !ready().is_empty() && key.get().1;
-    let posted = Signal::derive(move || !ed.get("posted").get().is_empty());
     view! {
         <div class="panel intro">
             <h2>{move || if stale() { "You changed something" } else if ready().is_empty() { "Ready to make the video" } else { "Your video is ready" }}</h2>
@@ -91,8 +91,8 @@ pub fn Finish(job: Memo<Option<Job>>) -> impl IntoView {
                         </figure>
                     }
                 }).collect_view()}
-                <Switch label="I posted this video" on=posted set=Callback::new(move |v: bool| ed.meta("posted", if v { "1".into() } else { String::new() })) />
             </div>
+            <Posts />
         })}
         <Thumbnail made=Signal::derive(move || !ready().is_empty()) />
         <Languages busy=Signal::derive(busy) />

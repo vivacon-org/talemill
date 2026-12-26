@@ -344,7 +344,11 @@ i.in { background: #2f8f62; } i.act { background: #2d6cdf; } i.out { background:
 .results .tall video { height: 380px; aspect-ratio: 9/16; }
 .results .wide video { height: 252px; aspect-ratio: 16/9; max-width: 100%; }
 .results.old video { filter: grayscale(.7) opacity(.65); }
-.results .switch { width: 100%; }
+.posts { display: grid; gap: 12px; }
+.posts ul { list-style: none; display: grid; gap: 10px; }
+.posts li { border-bottom: 2px solid var(--line); padding-bottom: 10px; }
+.posts .count { flex-wrap: wrap; margin-top: 8px; }
+.posts .count .field { min-width: 110px; }
 .pair { display: flex; gap: 14px; align-items: flex-end; margin-top: 10px; }
 .pair img { border-radius: 12px; background: var(--deep); height: 236px; }
 .pair .tall { aspect-ratio: 9/16; } .pair .wide { aspect-ratio: 16/9; min-width: 0; object-fit: cover; }

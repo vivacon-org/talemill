@@ -5,6 +5,7 @@ use super::{chapters, make, order};
 use crate::Server;
 use anyhow::Result;
 use std::panic::{AssertUnwindSafe, catch_unwind};
+use studio_domain::ledger::STOPPED;
 use studio_domain::storyboard::Aspect;
 
 /// What comes after the writing.
@@ -24,7 +25,7 @@ pub fn work(s: &Server, hand: Hand) {
         match catch_unwind(AssertUnwindSafe(|| one(s, &desk, &job))) {
             Ok(Ok(next)) if !next.formats.is_empty() => hand_over(s, &desk, &job, next),
             Ok(Ok(_)) => desk.over(String::new()),
-            Ok(Err(e)) if format!("{e:#}").ends_with("stopped") => desk.over("stopped".into()),
+            Ok(Err(e)) if format!("{e:#}").ends_with(STOPPED) => desk.over(STOPPED.into()),
             Ok(Err(e)) => desk.over(format!("{e:#}")),
             Err(_) => desk.over("something in the studio broke; the terminal shows what".into()),
         }
@@ -37,7 +38,7 @@ fn one(s: &Server, d: &Desk, job: &Taken) -> Result<Next> {
         s.studio.open(&s.studio.video_file(channel, slug)?)
     };
     match &job.work {
-        Work::Order(o) if o.is_long() => return chapters::write(s, d, o),
+        Work::Order(o) if o.is_long() => return chapters::write(s, d, o, job.again),
         Work::Order(o) => return order::write(s, d, o),
         Work::Make { formats, .. } => make::films(s, d, &episode()?, formats)?,
         Work::Words { language, .. } => make::words(s, d, &episode()?, language)?,

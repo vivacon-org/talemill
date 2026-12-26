@@ -4,6 +4,7 @@ mod finish;
 mod languages;
 mod look;
 mod pictures;
+mod posts;
 mod scene;
 mod player;
 mod sound;

@@ -19,18 +19,26 @@ use studio_domain::script::Script;
 pub fn write(s: &Server, d: &Desk, o: &Order) -> Result<Next> {
     let st = &s.studio;
     let w = Writing { st, d, o, channel: st.channel(&o.channel)?, kind: kind(st, o) };
-    // the voice begins while the story is still being written
-    let (script, draft) = st.rehearse(|voice| w.script(voice))?;
-    let file = st.save_script(&o.channel, &o.slug, &script).and_then(|_| st.video_file(&o.channel, &o.slug))?;
+    let file = st.video_file(&o.channel, &o.slug)?;
+    let mut records = vec![];
+    // the name was free when it was ordered: a file means that the studio was closed after the
+    // writing, and a story is not paid for twice
+    if !file.exists() {
+        // the voice begins while the story is still being written
+        let (script, draft) = st.rehearse(|voice| w.script(voice))?;
+        st.save_script(&o.channel, &o.slug, &script)?;
+        let e = st.open(&file)?;
+        keep(&e, "warnings.json", &draft.warnings)?;
+        // how long the writer took for every answer
+        keep(&e, "writer.json", &st.clock.take())?;
+        records = draft.records;
+    }
     let e = st.open(&file)?;
-    keep(&e, "warnings.json", &draft.warnings)?;
-    // how long the writer took for every answer
-    keep(&e, "writer.json", &st.clock.take())?;
     d.step(VOICE)?;
     st.speak_while(&e.script, &|| d.wanted())?;
     d.step(PROOF)?;
     let p = st.polish_file(&file, &formats(&o.formats), &|t| d.note(t))?;
-    keep(&e, IMPROVED, &draft.records.iter().map(Record::text).chain([p.text()]).collect::<Vec<_>>())?;
+    keep(&e, IMPROVED, &records.iter().map(Record::text).chain([p.text()]).collect::<Vec<_>>())?;
     // is it boring? Without an answer the video is just as complete
     if st.writer.as_ref().is_some() {
         d.note("Somebody hears the story for the first time");

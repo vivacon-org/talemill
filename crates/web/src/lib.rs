@@ -10,6 +10,7 @@ mod shelf;
 pub use jobs::note_made;
 
 use anyhow::{Context, Result, ensure};
+use std::fs::File;
 use std::net::SocketAddr;
 use std::sync::Arc;
 use studio_app::Studio;
@@ -27,6 +28,22 @@ pub struct Server {
     pub shelf: shelf::Shelf,
     pub jobs: jobs::Jobs,
     pub options: Options,
+    /// Held as long as the studio is open.
+    _only: Option<File>,
+}
+
+/// The list of jobs belongs to one studio. A second one in the same folder, at another address,
+/// would do the same work twice, so it only has a list of its own that nobody remembers.
+fn jobs(studio: &Studio) -> Result<(jobs::Jobs, Option<File>)> {
+    let Some(ledger) = studio.ledger.clone() else { return Ok(Default::default()) };
+    let dir = studio.root.join("data");
+    std::fs::create_dir_all(&dir)?;
+    let lock = File::create(dir.join("open.lock"))?;
+    if lock.try_lock().is_err() {
+        println!("Another studio is open in this folder. The jobs of this one are not remembered.");
+        return Ok(Default::default());
+    }
+    Ok((jobs::Jobs::open(ledger)?, Some(lock)))
 }
 
 pub fn serve(studio: Studio, options: Options) -> Result<()> {
@@ -38,8 +55,12 @@ pub fn serve(studio: Studio, options: Options) -> Result<()> {
     let ui = studio.root.join("crates/ui/dist/index.html");
     ensure!(ui.exists(), "the web pages are not built yet: run ./run.sh ui");
     let listen = options.listen;
+    // before the work begins: a studio that cannot open must not touch the jobs of the one that is
+    let socket = std::net::TcpListener::bind(listen).with_context(|| format!("the studio is probably open already: look at http://{listen} in the browser. If another program uses that address, choose a new one with --listen 127.0.0.1:4200"))?;
+    socket.set_nonblocking(true)?;
+    let (jobs, _only) = jobs(&studio)?;
     let studio = Arc::new(studio);
-    let server = Arc::new(Server { shelf: shelf::Shelf::new(&studio.root), jobs: jobs::Jobs::default(), studio, options });
+    let server = Arc::new(Server { shelf: shelf::Shelf::new(&studio.root), jobs, studio, options, _only });
     let worker = server.clone();
     for (name, hand) in [("writer", jobs::Hand::Writer), ("drawer", jobs::Hand::Drawer)] {
         let worker = worker.clone();
@@ -47,7 +68,7 @@ pub fn serve(studio: Studio, options: Options) -> Result<()> {
     }
     let run = tokio::runtime::Builder::new_multi_thread().worker_threads(4).enable_all().build()?;
     run.block_on(async move {
-        let socket = tokio::net::TcpListener::bind(listen).await.with_context(|| format!("the studio is probably open already: look at http://{listen} in the browser. If another program uses that address, choose a new one with --listen 127.0.0.1:4200"))?;
+        let socket = tokio::net::TcpListener::from_std(socket)?;
         println!("The studio is open: http://{}", socket.local_addr()?);
         println!("Stop it with Ctrl+C.");
         if server.options.open {

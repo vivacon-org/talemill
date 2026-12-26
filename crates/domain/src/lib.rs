@@ -10,6 +10,7 @@ pub mod earning;
 pub mod edit;
 pub mod improve;
 pub mod kind;
+pub mod ledger;
 pub mod length;
 pub mod lint;
 pub mod physics;

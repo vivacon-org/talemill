@@ -134,6 +134,7 @@ letters, too long to read. It cannot judge whether a joke works in Hindi.
 | `channels/<channel>/subtitles/` | translations, one small text file for each video and language |
 | `channels/<channel>/.trash/` | removed videos; delete them yourself |
 | `pictures/` | real pictures with their licence; only on your computer, not in git |
+| `data/studio.db` | jobs, where you posted a video, its numbers ([database](docs/DATABASE.md)); not in git, **back this up** |
 | `output/<channel>/<video>/` | finished files; can be made again |
 | `.cache/` | can be deleted at any time |
 
@@ -177,4 +178,4 @@ STUDIO_PASSWORD='at least 8 letters' ./run.sh serve --listen 0.0.0.0:4100
 | `profile <file>` | how long each part of making this video takes |
 | `bench "<article>" --with ollama:<model> --with claude:sonnet` | writers against each other: time and mistakes |
 
-More: [script format](docs/SCRIPT-FORMAT.md) · [architecture, plug-ins, styles](docs/ARCHITECTURE.md) · [the 3D look](docs/3D.md) · [the physics](docs/PHYSICS.md) · [writers compared](docs/WRITERS.md) · [testing](docs/TESTING.md) · [what platforms pay for](docs/EARNING.md)
+More: [script format](docs/SCRIPT-FORMAT.md) · [architecture, plug-ins, styles](docs/ARCHITECTURE.md) · [the 3D look](docs/3D.md) · [the physics](docs/PHYSICS.md) · [writers compared](docs/WRITERS.md) · [testing](docs/TESTING.md) · [database](docs/DATABASE.md) · [what platforms pay for](docs/EARNING.md)

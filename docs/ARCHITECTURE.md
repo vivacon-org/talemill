@@ -31,7 +31,7 @@ the browser, so the editor changes a script with the same code that reads it.
 | `web` | axum server: `guard` (who may ask), `routes`, `jobs/` (two hands: one writes, one draws, so a new idea does not wait for a long video; `queue`, `desk` = what the page sees, `order` and `chapters` = writing, `make` = drawing), `shelf` (worked-out storyboards), `pictures` |
 | `cli` | `args` (what can be typed), `commands/` (one function each), `settings` (studio.toml), `plugins` (builds the studio), `hub` (exchanges plug-ins while it runs), `catalog` (describes and tests them) |
 | `ui` | Leptos pages; own workspace, because it is built for WebAssembly by `trunk` |
-| `plugins/*` | the ports: `Voice`, `Listener`, `Writer`, `FactSource`, `PictureSource`; FFmpeg does three small ones: `Encoder` (films), `ImageFiles` (pictures), `Meter` (measures a film). Music has two: `SoundMixer` and `SoundLibrary` |
+| `plugins/*` | the ports: `Voice`, `Listener`, `Writer`, `FactSource`, `PictureSource`, `Ledger` (jobs, posts and numbers, [database](DATABASE.md)); FFmpeg does three small ones: `Encoder` (films), `ImageFiles` (pictures), `Meter` (measures a film). Music has two: `SoundMixer` and `SoundLibrary` |
 | `testkit` | stand-ins for all plug-ins and the checks behind `studio test` ([testing](TESTING.md)) |
 
 Two plug-ins wrap others: `source-review` adds the essays of The Public Domain Review to
@@ -55,6 +55,7 @@ whole studio, so it can be read, tested and exchanged alone:
 | `publisher` | thumbnails, captions, upload text | artist, images, mixer |
 | `inspector` | measures and judges a finished film | artist, meter, listener |
 | `production` | all files of a video; what can run side by side does | the parts above |
+| `posts` | where a video was posted, what it was like then, its numbers | ledger |
 
 Who follows the work implements a small trait: `Audience` hears how a story grows, `Watch`
 how far the films are. The page, the terminal and the tests each bring their own.
@@ -173,8 +174,8 @@ letter, how fast it reads and writes) are saved as `writer.json` next to the vid
 
 Without a password it listens only to this computer and only under its own name (against
 DNS rebinding). Changes need a header that other web pages cannot send. With
-`--listen` for other computers, `STUDIO_PASSWORD` is required. Jobs live in memory:
-after a restart press *Make the video* again.
+`--listen` for other computers, `STUDIO_PASSWORD` is required. Jobs go on after a restart
+([database](DATABASE.md)).
 
 ## The storyboard
 

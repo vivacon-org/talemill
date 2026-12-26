@@ -1,5 +1,6 @@
 //! What the core needs from the outside. Each trait is a plug: a crate in
 //! plugins/ implements it and crates/cli picks one from studio.toml.
+use crate::ledger::{Kept, Numbers, Post};
 use crate::storyboard::{Aspect, Storyboard};
 use crate::style::Style;
 use anyhow::Result;
@@ -218,6 +219,32 @@ pub trait SoundLibrary: Send + Sync {
     /// The sound effects a script can name, and one of them as WAV bytes.
     fn effects(&self) -> Vec<String>;
     fn effect(&self, name: &str) -> Result<Vec<u8>>;
+}
+
+/// Remembers what no file tells (domain/ledger.rs). A question is one trip, so that it may also be
+/// a database somewhere else.
+pub trait Ledger: Send + Sync {
+    /// The jobs for the page, the oldest first: all that are not over, and the last ones that are.
+    fn jobs(&self) -> Result<Vec<Kept>>;
+    /// The highest number a job ever had; 0 = there was none.
+    fn last_job(&self) -> Result<u64>;
+    /// Writes a job down as it is now.
+    fn keep_job(&self, k: &Kept) -> Result<()>;
+    /// The page does not show it any more.
+    fn hide_job(&self, id: u64) -> Result<()>;
+    /// Where a video was posted, the first one first, with the newest numbers.
+    fn posts(&self, channel: &str, slug: &str) -> Result<Vec<Post>>;
+    /// The videos of a channel that were posted somewhere.
+    fn posted(&self, channel: &str) -> Result<Vec<String>>;
+    /// Its number is given here.
+    fn add_post(&self, p: &Post) -> Result<u64>;
+    /// It was a mistake: takes a post away with its numbers.
+    fn remove_post(&self, id: u64) -> Result<()>;
+    /// Numbers of a day. What is not known now stays as it was.
+    fn count(&self, post: u64, n: &Numbers) -> Result<()>;
+    /// The video is gone. Its posts stay for the statistics, but a new video with this name
+    /// does not get them.
+    fn video_removed(&self, channel: &str, slug: &str) -> Result<()>;
 }
 
 pub trait Encoder: Send + Sync {

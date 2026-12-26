@@ -23,6 +23,7 @@ pub mod long;
 mod memory;
 pub mod narrator;
 pub mod polish;
+pub mod posts;
 pub mod production;
 pub mod publisher;
 pub mod rehearsal;
@@ -76,6 +77,8 @@ pub struct Studio {
     /// Shows and changes the plug-ins above.
     pub plugs: Box<dyn Plugs>,
     pub clock: Arc<clock::Clock>,
+    /// Remembers jobs, posts and numbers. Only the open studio needs it, no command does.
+    pub ledger: Option<Arc<dyn Ledger>>,
 }
 
 /// The parts, each with the ports it needs and no others.

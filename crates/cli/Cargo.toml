@@ -16,6 +16,7 @@ studio-testkit = { path = "../testkit" }
 voice-kokoro = { path = "../../plugins/voice-kokoro" }
 asr-whisper = { path = "../../plugins/asr-whisper" }
 encoder-ffmpeg = { path = "../../plugins/encoder-ffmpeg" }
+ledger-sqlite = { path = "../../plugins/ledger-sqlite" }
 anyhow.workspace = true
 clap = { version = "4.6", features = ["derive"] }
 toml = "1"

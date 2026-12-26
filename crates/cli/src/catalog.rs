@@ -86,6 +86,7 @@ impl Hub {
             }
             "kokoro" => say("Kokoro", "11 voices on this computer."),
             "ffmpeg" => say("FFmpeg", "Makes the video files on this computer."),
+            "sqlite" => say("SQLite", "One file on this computer (data/studio.db). Copy it to keep it safe."),
             _ => match writer_server::service(id) {
                 Some(s) => {
                     say(s.name, s.about);
@@ -124,6 +125,7 @@ impl Hub {
             part("listener", "Listener", "Hears the finished voice for the quality check.", &p.listener, true, &["whisper"]),
             part("voice", "Voice", "Speaks the story.", &p.voice, false, &["kokoro"]),
             part("encoder", "Video files", "Makes the files for YouTube, TikTok and Reels.", &p.encoder, false, &["ffmpeg"]),
+            part("ledger", "Memory", "Remembers the jobs, where you posted a video, and its numbers.", &p.ledger, false, &["sqlite"]),
         ]
     }
 
@@ -171,6 +173,7 @@ impl Hub {
                 ensure!(asr_whisper::Whisper::new(&self.root.join(&c.whisper.model)).ready(), "The model is missing: run ./run.sh setup once.");
                 "The model is there.".into()
             }
+            ("ledger", "sqlite") => "It works: the studio opened its file when it started.".into(),
             ("voice", "kokoro") => "The voices are loaded.".into(),
             ("encoder", "ffmpeg") => {
                 let o = std::process::Command::new("ffmpeg").arg("-version").output().context("FFmpeg is not installed (brew install ffmpeg)")?;
