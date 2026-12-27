@@ -30,7 +30,7 @@ the browser, so the editor changes a script with the same code that reads it.
 | `net` | the way to the internet for all plug-ins that ask a website: IPv4 first |
 | `audio` | makes all sound effects, cleans the voice, ducks the music, hits -14 LUFS |
 | `api` | what browser and server tell each other |
-| `web` | axum server: `guard` (who may ask), `history` (who did what), `trail` (what was asked, for the log), `routes`, `jobs/` (two hands: one writes, one draws, so a new idea does not wait for a long video; `queue`, `desk` = what the page sees, `order` and `chapters` = writing, `make` = drawing), `shelf` (worked-out storyboards), `pictures` |
+| `web` | axum server: `guard` (who may ask), `history` (who did what), `trail` (what was asked, for the log), `quiet` (sends the helpers to rest), `routes`, `jobs/` (two hands: one writes, one draws, so a new idea does not wait for a long video; `queue`, `desk` = what the page sees, `order` and `chapters` = writing, `make` = drawing), `shelf` (worked-out storyboards), `pictures` |
 | `cli` | `args` (what can be typed), `commands/` (one function each), `settings` (studio.toml), `plugins` (builds the studio), `hub` (exchanges plug-ins while it runs), `catalog` (describes and tests them), `logbook` (the log) |
 | `ui` | Leptos pages; own workspace, because it is built for WebAssembly by `trunk` |
 | `plugins/*` | the ports: `Voice`, `Listener`, `Writer`, `FactSource`, `PictureSource`, `Library` and `Ledger` (the [database](DATABASE.md): channels, topics, scripts and choices; jobs, posts and numbers), both in `ledger-sqlite`; `Files` ([films and pictures](FILES.md)) in `files-folder`; `Painter` ([painted pictures](PAINTED.md)) in `painter-sdcpp`; FFmpeg does three small ones: `Encoder` (films), `ImageFiles` (pictures), `Meter` (measures a film). Music has two: `SoundMixer` and `SoundLibrary` |
@@ -196,6 +196,16 @@ Without a password it listens only to this computer and only under its own name 
 DNS rebinding). Changes need a header that other web pages cannot send. With
 `--listen` for other computers, `STUDIO_PASSWORD` is required. Jobs go on after a restart
 ([database](DATABASE.md)).
+
+## Memory
+
+A voice, a writer on this computer and the kept drawings make the studio quick, and they are large: together
+up to 13 GB. What does not fit into the memory goes to the disk and back, which is slow and wears an SSD out. So
+`Voice`, `Writer`, `Painter` and `Artist` have `rest()`: give back what comes again by itself with the next question.
+`app/src/rest.rs` calls it when nobody needed the studio for three minutes (`web/src/quiet.rs`), before the
+painter begins, and for the painter before the film is drawn. A plug-in that keeps a model between two questions
+needs a `rest()`; a new cache in a drawing engine belongs into its `Artist::rest`. Measured on 2026-12-27: 4.4 GB while
+nobody used it before, 0.2 GB now; the first sentence after a rest takes about 3 seconds.
 
 ## The log
 

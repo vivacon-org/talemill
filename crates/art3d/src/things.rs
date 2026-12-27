@@ -34,6 +34,13 @@ impl Things {
         Ok(Self { pack: Pack::load(&root.join("packs"), &root.join("assets"))?, grips: grips(&root.join("packs")), made: RwLock::default() })
     }
 
+    /// Forgets the shapes that it made.
+    pub fn clear(&self) {
+        if let Ok(mut m) = self.made.write() {
+            m.clear();
+        }
+    }
+
     /// Left, top, right, bottom around the place where it stands.
     fn bounds(&self, kind: &str) -> Option<[f32; 4]> {
         if widgets::THINGS.contains(&kind) {

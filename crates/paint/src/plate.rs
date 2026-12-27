@@ -271,6 +271,11 @@ impl Album {
         Self { files, seen: Mutex::default() }
     }
 
+    /// Forgets the plates; the next film reads its own again.
+    pub fn clear(&self) {
+        self.seen.lock().unwrap_or_else(|e| e.into_inner()).clear();
+    }
+
     /// The first of these pictures that is painted. One that was shown already comes before all others:
     /// so nobody looks for the missing ones again and again.
     pub fn first(&self, folder: &str, files: &[String]) -> Option<Arc<Plate>> {

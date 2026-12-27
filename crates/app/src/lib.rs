@@ -34,6 +34,7 @@ pub mod production;
 pub mod publisher;
 pub mod rehearsal;
 pub mod research;
+mod rest;
 pub mod sheet;
 pub mod slot;
 mod staging;

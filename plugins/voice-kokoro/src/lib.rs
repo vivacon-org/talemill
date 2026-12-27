@@ -20,13 +20,17 @@ pub struct Kokoro {
 impl Kokoro {
     pub fn load(dir: &Path, threads: usize) -> Result<Self> {
         leftovers::remove(&std::env::temp_dir());
-        Ok(Self { reader: sounds::Reader::load(dir)?, voices: voices::Voices::new(dir), engine: engine::Engine::load(&dir.join("model.onnx"), threads)? })
+        Ok(Self { reader: sounds::Reader::load(dir)?, voices: voices::Voices::new(dir), engine: engine::Engine::new(&dir.join("model.onnx"), threads)? })
     }
 }
 
 impl Voice for Kokoro {
     fn name(&self) -> &str {
         "kokoro-82m"
+    }
+
+    fn rest(&self) {
+        self.engine.rest();
     }
 
     fn voices(&self) -> Vec<Choice> {

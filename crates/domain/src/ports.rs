@@ -99,6 +99,8 @@ pub trait Voice: Send + Sync {
     fn act(&self, text: &str, voice: &str, speed: f32, _how: &Manner) -> Result<Speech> {
         self.speak(text, voice, speed)
     }
+    /// Nobody needs it for a while: gives back the memory that it can fill again by itself.
+    fn rest(&self) {}
 }
 
 /// Hears a WAV file and returns the words, to check the voice.
@@ -121,6 +123,9 @@ pub trait Writer: Send + Sync {
     fn write_well(&self, system: &str, prompt: &str, seen: &dyn Fn(&str) -> bool) -> Result<String> {
         self.write_live(system, prompt, seen)
     }
+    /// Nobody needs it for a while: a model on this computer leaves the memory. The next question
+    /// brings it back.
+    fn rest(&self) {}
     /// The studio closes: end what this plug-in started.
     fn stop(&self) {}
 }
@@ -203,6 +208,8 @@ pub trait Painter: Send + Sync {
     }
     /// "go_on" is asked again and again; no = stop with an error.
     fn paint(&self, w: &Wanted, go_on: &dyn Fn() -> bool) -> Result<Painted>;
+    /// Nobody needs it for a while: gives back the memory that it can fill again by itself.
+    fn rest(&self) {}
 }
 
 /// Works out what happens and tells it, without a writer: the same idea and the same number
@@ -241,6 +248,8 @@ pub trait Artist: Send + Sync {
     /// One thing alone on a transparent picture, as PNG, for lists to choose from.
     fn portrait(&self, kind: &str, args: &crate::script::Args, style: &Style, size: u32) -> Result<Vec<u8>>;
     fn jpeg(&self, frame: &Frame, quality: u32) -> Result<Vec<u8>>;
+    /// Nobody needs it for a while: forgets the drawings that it kept to be quicker.
+    fn rest(&self) {}
 }
 
 pub struct Frame {

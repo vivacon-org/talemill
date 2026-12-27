@@ -13,6 +13,10 @@ impl Writer for StandIn {
     fn name(&self) -> &str {
         self.first.name()
     }
+    fn rest(&self) {
+        self.first.rest();
+        self.second.rest();
+    }
     fn stop(&self) {
         self.first.stop();
         self.second.stop();

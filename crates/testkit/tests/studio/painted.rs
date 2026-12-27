@@ -6,7 +6,7 @@ use studio_app::production::Watch;
 use studio_app::slot::Slot;
 use studio_art3d::Both;
 use studio_domain::painting::{PLACE, orders};
-use studio_domain::ports::Painter;
+use studio_domain::ports::{Painter, Writer};
 use studio_domain::script::Args;
 use studio_domain::shots::{Size, order};
 use studio_domain::storyboard::{Aspect, Storyboard};
@@ -106,6 +106,49 @@ fn the_pictures_are_painted_once_and_only_what_changed_again() {
         let after = painted(&k, &e);
         assert_eq!(after.len(), before.len(), "{style}: the old picture is thrown away");
         assert!(after != before);
+    }
+}
+
+/// Counts how often it was sent to rest.
+#[derive(Default)]
+struct Tired(std::sync::atomic::AtomicUsize);
+impl Writer for Tired {
+    fn name(&self) -> &str {
+        "tired"
+    }
+    fn write(&self, _: &str, _: &str) -> anyhow::Result<String> {
+        anyhow::bail!("tired")
+    }
+    fn rest(&self) {
+        self.0.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    }
+}
+
+#[test]
+fn the_others_make_room_for_the_painter() {
+    let (mut k, _) = studio(None);
+    let writer = Arc::new(Tired::default());
+    k.studio.writer = Slot::from(writer.clone() as Arc<dyn Writer>);
+    let rested = || writer.0.load(std::sync::atomic::Ordering::Relaxed);
+    let e = k.open("rower", STORY).unwrap();
+    let b = k.studio.plan(&e).unwrap();
+    k.studio.produce(&e, &b, TALL, 0.1, &()).unwrap();
+    assert_eq!(rested(), 1);
+    k.studio.produce(&e, &b, TALL, 0.1, &()).unwrap();
+    assert_eq!(rested(), 1, "nothing had to be painted");
+}
+
+#[test]
+fn after_a_rest_everything_looks_the_same() {
+    let (k, _) = studio(None);
+    for style in ["painted-anime", "sticker", "anime"] {
+        let e = k.open(&format!("rower-{style}"), &STORY.replace("painted-anime", style)).unwrap();
+        let b = k.studio.plan(&e).unwrap();
+        k.studio.paint(&b, TALL, &|_, _, _| true).unwrap();
+        let look = || [0.5, 6.0].map(|t| k.studio.artist.frame(&b, Aspect::Tall, t, 0.2).unwrap().rgba);
+        let before = look();
+        k.studio.rest();
+        assert!(before == look(), "{style}");
     }
 }
 

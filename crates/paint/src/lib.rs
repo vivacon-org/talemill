@@ -255,6 +255,10 @@ impl Painting {
 }
 
 impl Artist for Painting {
+    fn rest(&self) {
+        self.other.rest();
+        self.album.clear();
+    }
     fn frame(&self, b: &Storyboard, aspect: Aspect, t: f32, scale: f32) -> Result<Frame> {
         if !is_painted(&b.style) || b.scenes.is_empty() {
             return self.other.frame(b, aspect, t, scale);

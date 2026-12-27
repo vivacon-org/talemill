@@ -17,6 +17,12 @@ pub struct Album {
 }
 
 impl Album {
+    /// Forgets the pictures; the next one that is wanted is read again.
+    pub fn clear(&self) {
+        if let Ok(mut m) = self.seen.write() {
+            m.clear();
+        }
+    }
     pub fn get(&self, name: &str) -> Option<Arc<(Image, Image)>> {
         if let Some(x) = self.seen.read().ok()?.get(name) {
             return x.clone();

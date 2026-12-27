@@ -5,6 +5,7 @@ mod guard;
 mod history;
 mod jobs;
 mod pictures;
+mod quiet;
 mod routes;
 mod shelf;
 mod trail;
@@ -33,6 +34,7 @@ pub struct Server {
     pub shelf: shelf::Shelf,
     pub jobs: jobs::Jobs,
     pub options: Options,
+    quiet: quiet::Quiet,
     /// Held as long as the studio is open.
     _only: Option<File>,
 }
@@ -65,12 +67,13 @@ pub fn serve(studio: Studio, options: Options) -> Result<()> {
     socket.set_nonblocking(true)?;
     let (jobs, _only) = jobs(&studio)?;
     let studio = Arc::new(studio);
-    let server = Arc::new(Server { shelf: shelf::Shelf::new(&studio.root), jobs, studio, options, _only });
+    let server = Arc::new(Server { shelf: shelf::Shelf::new(&studio.root), jobs, studio, options, quiet: Default::default(), _only });
     let worker = server.clone();
     for (name, hand) in [("writer", jobs::Hand::Writer), ("drawer", jobs::Hand::Drawer)] {
         let worker = worker.clone();
         std::thread::Builder::new().name(name.into()).spawn(move || jobs::work(&worker, hand))?;
     }
+    std::thread::Builder::new().name("quiet".into()).spawn(move || quiet::watch(&worker))?;
     let run = tokio::runtime::Builder::new_multi_thread().worker_threads(4).enable_all().build()?;
     run.block_on(async move {
         let socket = tokio::net::TcpListener::from_std(socket)?;

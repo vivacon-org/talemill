@@ -59,6 +59,13 @@ impl Cache {
         cel
     }
 
+    /// Forgets everything. Whoever draws with a cel right now keeps it until the end.
+    pub fn clear(&self) {
+        if let Ok(mut m) = self.map.write() {
+            m.clear();
+        }
+    }
+
     /// Too much is kept: drops the half that was not used lately.
     fn tidy(&self) {
         let Ok(mut m) = self.map.write() else { return };

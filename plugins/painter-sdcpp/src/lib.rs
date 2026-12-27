@@ -96,6 +96,11 @@ impl Sdcpp {
 }
 
 impl Painter for Sdcpp {
+    /// The painter itself ends with every picture; what cuts the figure out stays for the next one.
+    fn rest(&self) {
+        *self.cutter.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    }
+
     fn name(&self) -> &str {
         "FLUX.2 klein 4B"
     }

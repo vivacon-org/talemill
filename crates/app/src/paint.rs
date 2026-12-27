@@ -66,6 +66,7 @@ impl Studio {
         if missing.is_empty() {
             return Ok(0);
         }
+        self.make_room();
         for (n, o) in missing.iter().enumerate() {
             let done = all - missing.len() + n;
             if !brush(&o.about, done, all) {

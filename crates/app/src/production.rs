@@ -37,7 +37,9 @@ fn done<T>(h: ScopedJoinHandle<'_, Result<T>>, what: &str) -> Result<T> {
 impl Studio {
     /// The films of a video in these formats and its thumbnails; answers a report for each film. "scale": 1 for the real thing.
     pub fn produce(&self, e: &Episode, b: &Storyboard, formats: &[Aspect], scale: f32, watch: &dyn Watch) -> Result<Vec<Report>> {
-        self.paint(b, formats, &|what, done, all| watch.painting(what, done, all))?;
+        if self.paint(b, formats, &|what, done, all| watch.painting(what, done, all))? > 0 {
+            self.painter_rests();
+        }
         let (inspector, room) = (&self.inspector(), self.workroom()?);
         let wav = &room.file("sound.wav");
         let reports = scope(|s| {

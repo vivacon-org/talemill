@@ -250,6 +250,10 @@ impl Jobs {
         self.changed();
     }
 
+    /// Some job is being done now.
+    pub fn working(&self) -> bool {
+        self.lock().iter().any(|e| e.doing)
+    }
     /// Something of this channel waits or is being done.
     pub fn works_for(&self, channel: &str) -> bool {
         self.lock().iter().any(|e| !e.job.over && e.job.channel == channel)

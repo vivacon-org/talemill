@@ -48,6 +48,9 @@ impl Writer for Timed {
     fn name(&self) -> &str {
         self.writer.name()
     }
+    fn rest(&self) {
+        self.writer.rest();
+    }
     fn stop(&self) {
         self.writer.stop();
     }

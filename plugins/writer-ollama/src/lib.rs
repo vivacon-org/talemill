@@ -147,6 +147,17 @@ impl Drop for Ollama {
 }
 
 impl Writer for Ollama {
+    /// Ollama itself waits five minutes, and just then the painter needs the memory.
+    fn rest(&self) {
+        if self.awake() {
+            // no question and no time: the model leaves as soon as it has nothing to write
+            let bye = json!({ "model": self.model, "keep_alive": 0 });
+            if let Err(e) = ureq::post(format!("{}/api/generate", self.url)).config().timeout_global(Some(Duration::from_secs(5))).build().send_json(&bye) {
+                log::debug!("{} stays in the memory: {e}", self.model);
+            }
+        }
+    }
+
     fn stop(&self) {
         if let Some(mut c) = self.server.lock().ok().and_then(|mut s| s.take()) {
             let _ = c.kill();

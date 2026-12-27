@@ -1148,6 +1148,17 @@ fn camera(st: &Stage, sc: &Scene, t: f32) -> Camera {
 }
 
 impl Artist for Theatre {
+    fn rest(&self) {
+        self.cels.clear();
+        self.sets.clear();
+        self.album.clear();
+        crate::anime::air::forget();
+        if let (Ok(mut corners), Ok(mut stones)) = (self.corners.write(), self.stones.write()) {
+            corners.clear();
+            stones.clear();
+        }
+    }
+
     fn frame(&self, b: &Storyboard, aspect: Aspect, t: f32, scale: f32) -> Result<Frame> {
         let look = &Look::new(&b.style);
         let st = Stage::of(aspect, look);

@@ -179,6 +179,11 @@ fn seen(scene: &Room, from: usize, aspect: Aspect) -> Option<[f32; 4]> {
 }
 
 impl Artist for Both {
+    fn rest(&self) {
+        self.flat.rest();
+        self.things.clear();
+    }
+
     fn frame(&self, b: &Storyboard, aspect: Aspect, t: f32, scale: f32) -> Result<Frame> {
         if !is_3d(&b.style) || b.scenes.is_empty() {
             return self.flat.frame(b, aspect, t, scale);

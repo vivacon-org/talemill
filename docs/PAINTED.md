@@ -95,7 +95,9 @@ twice as long. Put it on something hard and cool, and close other programs.
 A painting can be stopped at any time; it goes on where it was. The page *Pictures* paints single ones, so
 a change costs a minute.
 
-While it paints, the painter needs about 5 GB of memory; it gives them back after every picture.
+While it paints, the painter needs about 5 GB of memory; it gives them back after every picture. The
+studio makes room for it first: the voice, the drawings and a writer on this computer leave the memory
+before the first picture (Ollama alone would keep its model for five more minutes, 8 to 9 GB).
 
 ## What it is made of
 

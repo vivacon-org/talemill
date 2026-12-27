@@ -183,6 +183,9 @@ impl Drop for Common {
 struct Shared(Arc<Theatre>);
 
 impl Artist for Shared {
+    fn rest(&self) {
+        self.0.rest();
+    }
     fn frame(&self, b: &Storyboard, a: Aspect, t: f32, scale: f32) -> Result<Frame> {
         self.0.frame(b, a, t, scale)
     }

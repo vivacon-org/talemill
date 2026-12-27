@@ -166,6 +166,10 @@ fn paint(a: &Air, tall: bool, seed: u32) -> Option<Image> {
 /// Skies that were painted lately. The lock is held while one is painted: the others would paint the same.
 static SKIES: Mutex<Vec<(u64, Image)>> = Mutex::new(vec![]);
 
+pub fn forget() {
+    SKIES.lock().unwrap_or_else(|e| e.into_inner()).clear();
+}
+
 fn clouds(a: &Air, s: &Set) -> Option<Image> {
     let mut k = DefaultHasher::new();
     s.args.iter().filter(|x| !matches!(x.0.as_str(), "scroll" | "cheer")).for_each(|x| x.hash(&mut k));

@@ -151,7 +151,7 @@ pub fn router(s: Srv) -> Router {
         .fallback_service(ServeDir::new(ui).fallback(get(index).with_state(s.clone())))
         .layer(middleware::from_fn_with_state(s.clone(), history::remember))
         .layer(middleware::from_fn_with_state(s.clone(), guard::guard))
-        .layer(middleware::from_fn(trail))
+        .layer(middleware::from_fn_with_state(s.clone(), trail))
         .layer(header(header::X_CONTENT_TYPE_OPTIONS, "nosniff"))
         .layer(header(header::REFERRER_POLICY, "same-origin"))
         .layer(header(header::X_FRAME_OPTIONS, "DENY"))

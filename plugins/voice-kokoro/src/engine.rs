@@ -10,7 +10,7 @@ use crate::voices::STYLE;
 use anyhow::{Context, Result, anyhow};
 use ort::session::{Session, SessionInputValue, SessionOutputs};
 use ort::value::Tensor;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use studio_onnx::cut::cut;
 
@@ -36,7 +36,12 @@ enum Parts {
     Whole(Box<Session>),
 }
 
-pub struct Engine(Mutex<Parts>);
+/// The model is only in the memory while somebody speaks: with all it needs it takes up to two gigabytes.
+pub struct Engine {
+    model: PathBuf,
+    threads: usize,
+    parts: Mutex<Option<Parts>>,
+}
 
 fn floats(out: &SessionOutputs, name: &str) -> Result<Vec<f32>> {
     Ok(out[name].try_extract_tensor::<f32>().map_err(e)?.1.to_vec())
@@ -53,15 +58,27 @@ fn row(v: Vec<f32>) -> Result<SessionInputValue<'static>> {
     Ok(Tensor::from_array(([1usize, v.len()], v)).map_err(e)?.into())
 }
 
-impl Engine {
-    pub fn load(model: &Path, threads: usize) -> Result<Self> {
+impl Parts {
+    fn load(model: &Path, threads: usize) -> Result<Self> {
         let file = std::fs::read(model).with_context(|| model.display().to_string())?;
         let halves = (cut(&file, &[], &[SHAPE, PITCH, POWER, "durations"])?, cut(&file, &[(SHAPE, 3), (PITCH, 2), (POWER, 2)], &["waveform"])?);
         drop(file);
-        Ok(Self(Mutex::new(match halves {
+        Ok(match halves {
             (Some(a), Some(b)) => Parts::Halves(Box::new((studio_onnx::session_of(&a, threads)?, studio_onnx::session_of(&b, threads)?))),
             _ => Parts::Whole(Box::new(studio_onnx::session(model, threads)?)),
-        })))
+        })
+    }
+}
+
+impl Engine {
+    /// The model is read with the first sentence, but whoever has none hears it now.
+    pub fn new(model: &Path, threads: usize) -> Result<Self> {
+        std::fs::metadata(model).with_context(|| model.display().to_string())?;
+        Ok(Self { model: model.into(), threads, parts: Mutex::default() })
+    }
+
+    pub fn rest(&self) {
+        *self.parts.lock().unwrap_or_else(|e| e.into_inner()) = None;
     }
 
     /// "change" gets the plan of the sentence and answers another one, or the same.
@@ -71,7 +88,11 @@ impl Engine {
             "style" => Tensor::from_array(([1usize, STYLE], style.clone())).map_err(e)?,
             "speed" => Tensor::from_array(([1usize], vec![speed])).map_err(e)?,
         ];
-        match &mut *self.0.lock().map_err(e)? {
+        let mut parts = self.parts.lock().unwrap_or_else(|e| e.into_inner());
+        if parts.is_none() {
+            *parts = Some(Parts::load(&self.model, self.threads)?);
+        }
+        match parts.as_mut().context("no model")? {
             Parts::Whole(m) => {
                 let out = m.run(read).map_err(e)?;
                 Ok(Spoken { wave: floats(&out, "waveform")?, durations: lengths(&out)? })
