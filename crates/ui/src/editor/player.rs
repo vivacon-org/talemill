@@ -128,8 +128,10 @@ pub fn Player() -> impl IntoView {
                 *r = Reel { of: of.clone(), ..Default::default() };
             }
             // forget what is behind; far jumps forget everything
-            r.frames.retain(|k, _| *k + 30 > i && *k < i + 240);
-            r.asked.retain(|p| (p + 1) * PART + 30 > i && p * PART < i + 240);
+            // a part is kept or forgotten as a whole: one that lost single frames would never be asked for again
+            let near = |p: usize| (p + 1) * PART + 30 > i && p * PART < i + 240;
+            r.frames.retain(|k, _| near(*k / PART));
+            r.asked.retain(|p| near(*p));
             for p in i / PART..(i / PART + 6) {
                 if p * PART < last && r.asked.insert(p) {
                     wanted.push(p);
