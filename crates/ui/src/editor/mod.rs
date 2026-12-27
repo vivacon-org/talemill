@@ -466,6 +466,9 @@ pub fn Editor(channel: String, slug: String) -> impl IntoView {
             _ => {}
         }
     });
+    // a change that did not reach the studio is only on this page
+    Effect::new(move |_| app.unsaved.set(ed.failed.get()));
+    on_cleanup(move || app.unsaved.set(false));
     let leaving = window_event_listener(leptos::ev::beforeunload, move |e| {
         if ed.saving.get_untracked() || ed.failed.get_untracked() {
             e.prevent_default();

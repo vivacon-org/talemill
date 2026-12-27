@@ -205,7 +205,7 @@ fn Thing(i: Item, what: What, doomed: RwSignal<Option<Item>>) -> impl IntoView {
                 None => view! { <img class="look" loading="lazy" src=crate::styles::style_picture(&i.id) alt="" /> }.into_any(),
             }}
             <div>
-                <h2>{i.name.clone()}</h2>
+                <h2>{if i.channel.is_some() && !away { view! { <a title="Open the settings of this channel" href=Page::Settings(i.id.clone()).write()>{i.name.clone()}</a> }.into_any() } else { i.name.clone().into_any() }}</h2>
                 <p class="hint">{facts}</p>
                 {away.then(|| view! { <p class="hint">{format!("in the archive since {}", i.since)}</p> })}
                 {(last > 0).then(|| view! {

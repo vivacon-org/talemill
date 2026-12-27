@@ -109,6 +109,14 @@ fn StyleEditor(start: Style, close: Callback<()>, saved: Callback<String>) -> im
     let own = start.id.starts_with("my-");
     let id = StoredValue::new(start.id.clone());
     let s = RwSignal::new(Style { name: if own { start.name.clone() } else { format!("My {}", start.name.to_lowercase()) }, ..start });
+    let before = StoredValue::new(s.get_untracked());
+    let sure = RwSignal::new(false);
+    let forget = close;
+    let close = Callback::new(move |()| {
+        // the name is reported when its field is left
+        done_typing();
+        if s.with_untracked(|s| before.with_value(|b| b == s)) { forget.run(()) } else { sure.set(true) }
+    });
     let picture = RwSignal::new(String::new());
     let wanted = StoredValue::new(0u32);
     Effect::new(move |_| {
@@ -159,13 +167,13 @@ fn StyleEditor(start: Style, close: Callback<()>, saved: Callback<String>) -> im
     };
     let archive = move |_| {
         put_away(app, What::Styles, id.get_value(), s.with_untracked(|s| s.name.clone()), true);
-        close.run(());
+        forget.run(());
     };
     view! {
         <Dialog title=if own { "Change your style" } else { "Make your own style" } close=close wide=true>
             <div class="tuner">
                 <div class="see">
-                    <img src=move || picture.get() alt="" />
+                    {move || { let p = picture.get(); if p.is_empty() { view! { <p class="hint drawing">"Drawing\u{2026}"</p> }.into_any() } else { view! { <img src=p alt="" /> }.into_any() } }}
                     <Line label="Name" value=word(|s| &s.name) set=write(|s| &mut s.name) />
                     <div class="go">
                         <button class="big" on:click=save>"Save this style"</button>
@@ -225,6 +233,10 @@ fn StyleEditor(start: Style, close: Callback<()>, saved: Callback<String>) -> im
                 </div>
             </div>
         </Dialog>
+        // after the window, so that it lies on it
+        {move || sure.get().then(|| view! {
+            <Sure title="Leave without saving?" text="Your changes of this style are not saved yet." yes="Forget the changes" bad=true close=Callback::new(move |()| sure.set(false)) act=forget />
+        })}
     }
 }
 

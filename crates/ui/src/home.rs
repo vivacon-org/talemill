@@ -60,10 +60,12 @@ fn Pick(name: &'static str, open: RwSignal<&'static str>, #[prop(into)] now: Sig
 #[component]
 fn Ask(channel: Channel) -> impl IntoView {
     let app = app();
-    let own = RwSignal::new(false);
+    let [first, second, third] = app.drafts.with_value(|d| d.get(&channel.id).cloned().unwrap_or_default());
+    let own = RwSignal::new(!second.is_empty());
     // a video from pictures needs nothing of all this, so it has its own part
     let album = RwSignal::new(false);
-    let idea = RwSignal::new(String::new());
+    let seen = Memo::new(move |was| was == Some(&true) || album.get());
+    let idea = RwSignal::new(first);
     let wide_box = NodeRef::<html::Textarea>::new();
     // an idea from another place: from the list below, or from a video that did not work
     Effect::new(move |_| {
@@ -81,7 +83,7 @@ fn Ask(channel: Channel) -> impl IntoView {
             });
         }
     });
-    let text = RwSignal::new(String::new());
+    let text = RwSignal::new(second);
     // a channel with several looks lets them take turns
     let turns = app.boot.with_untracked(|b| channel.looks.iter().any(|l| !b.archive.has(What::Styles, l)));
     let style = RwSignal::new(if turns { String::new() } else { channel.style.clone() });
@@ -99,7 +101,13 @@ fn Ask(channel: Channel) -> impl IntoView {
     let truth = RwSignal::new(Truth::Only);
     let tells_tales = Memo::new(move |_| kind.with(|k| k.tale.is_some()));
     // how it should feel, and the topic of the list that it came from: number and words
-    let spirit = RwSignal::new(String::new());
+    let spirit = RwSignal::new(third);
+    // who only has a look at another page finds the words again
+    let whose = channel.id.clone();
+    Effect::new(move |_| {
+        let now = [idea.get(), text.get(), spirit.get()];
+        app.drafts.update_value(|d| drop(d.insert(whose.clone(), now)));
+    });
     let chosen = RwSignal::new((0u64, String::new()));
     let length = RwSignal::new("short".to_string());
     let is_long = move || length.get() == "long" && !own.get() && !kind.with(|k| k.computed());
@@ -108,6 +116,12 @@ fn Ask(channel: Channel) -> impl IntoView {
     // which of the choices is open
     let open = RwSignal::new("");
     let picked = move || open.set("");
+    // an open choice may not exist for the other kinds of videos
+    Effect::new(move |_| {
+        own.track();
+        album.track();
+        open.set("");
+    });
     // facts, first sentence and order, chosen by the user before anything is written
     let planning = RwSignal::new(false);
     let wish = RwSignal::new(Wish::default());
@@ -208,7 +222,7 @@ fn Ask(channel: Channel) -> impl IntoView {
                         <button class:on=move || album.get() aria-pressed=move || album.get().to_string() on:click=move |_| album.set(true)>"My pictures"</button>
                     </div>
                 </header>
-                {move || album.get().then(|| view! { <MyPictures channel=id.get_value() /> })}
+                <div class:hidden=move || !album.get()>{move || seen.get().then(|| view! { <MyPictures channel=id.get_value() /> })}</div>
                 <div class:hidden=move || album.get()>
                 {move || if own.get() {
                     view! {
@@ -333,6 +347,13 @@ fn Ask(channel: Channel) -> impl IntoView {
                 pick_truth(Truth::Invented);
             } else if truth.get_untracked() == Truth::Invented {
                 pick_truth(Truth::Only);
+            }
+            let old = (idea.get_untracked(), spirit.get_untracked());
+            if !old.0.trim().is_empty() && chosen.with_untracked(|c| c.1 != old.0.trim()) {
+                app.offer("The topic took the place of your idea.", "Undo", move || {
+                    idea.try_set(old.0.clone());
+                    spirit.try_set(old.1.clone());
+                });
             }
             spirit.set(t.spirit);
             chosen.set((t.id, t.topic.trim().to_string()));

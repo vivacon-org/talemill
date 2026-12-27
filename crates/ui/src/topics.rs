@@ -118,7 +118,7 @@ pub fn Topics(channel: Channel, /** The way of telling of the next video. */ way
                 {move || (writer && !told.with(|k| k.computed())).then(|| view! { <button class="second" disabled=move || busy.get() on:click=find>{move || if busy.get() { "Thinking\u{2026}" } else if invented() { "Invent new ones" } else { "Find new ones" }}</button> })}
                 {move || (count() > FEW).then(|| view! { <Find label="Look for a topic" text=look /> })}
             </div>
-            {move || adding.get().then(|| view! { <New url=url() tales=told.with(|k| k.tale.is_some()) invented=truth.get_untracked() == Truth::Invented done=Callback::new(move |v: Option<Vec<Topic>>| { adding.set(false); if v.is_some() { list.set(v) } }) /> })}
+            {move || adding.get().then(|| view! { <New url=Signal::derive(url) tales=Signal::derive(move || told.with(|k| k.tale.is_some())) invented=truth.get_untracked() == Truth::Invented done=Callback::new(move |v: Option<Vec<Topic>>| { adding.set(false); if v.is_some() { list.set(v) } }) /> })}
             <div class="row">
                 {move || pages.cut(shown.get()).into_iter().map(|t| view! { <Slip t=t pick=pick drop_it=drop_it again=again /> }).collect_view()}
             </div>
@@ -156,19 +156,18 @@ fn Slip(t: Topic, pick: Callback<Topic>, drop_it: Callback<Topic>, again: Callba
 
 /// The form for a topic of the team.
 #[component]
-fn New(url: String, tales: bool, invented: bool, done: Callback<Option<Vec<Topic>>>) -> impl IntoView {
+fn New(#[prop(into)] url: Signal<String>, #[prop(into)] tales: Signal<bool>, invented: bool, done: Callback<Option<Vec<Topic>>>) -> impl IntoView {
     let app = app();
     let (topic, hook, spirit) = (RwSignal::new(String::new()), RwSignal::new(String::new()), RwSignal::new(String::new()));
     let invented = RwSignal::new(invented);
-    let url = StoredValue::new(url);
     let add = move |_| {
-        let t = Topic { topic: topic.get_untracked(), hook: hook.get_untracked(), spirit: spirit.get_untracked(), invented: invented.get_untracked(), ..Default::default() };
+        let t = Topic { topic: topic.get_untracked(), hook: hook.get_untracked(), spirit: spirit.get_untracked(), invented: tales.get_untracked() && invented.get_untracked(), ..Default::default() };
         if t.topic.trim().is_empty() {
             app.oops("Write the topic first.");
             return;
         }
         spawn_local(async move {
-            match api::put::<Vec<Topic>>(&url.get_value(), &t).await {
+            match api::put::<Vec<Topic>>(&url.get_untracked(), &t).await {
                 Ok(v) => done.run(Some(v)),
                 Err(e) => app.oops(e),
             }
@@ -179,7 +178,7 @@ fn New(url: String, tales: bool, invented: bool, done: Callback<Option<Vec<Topic
             <label class="field"><span>"Topic"</span><input type="text" placeholder="The name of an article, or a few words" prop:value=move || topic.get() on:input=move |e| topic.set(event_target_value(&e)) /></label>
             <label class="field"><span>"Why would anybody watch it?"</span><input type="text" placeholder="You can leave this empty" prop:value=move || hook.get() on:input=move |e| hook.set(event_target_value(&e)) /></label>
             <label class="field"><span>"Its spirit: how should it feel?"</span><input type="text" placeholder="For example: dead serious about something silly" prop:value=move || spirit.get() on:input=move |e| spirit.set(event_target_value(&e)) /></label>
-            {tales.then(|| view! { <Switch label="It is an invented story: nobody looks for an article about it" on=invented set=Callback::new(move |v| invented.set(v)) /> })}
+            {move || tales.get().then(|| view! { <Switch label="It is an invented story: nobody looks for an article about it" on=invented set=Callback::new(move |v| invented.set(v)) /> })}
             <div class="go"><button class="big" on:click=add>"Add it for everybody"</button><button class="second" on:click=move |_| done.run(None)>"Cancel"</button></div>
         </div>
     }

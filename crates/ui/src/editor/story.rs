@@ -1,6 +1,7 @@
 //! Step 1: the words. One box per sentence, like writing a letter.
 use super::Ed;
 use crate::api;
+use crate::app::{Page, Step};
 use crate::parts::*;
 use leptos::html;
 use leptos::prelude::*;
@@ -102,7 +103,11 @@ fn SceneText(i: usize, count: Memo<usize>, /** Every scene is open. */ all: RwSi
             </header>
             {move || {
                 let v = include.get();
-                (!v.is_empty()).then(|| view! { <p class="hint">{format!("The whole video \u{201c}{}\u{201d} is shown here. Change it in its own page.", v.rsplit('/').next().unwrap_or("").replace('-', " "))}</p> })
+                (!v.is_empty()).then(|| view! { <p class="hint">{
+                    let slug = v.rsplit('/').next().unwrap_or("").trim().to_string();
+                    let name = slug.replace('-', " ");
+                    view! { "The whole video \u{201c}"<a href=Page::Video(ed.channel.get_value(), slug, Step::Story).write()>{name}</a>"\u{201d} is shown here. Click its name to change it in its own page." }
+                }</p> })
             }}
             {move || (!open.get() && include.with(String::is_empty)).then(|| view! {
                 <button class="tale" aria-expanded="false" title="Change this scene" on:click=move |_| ed.look(i, Moment::Start)>{told}</button>
@@ -143,7 +148,7 @@ fn SentenceBox(i: usize, l: usize) -> impl IntoView {
     let line = Memo::new(move |_| ed.script.with(|s| s.scenes.get(i).and_then(|s| s.lines.get(l)).map(|l| (l.caption_text(), l.pause)).unwrap_or_default()));
     let text = Memo::new(move |_| line.get().0);
     let fit = move || {
-        if let Some(e) = node.get_untracked() {
+        if let Some(e) = node.try_get_untracked().flatten() {
             let st = web_sys::HtmlElement::style(&e);
             let _ = st.set_property("height", "auto");
             let _ = st.set_property("height", &format!("{}px", e.scroll_height()));

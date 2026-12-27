@@ -5,11 +5,12 @@ use crate::editor::Editor;
 use crate::history::History;
 use crate::home::Home;
 use crate::media;
-use crate::parts::{Dialog, Empty};
+use crate::parts::{Dialog, Empty, done_typing};
 use crate::plugs::PlugIns;
 use crate::settings::Space;
 use leptos::prelude::*;
 use leptos::task::spawn_local;
+use std::collections::BTreeMap;
 use std::sync::Arc;
 use studio_api::{Boot, Job, What};
 use wasm_bindgen::JsCast;
@@ -72,6 +73,10 @@ impl Page {
             Page::Video(c, v, s) => format!("#/{c}/{v}/{}", STEPS.iter().find(|x| x.0 == *s).map_or("story", |x| x.1)),
         }
     }
+    /// Two steps of the same video.
+    fn shares(&self, other: &Self) -> bool {
+        matches!((self, other), (Page::Video(a, b, _), Page::Video(c, d, _)) if a == c && b == d)
+    }
     pub fn channel(&self) -> Option<&str> {
         match self {
             Page::Home(c) | Page::Settings(c) | Page::Video(c, ..) => Some(c),
@@ -103,6 +108,8 @@ pub struct App {
     turn: StoredValue<u32>,
     /// An idea to put into the box of the home page.
     pub idea: RwSignal<String>,
+    /// What was typed for the next video of every channel and is not ordered yet: idea, own text, spirit.
+    pub drafts: StoredValue<BTreeMap<String, [String; 3]>>,
     /// The address of the sound that is being tried out.
     pub hearing: RwSignal<String>,
     /// It can be heard already. A voice that nobody tried before takes a moment.
@@ -127,15 +134,21 @@ impl App {
         drop(self.news.get());
     }
     pub fn go(self, p: Page) {
-        if self.unsaved.get_untracked() && self.page.with_untracked(|x| *x != p) {
+        if self.asks(&p) {
             self.leave.set(Some(p));
         } else {
             self.go_now(p);
         }
     }
+    /// Something would be lost on the way to that page. The steps of one video share what is not saved.
+    fn asks(self, to: &Page) -> bool {
+        self.unsaved.get_untracked() && self.page.with_untracked(|at| at != to && !at.shares(to))
+    }
     /// Without asking whether something is not saved.
     pub fn go_now(self, p: Page) {
-        self.unsaved.set(false);
+        if !self.page.with_untracked(|at| at.shares(&p)) {
+            self.unsaved.set(false);
+        }
         self.leave.set(None);
         // first the page: the new address must not look like somebody else's wish
         self.page.set(p.clone());
@@ -243,6 +256,7 @@ pub fn Shell() -> impl IntoView {
         hearing: RwSignal::default(),
         heard: RwSignal::new(false),
         idea: RwSignal::default(),
+        drafts: StoredValue::default(),
         unsaved: RwSignal::new(false),
         leave: RwSignal::new(None),
         lost: RwSignal::new(false),
@@ -263,16 +277,21 @@ pub fn Shell() -> impl IntoView {
     };
     // the address was changed by a link, by hand or by the "back" of the browser
     let _ = window_event_listener(leptos::ev::hashchange, move |_| {
-        let (to, at) = (Page::read(&hash()), app.page.get_untracked());
-        if to == at {
+        if Page::read(&hash()) == app.page.get_untracked() {
             return;
         }
-        if app.unsaved.get_untracked() {
-            let _ = window().location().set_hash(&at.write());
-            app.leave.set(Some(to));
-        } else {
-            app.page.set(to);
-        }
+        // a field reports its text when it is left: that comes first, while its page is still there
+        done_typing();
+        set_timeout(move || {
+            let (to, at) = (Page::read(&hash()), app.page.get_untracked());
+            if to == at {
+            } else if app.asks(&to) {
+                let _ = window().location().set_hash(&at.write());
+                app.leave.set(Some(to));
+            } else {
+                app.page.set(to);
+            }
+        }, std::time::Duration::ZERO);
     });
     let _ = window_event_listener(leptos::ev::beforeunload, move |e| {
         if app.unsaved.get_untracked() {

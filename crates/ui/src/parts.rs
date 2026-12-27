@@ -226,6 +226,13 @@ pub fn Area(#[prop(into)] label: String, #[prop(into)] value: Signal<String>, se
     }
 }
 
+/// A field reports its text when it is left. This leaves it, before its page is gone.
+pub fn done_typing() {
+    if let Some(e) = active() {
+        let _ = e.blur();
+    }
+}
+
 pub fn blur(e: &web_sys::KeyboardEvent) {
     if let Some(t) = e.target().and_then(|t| t.dyn_into::<web_sys::HtmlElement>().ok()) {
         let _ = t.blur();

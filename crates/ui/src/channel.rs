@@ -52,6 +52,15 @@ pub fn Settings(id: Option<String>) -> impl IntoView {
     let c = RwSignal::new(first.clone());
     let start = StoredValue::new(first.clone());
     let changed = Memo::new(move |_| start.with_value(|s| c.with(|c| c != s)));
+    // somebody is typing: the field reports it only when it is left
+    let typing = RwSignal::new(false);
+    let changed = Memo::new(move |_| changed.get() || typing.get());
+    let writes = move |e| {
+        let at: web_sys::Element = event_target(&e);
+        if at.matches("input[type=text], textarea").unwrap_or(false) {
+            typing.set(true);
+        }
+    };
     Effect::new(move |_| app.unsaved.set(changed.get()));
     on_cleanup(move || app.unsaved.set(false));
     let saving = RwSignal::new(false);
@@ -100,7 +109,9 @@ pub fn Settings(id: Option<String>) -> impl IntoView {
     let tab = RwSignal::new("what");
     let away = move |t: &'static str| move || tab.get() != t;
     view! {
-        <div class="settings">
+        <div class="settings"
+            on:input=writes
+            on:focusout=move |_| typing.set(false)>
             <header class="top">
                 <h1>{if new { "A new channel" } else { "Channel settings" }}</h1>
                 <p>"Every channel has its own videos, look, voice and way of talking. You can change all of this later."</p>

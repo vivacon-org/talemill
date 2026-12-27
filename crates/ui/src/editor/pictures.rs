@@ -513,6 +513,16 @@ fn Dress(id: String) -> impl IntoView {
 
 // ---- windows ----
 
+/// So many things to choose from are on one page of a window, and so many places.
+const TILES: usize = 40;
+const SPOTS: usize = 15;
+
+/// The search in a window found nothing.
+#[component]
+fn Nothing() -> impl IntoView {
+    view! { <p class="hint">"Nothing fits these words. Try another one."</p> }
+}
+
 const TABS: [&str; 6] = ["People", "Animals", "Things", "Words", "Effects", "Symbols"];
 
 /// Everything that can come on stage.
@@ -547,7 +557,7 @@ fn ShowDialog(close: Callback<()>) -> impl IntoView {
         ed.thing.set(Some(chosen));
         close.run(());
     });
-    let tile = move |kind: String, name: String, args: Args| {
+    let tile = move |(kind, name, args): (String, String, Args)| {
         let (k, a) = (kind.clone(), args.clone());
         view! {
             <button class="mini named" on:click=move |_| add.run((k.clone(), a.clone()))>
@@ -555,32 +565,42 @@ fn ShowDialog(close: Callback<()>) -> impl IntoView {
             </button>
         }
     };
-    let list = move || {
-        let q = find.get().to_lowercase();
+    let all = Memo::new(move |_| {
+        let q = find.get().trim().to_lowercase();
+        let named = |n: &String| (n.clone(), catalog::name_of(n), Args::new());
         let fits = |n: &str| q.is_empty() || n.to_lowercase().contains(&q);
-        let plain = |v: &[Named]| v.iter().filter(|x| fits(x.1)).map(|x| tile(x.0.into(), x.1.into(), Args::new())).collect_view().into_any();
-        match tab.get() {
+        let plain = |v: &[Named]| v.iter().map(|x| (x.0.to_string(), x.1.to_string(), Args::new())).collect::<Vec<_>>();
+        let mut v: Vec<(String, String, Args)> = match tab.get() {
             0 => {
                 let own: Vec<String> = ed.script.with(|s| s.cast.keys().cloned().collect());
                 let all = ed.app.boot.with(|b| b.cast.keys().filter(|k| !own.contains(k)).cloned().collect::<Vec<_>>());
-                let crowd = fits("crowd").then(|| tile("crowd".into(), "A crowd".into(), [("of", "person"), ("n", "9"), ("mixed", "1")].into_iter().map(|(k, v)| (k.to_string(), v.to_string())).collect()));
-                let blank = fits("somebody new").then(|| tile("person".into(), "Somebody new".into(), Args::new()));
-                view! { {blank}{crowd}{own.into_iter().chain(all).filter(|n| fits(n)).map(|n| tile(n.clone(), catalog::name_of(&n), Args::new())).collect_view()} }.into_any()
+                let crowd = ("crowd".into(), "A crowd".into(), [("of", "person"), ("n", "9"), ("mixed", "1")].into_iter().map(|(k, v)| (k.to_string(), v.to_string())).collect());
+                let blank = ("person".into(), "Somebody new".into(), Args::new());
+                [blank, crowd].into_iter().chain(own.iter().chain(&all).map(named)).collect()
             }
             1 => plain(catalog::ANIMALS),
-            2 => ed.app.boot.with(|b| b.things.iter().filter(|n| fits(&catalog::name_of(n))).map(|n| tile(n.clone(), catalog::name_of(n), Args::new())).collect_view().into_any()),
-            3 => catalog::CARDS.iter().filter(|c| fits(c.1)).map(|c| tile(c.0.into(), c.1.into(), c.2.iter().filter(|f| !f.2.is_empty()).map(|f| (f.0.to_string(), f.2.to_string())).collect())).collect_view().into_any(),
+            2 => ed.app.boot.with(|b| b.things.iter().map(named).collect()),
+            3 => catalog::CARDS.iter().map(|c| (c.0.into(), c.1.into(), c.2.iter().filter(|f| !f.2.is_empty()).map(|f| (f.0.to_string(), f.2.to_string())).collect())).collect(),
             4 => plain(catalog::EFFECTS),
-            _ => ed.app.boot.with(|b| b.icons.iter().filter(|n| fits(&catalog::name_of(n))).take(120).map(|n| tile(n.clone(), catalog::name_of(n), Args::new())).collect_view().into_any()),
-        }
-    };
+            _ => ed.app.boot.with(|b| b.icons.iter().map(named).collect()),
+        };
+        v.retain(|x| fits(&x.1) || fits(&x.0));
+        v
+    });
+    let pages = Pages::new(TILES, move || all.with(Vec::len));
+    Effect::new(move |_| {
+        tab.track();
+        find.track();
+        pages.first();
+    });
     view! {
         <Dialog title="What should appear?" close=close wide=true>
             <div class="row tight">
                 <div class="tabs">{TABS.iter().enumerate().map(|(i, t)| view! { <button class:on=move || tab.get() == i aria-pressed=move || (tab.get() == i).to_string() on:click=move |_| tab.set(i)>{*t}</button> }).collect_view()}</div>
                 <input type="search" aria-label="Search" placeholder="Search" prop:value=move || find.get() on:input=move |e| find.set(event_target_value(&e)) />
             </div>
-            <div class="tiles">{list}</div>
+            <div class="tiles">{move || pages.cut(all.get()).into_iter().map(tile).collect_view()}{move || all.with(Vec::is_empty).then(|| view! { <Nothing /> })}</div>
+            <Turn pages=pages what="things" />
         </Dialog>
     }
 }
@@ -601,14 +621,25 @@ fn HoldDialog(close: Callback<()>) -> impl IntoView {
         }));
         close.run(());
     });
+    let all = Memo::new(move |_| {
+        let q = find.get().trim().to_lowercase();
+        ed.app.boot.with(|b| b.things.iter().chain(&b.icons).filter(|n| q.is_empty() || catalog::name_of(n).to_lowercase().contains(&q)).cloned().collect::<Vec<_>>())
+    });
+    let pages = Pages::new(TILES, move || all.with(Vec::len));
+    Effect::new(move |_| {
+        find.track();
+        pages.first();
+    });
     view! {
         <Dialog title="What should it hold?" close=close wide=true>
             <input type="search" aria-label="Search" placeholder="Search" prop:value=move || find.get() on:input=move |e| find.set(event_target_value(&e)) />
             <div class="tiles">
-                {move || { let q = find.get().to_lowercase(); ed.app.boot.with(|b| b.things.iter().chain(&b.icons).filter(|n| q.is_empty() || catalog::name_of(n).to_lowercase().contains(&q)).take(120).map(|n| { let k = n.clone(); view! {
-                    <button class="mini named" on:click=move |_| pick.run(k.clone())><img loading="lazy" src=portrait(n, "", &ed.style(), 160) alt="" /><span>{catalog::name_of(n)}</span></button>
-                }}).collect_view()) }}
+                {move || pages.cut(all.get()).into_iter().map(|n| { let k = n.clone(); view! {
+                    <button class="mini named" on:click=move |_| pick.run(k.clone())><img loading="lazy" src=portrait(&n, "", &ed.style(), 160) alt="" /><span>{catalog::name_of(&n)}</span></button>
+                }}).collect_view()}
+                {move || all.with(Vec::is_empty).then(|| view! { <Nothing /> })}
             </div>
+            <Turn pages=pages what="things" />
         </Dialog>
     }
 }
@@ -682,10 +713,18 @@ fn PlaceDialog(close: Callback<()>) -> impl IntoView {
         close.run(());
     });
     let find = RwSignal::new(String::new());
-    let list = move || {
+    let all = Memo::new(move |_| {
         let q = find.get().trim().to_lowercase();
-        catalog::PLACES.iter().filter(|p| q.is_empty() || p.1.to_lowercase().contains(&q)).map(|(p, n)| view! {
-            <button on:click=move |_| pick(p)><img loading="lazy" src=format!("/api/place?bg={}&style={}", api::enc(p), ed.style()) alt="" /><span>{*n}</span></button>
+        catalog::PLACES.iter().filter(|p| q.is_empty() || p.1.to_lowercase().contains(&q)).copied().collect::<Vec<_>>()
+    });
+    let pages = Pages::new(SPOTS, move || all.with(Vec::len));
+    Effect::new(move |_| {
+        find.track();
+        pages.first();
+    });
+    let list = move || {
+        pages.cut(all.get()).into_iter().map(|(p, n)| view! {
+            <button on:click=move |_| pick(p)><img loading="lazy" src=format!("/api/place?bg={}&style={}", api::enc(p), ed.style()) alt="" /><span>{n}</span></button>
         }).collect_view()
     };
     // one window at a time: closing the pictures leads back to the places
@@ -698,7 +737,8 @@ fn PlaceDialog(close: Callback<()>) -> impl IntoView {
                     <input type="search" aria-label="Search" placeholder="Search" prop:value=move || find.get() on:input=move |e| find.set(event_target_value(&e)) />
                     <button class="second" on:click=move |_| photo.set(true)>"Use a real picture"</button>
                 </div>
-                <div class="places">{list}</div>
+                <div class="places">{list}{move || all.with(Vec::is_empty).then(|| view! { <Nothing /> })}</div>
+                <Turn pages=pages what="places" />
             </Dialog>
         }.into_any()
     }
