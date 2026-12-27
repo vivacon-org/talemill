@@ -25,6 +25,10 @@ preset = "faster"     # only for x264: ultrafast ... slow
 dir = "models/kokoro"
 threads = 8           # at most; never more than the computer has
 
+[supertonic]              # the Vietnamese voice: ./run.sh setup --vietnamese
+dir = "models/supertonic"
+threads = 8
+
 [whisper]
 model = "models/whisper/ggml-small.en.bin"
 

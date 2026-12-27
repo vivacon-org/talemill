@@ -53,6 +53,7 @@ whole studio, so it can be read, tested and exchanged alone:
 | `pitch` | titles and thumbnails with survival and urgency; only asked when the first one has none | writer |
 | `teaser` | the Short that brings people to a long video: a chapter up to the cliffhanger (`domain/teaser.rs`) | writer, or none |
 | `hints`, `staging`, `polish` | story to a script that moves | writer; none |
+| `album` | "My pictures": from the user's pictures to a script; the question, the reading of the answer and the script are pure code in `domain/album.rs` | writer that can `look`, images; none when every picture has its words |
 | `viewer` | is it boring? The story as somebody hears it for the first time | writer |
 | `narrator`, `rehearsal` | words to voice; the same while the story is written | voice |
 | `imagine`, `paint` | what the pictures of a painted film show; painting those that are missing | writer; painter, files |
@@ -298,6 +299,11 @@ how loud every sound is, `acting.rs` in the plug-in changes these curves, and th
 makes the voice from them. Unchanged curves give exactly the sound of the whole model.
 `cargo run --release -p voice-kokoro --example moods` says one sentence in all moods, and
 `hear` in `asr-whisper` writes down what can be understood.
+
+`voice-supertonic` speaks Vietnamese; `voices.rs` in `cli` gives every sentence to the plug-in that knows
+its voice. A voice that is not English has the code of its language in its tags. The model plans
+Vietnamese too slowly and then leaves holes or words out, so the plug-in says one sentence at a time, limits
+its length by the number of syllables, and tries again when the sound has a hole (`timing.rs`).
 
 **More cores, or the graphics chip?** Measured on an M5 with 10 cores, 60 s of tall film:
 

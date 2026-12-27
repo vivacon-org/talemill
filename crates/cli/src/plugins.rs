@@ -2,6 +2,7 @@
 use crate::hub::{Hub, variable};
 use crate::keys::Keys;
 use crate::settings::{self, Config};
+use crate::voices::Voices;
 use anyhow::{Context, Result, bail, ensure};
 use std::path::Path;
 use std::sync::Arc;
@@ -45,10 +46,12 @@ fn encoder(c: &Config) -> Result<Arc<encoder_ffmpeg::Ffmpeg>> {
 }
 
 fn voice(root: &Path, c: &Config) -> Result<Box<dyn Voice>> {
-    match c.plugins.voice.as_str() {
-        "kokoro" => Ok(Box::new(voice_kokoro::Kokoro::load(&root.join(&c.kokoro.dir), c.kokoro.threads)?)),
-        x => unknown("voice", x),
-    }
+    let main: Box<dyn Voice> = match c.plugins.voice.as_str() {
+        "kokoro" => Box::new(voice_kokoro::Kokoro::load(&root.join(&c.kokoro.dir), c.kokoro.threads)?),
+        x => return unknown("voice", x),
+    };
+    // it may be missing; then it has no voices and says how to get them
+    Ok(Box::new(Voices { main, vietnamese: voice_supertonic::Supertonic::new(&root.join(&c.supertonic.dir), c.supertonic.threads) }))
 }
 
 /// The database: what everybody shares, and the memory of the studio.

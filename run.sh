@@ -18,7 +18,7 @@ old() {
     [ -n "$(find crates/ui/src crates/ui/index.html crates/ui/style.css crates/api/src crates/domain/src -newer crates/ui/dist/index.html | head -1)" ]
 }
 
-# Films, packs and the cache are cloned: they share their place on the disk with the real ones until one
+# Films, pictures, packs and the cache are cloned: they share their place on the disk with the real ones until one
 # of them changes, so this writes almost nothing. The database, the films and the settings are not in git.
 try() {
   rm -rf .try && mkdir -p .try/data .try/crates/ui
@@ -26,7 +26,7 @@ try() {
   if old; then pages --dist "$PWD/.try/crates/ui/dist" || exit 1; else ln -s "$PWD/crates/ui/dist" .try/crates/ui/dist; fi
   for f in assets models docs example migrations tests setup.toml; do ln -s "$PWD/$f" ".try/$f"; done
   cp studio.toml .try/
-  for f in packs output .cache; do
+  for f in packs output pictures .cache; do
     # without clones the films stay away: they are too large to copy
     [ ! -e "$f" ] || cp -cR "$f" .try/ 2>/dev/null || cp -R --reflink=always "$f" .try/ 2>/dev/null || { rm -rf ".try/$f"; [ "$f" != packs ] || cp -R packs .try/; }
   done
@@ -40,7 +40,7 @@ case "$1" in
   try)
     cargo build -q --release -p studio && try && STUDIO_ROOT="$PWD/.try" exec ./target/release/studio serve --listen 127.0.0.1:4177 ;;
   log) exec tail -n 60 -F "data/logs/$(ls data/logs 2>/dev/null | tail -1)" ;;
-  test) cargo test -q --release -p studio-domain -p studio-onnx -p voice-kokoro -p studio-app -p studio-testkit -p studio-audio -p encoder-ffmpeg -p studio-sim -p studio-art3d -p studio-paint -p painter-sdcpp -p writer-server -p ledger-sqlite -p studio-web -p studio || exit 1 ;;
+  test) cargo test -q --release -p studio-domain -p studio-onnx -p voice-kokoro -p voice-supertonic -p studio-app -p studio-testkit -p studio-audio -p encoder-ffmpeg -p studio-sim -p studio-art3d -p studio-paint -p painter-sdcpp -p writer-server -p writer-claude -p studio-art -p ledger-sqlite -p studio-web -p studio || exit 1 ;;
   "") set -- serve --open ;;
 esac
 if [ "$1" = serve ] && old; then pages || exit 1; fi

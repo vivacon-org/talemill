@@ -10,6 +10,7 @@ mod proof;
 mod settings;
 mod setup;
 mod standin;
+mod voices;
 
 use anyhow::{Context, Result};
 use args::{Cli, Cmd};
@@ -46,7 +47,7 @@ fn main() -> Result<()> {
     logbook::begin(&root()?, matches!(cmd, Cmd::Serve { .. }));
     match cmd {
         Cmd::Serve { listen, open } => studio_web::serve(studio()?, studio_web::Options { listen, open, password: std::env::var("STUDIO_PASSWORD").ok() }),
-        Cmd::Setup { no_writer, painter } => setup::run(&root()?, !no_writer, painter),
+        Cmd::Setup { no_writer, painter, vietnamese } => setup::run(&root()?, !no_writer, painter, vietnamese),
         Cmd::Write { topic, spirit, channel, truth, calm, rounds } => story::write(&studio()?, &topic, &spirit, &channel, truth, calm, rounds),
         Cmd::Teaser { video } => story::teaser(&studio()?, &video),
         Cmd::Stage { texts, kind } => story::stage(&studio()?, texts, &kind),

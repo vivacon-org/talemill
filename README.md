@@ -19,7 +19,8 @@ Written in Rust only, the web pages too.
    Under **True or invented?** you decide whether it has to be true, and under **First ten
    seconds** whether it begins with a hook (see below).
 3. Press **Make the video** and it does the rest, or **Write it, then let me
-   look** to stop before drawing. *My own text* skips the writer.
+   look** to stop before drawing. *My own text* skips the writer, and
+   *My pictures* makes the video of pictures that you have ([below](#a-video-from-my-pictures)).
    **Plan it with me** lets you decide before a word is written: tick the facts,
    choose the first sentence, put the steps in order. For a long video you choose the
    chapters: tick the proposals, add your own, change the order.
@@ -167,6 +168,29 @@ you can read: not in the project, so it never gets into git. On a server use the
 
 Which one is fast and which one is good, with numbers: [docs/WRITERS.md](docs/WRITERS.md).
 
+## A video from my pictures
+
+A comic, drawings or photos become a video in about half a minute:
+
+1. On the page of a channel press **My pictures** and drop up to 12 pictures (JPEG or PNG).
+   Files are put in order by their names; the arrows change it.
+2. Choose the language: **English** or **Tiếng Việt**. Everything else can stay empty.
+3. Press **Make the video**.
+
+The writer looks at the pictures and tells their story in their own mood: it says what cannot
+be seen, leads to what stands in a speech bubble, and ends with a punch line. The mood also
+chooses voice and music. Your pictures are not painted over or cut: each is seen whole, on a
+background in the colour of its own paper, and the camera goes gently to what matters.
+
+- **Your own words:** write a line under a picture and it is said as it is. With a line under every
+  picture no writer is asked, and nothing leaves this computer.
+- **Who sees them?** The writer. *Ollama* works on this computer; Claude and Gemini get the
+  pictures sent, small. With a free Gemini key Google may use them.
+- **Vietnamese** needs its voice once: `./run.sh setup --vietnamese`, or *Settings*, *Plug-ins*,
+  *Vietnamese voice*. It takes 0.4 GB on the disk and up to 1 GB of memory while it speaks, and
+  gives most of that back. Ten voices. The quality check does not listen to it: it knows only English.
+- Use only pictures that you made or may use, and name who made them: it goes into the description.
+
 ## Subtitles in other languages
 
 *Finish* → *Subtitles in other languages*: click a language. Every line can be changed
@@ -189,6 +213,8 @@ letters, too long to read. It cannot judge whether a joke works in Hindi.
 | Icons: Fluent Emoji | MIT | no, in videos |
 | Painted pictures: FLUX.2 klein 4B | Apache 2.0, also to earn money | no; the upload text says that an AI model painted them |
 | Voice: Kokoro 82M | Apache 2.0 | no |
+| Vietnamese voice: Supertonic 3 | BigScience Open RAIL-M, also to earn money; not for harm or to deceive | no; but people must know that a computer speaks, so the upload text says it |
+| My pictures | yours | the name you typed is in the upload text |
 | Real pictures: Wikimedia Commons | only CC0 and public domain | no, but it is shown and in the upload text |
 | Facts: Wikipedia | CC BY-SA 4.0 | the sources are in the upload text; leave them there |
 

@@ -30,6 +30,9 @@ impl Writer for StandIn {
     fn write_well(&self, system: &str, prompt: &str, seen: &dyn Fn(&str) -> bool) -> Result<String> {
         self.both(seen, &|w| w.write_well(system, prompt, seen))
     }
+    fn look(&self, system: &str, prompt: &str, pictures: &[Vec<u8>], seen: &dyn Fn(&str) -> bool) -> Result<String> {
+        self.both(seen, &|w| w.look(system, prompt, pictures, seen))
+    }
 }
 
 impl StandIn {

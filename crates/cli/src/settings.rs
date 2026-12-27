@@ -12,6 +12,7 @@ pub struct Config {
     pub plugins: Plugins,
     pub video: Video,
     pub kokoro: Kokoro,
+    pub supertonic: Supertonic,
     pub whisper: Whisper,
     pub ollama: Ollama,
     pub claude: Claude,
@@ -78,6 +79,14 @@ pub struct Video {
 #[derive(Deserialize, Clone)]
 #[serde(default, deny_unknown_fields)]
 pub struct Kokoro {
+    pub dir: String,
+    pub threads: usize,
+}
+
+/// The Vietnamese voice.
+#[derive(Deserialize, Clone)]
+#[serde(default, deny_unknown_fields)]
+pub struct Supertonic {
     pub dir: String,
     pub threads: usize,
 }
@@ -155,6 +164,11 @@ impl Default for Video {
 impl Default for Kokoro {
     fn default() -> Self {
         Self { dir: "models/kokoro".into(), threads: 8 }
+    }
+}
+impl Default for Supertonic {
+    fn default() -> Self {
+        Self { dir: "models/supertonic".into(), threads: 8 }
     }
 }
 impl Default for Whisper {

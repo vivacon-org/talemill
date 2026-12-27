@@ -45,7 +45,7 @@ impl Studio {
         let reports = scope(|s| {
             let thumbnails = s.spawn(|| self.thumbnails(e, b, formats));
             self.sound_to(b, wav)?;
-            let heard = s.spawn(|| inspector.heard(wav));
+            let heard = s.spawn(|| inspector.heard(&e.script, wav));
             let mut films = vec![];
             for a in formats {
                 watch.drawing(*a)?;

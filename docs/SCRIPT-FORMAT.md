@@ -25,7 +25,9 @@ In {+year c.top text=1932} 1932, Australia went to {m pose=point face=yell} {!gu
 `title about tags style voice speed music formats thumb`, any number of `source:`
 lines, and `cast: name = person wear=suit hat=bowler`. Also possible: `music_level`
 and `sound_level` (percent), `watermark: @name`, `own: 1` (your own words, so no
-source is needed) or `own: fiction` (an invented story, and the description says so), `series`. The studio writes these itself, so that videos differ:
+source is needed) or `own: fiction` (an invented story, and the description says so), `series`.
+A video from the user's pictures has `pictures: own` and `credit: @name`; `language: vi` says that it
+is told in Vietnamese (without it: English). The studio writes these itself, so that videos differ:
 `shape` (the way of telling: straight, backwards, riddle, two-sides, one-day, one-thing,
 recipe, trial, myth, numbers, witness, then-today), `hand` (the camera: lively, calm, near,
 wide) and `ambience: yes` (quiet sounds of the place).
@@ -52,7 +54,8 @@ map rays paper dots blueprint desk dark tech cellar roof.
 Any of them: `night dusk dawn fog rain snow sick dust scroll`.
 
 Special ones: `split a=HIM b=HER left=room right=park`, `chat title=MOM`,
-`photo file=x.jpg credit="..." move=in|out|left|right`.
+`photo file=x.jpg credit="..." move=in|out|left|right`. With `fit=whole` the picture is always seen
+whole, on the colour of its own edge, and `focus=0.3,0.6` is where the camera goes when it comes nearer.
 
 Moving drawings, worked out from real numbers. In plain narration a short name is enough
 (second column); in the browser each has its own settings.

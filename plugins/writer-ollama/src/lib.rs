@@ -1,5 +1,6 @@
 //! Plug-in: writes text with a free model that runs on this computer (Ollama).
 use anyhow::{Context, Result, bail};
+use base64::{Engine, prelude::BASE64_STANDARD as STANDARD};
 use serde_json::{Value, json};
 use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
@@ -174,12 +175,20 @@ impl Writer for Ollama {
     }
 
     fn write_live(&self, system: &str, prompt: &str, seen: &dyn Fn(&str) -> bool) -> Result<String> {
+        self.look(system, prompt, &[], seen)
+    }
+
+    fn look(&self, system: &str, prompt: &str, pictures: &[Vec<u8>], seen: &dyn Fn(&str) -> bool) -> Result<String> {
         self.start()?;
+        let mut user = json!({ "role": "user", "content": prompt });
+        if !pictures.is_empty() {
+            user["images"] = pictures.iter().map(|p| STANDARD.encode(p)).collect();
+        }
         let body = json!({
             "model": self.model,
             "stream": true,
             "think": false,
-            "messages": [{ "role": "system", "content": system }, { "role": "user", "content": prompt }],
+            "messages": [{ "role": "system", "content": system }, user],
             "options": { "num_ctx": 12288, "num_predict": 1600, "temperature": 0.8 },
         });
         let mut r = ureq::post(format!("{}/api/chat", self.url)).config().http_status_as_error(false).timeout_global(Some(Duration::from_secs(1500))).build().send_json(&body)?;

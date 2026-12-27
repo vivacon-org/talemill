@@ -1,5 +1,6 @@
 //! The pages of the studio, in Rust, running in the browser. They use the same
 //! script and storyboard types as the renderer (studio-api, studio-domain).
+mod album;
 mod api;
 mod app;
 mod channel;

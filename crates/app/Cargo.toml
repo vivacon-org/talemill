@@ -13,3 +13,4 @@ serde_json.workspace = true
 rayon.workspace = true
 hound = "3.5"
 toml = "1"
+unicode-normalization = "0.1"

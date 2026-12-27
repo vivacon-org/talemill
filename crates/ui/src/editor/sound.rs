@@ -33,6 +33,7 @@ pub fn Sound(next: Callback<()>) -> impl IntoView {
     });
     let level = move |k: &'static str| Signal::derive(move || ed.script.with(|s| s.get(k).parse::<f32>().unwrap_or(100.0)));
     let set = move |k: &'static str| Callback::new(move |v: f32| ed.meta(k, if (v - 100.0).abs() < 0.5 { String::new() } else { format!("{v:.0}") }));
+    let language = ed.script.with_untracked(|s| s.get("language").to_string());
     // what the plan uses, also when the script leaves it to the channel
     let voice = Signal::derive(move || ed.plan.with(|p| p.board.meta.get("voice").cloned().unwrap_or_default()));
     let speed = Signal::derive(move || ed.plan.with(|p| p.board.meta.get("speed").and_then(|v| v.parse::<f32>().ok()).unwrap_or(1.0)));
@@ -40,10 +41,11 @@ pub fn Sound(next: Callback<()>) -> impl IntoView {
         <div class="panel intro"><h2>"The sound"</h2><p>"All music here is in the public domain (CC0): free for everybody, also in videos that earn money, and nobody has to be named."</p></div>
         <div class="panel">
             <h3>"Voice"</h3>
-            <Voices value=voice pick=Callback::new(move |v| ed.meta("voice", v)) />
+            <Voices language=language.clone() value=voice pick=Callback::new(move |v| ed.meta("voice", v)) />
             <Slide label="Speed" min=0.8 max=1.4 step=0.02 value=speed set=Callback::new(move |v: f32| ed.meta("speed", format!("{v:.2}"))) />
         </div>
-        <super::acting::Acting />
+        // the rules for feelings know English words only
+        {language.is_empty().then(|| view! { <super::acting::Acting /> })}
         <div class="panel">
             <h3>"Music"</h3>
             <Slide label="Music" min=0.0 max=200.0 step=5.0 unit="%" value=level("music_level") set=set("music_level") />

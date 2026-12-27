@@ -1,12 +1,13 @@
 //! An idea, or the user's own words -> a finished script with its voice.
 use super::desk::{Desk, Telling};
 use super::made::{IMPROVED, WARNINGS, WRITER};
-use super::steps::{FACTS, PICTURES, PROOF, STORY, VOICE, WORKED};
+use super::steps::{FACTS, LOOK, PICTURES, PROOF, STORY, VOICE, WORKED};
 use super::worker::Next;
 use super::make::{describe, translate};
 use crate::Server;
 use anyhow::Result;
 use studio_api::Order;
+use studio_app::album::Shots;
 use studio_app::draft::{Brief, Draft};
 use studio_app::rehearsal::Rehearsal;
 use studio_app::topics::in_spirit;
@@ -37,13 +38,17 @@ pub fn write(s: &Server, d: &Desk, o: &Order) -> Result<Next> {
     let e = open()?;
     d.step(VOICE)?;
     st.speak_while(&e.script, &|| d.wanted())?;
-    d.step(PROOF)?;
     let one = format(&e.script);
-    let p = st.polish_video(&o.channel, &o.slug, &[one], &|t| d.note(t))?;
-    st.keep_note(&e, IMPROVED, &records.iter().map(Record::text).chain([p.text()]).collect::<Vec<_>>())?;
-    describe(s, d, &open()?)?;
+    // the pictures of the user stay as they are: nobody puts anything into them
+    let own = !o.pictures.is_empty();
+    if !own {
+        d.step(PROOF)?;
+        let p = st.polish_video(&o.channel, &o.slug, &[one], &|t| d.note(t))?;
+        st.keep_note(&e, IMPROVED, &records.iter().map(Record::text).chain([p.text()]).collect::<Vec<_>>())?;
+        describe(s, d, &open()?)?;
+    }
     // is it boring? Without an answer the video is just as complete
-    if st.writer.as_ref().is_some() {
+    if !own && st.writer.as_ref().is_some() {
         d.note("Somebody hears the story for the first time");
         let _ = st.watch_while(&open()?, &|| d.wanted());
         d.go_on()?;
@@ -56,6 +61,17 @@ pub fn write(s: &Server, d: &Desk, o: &Order) -> Result<Next> {
     }
     // the subtitles are translated while the video is drawn
     Ok(Next { formats: vec![one], ..Default::default() })
+}
+
+/// What is ordered with the user's own pictures.
+pub fn shots(o: &Order) -> Shots<'_> {
+    Shots { pages: &o.pictures, idea: &o.idea, language: &o.language, credit: &o.credit, style: &o.style, voice: &o.voice, music: &o.music }
+}
+
+/// The words for the pictures while they grow, without the form around them.
+fn heard(answer: &str) -> String {
+    let words = answer.split_once("\n---").map_or("", |x| x.1).lines().filter(|l| !l.trim_start().starts_with(['[', '-']));
+    words.collect::<Vec<_>>().join("\n").trim().to_string()
 }
 
 fn kind(st: &Studio, o: &Order) -> Result<Kind> {
@@ -74,6 +90,10 @@ struct Writing<'a> {
 impl Writing<'_> {
     fn script(&self, voice: &Rehearsal) -> Result<(Script, Draft)> {
         let (st, d, o) = (self.st, self.d, self.o);
+        if !o.pictures.is_empty() {
+            d.step(LOOK)?;
+            return Ok((st.tell_pictures(&shots(o), &self.channel, &|t| d.typed(&heard(t)))?, Draft::default()));
+        }
         let mut draft = self.words(voice)?;
         d.step(PICTURES)?;
         // only a told story needs ideas for its pictures; the other kinds bring theirs

@@ -1,7 +1,9 @@
 //! Plug-in: writes text with Claude, through the Claude Code program that the user is
 //! logged in to. It gets no tools, no files and no settings: a question in, a text out.
 use anyhow::{Context, Result, bail};
-use serde_json::Value;
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
+use serde_json::{Value, json};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
@@ -58,6 +60,17 @@ fn read(line: &str) -> Line {
     }
 }
 
+/// A question with pictures, as one line of JSON. The pictures come first, each with its number.
+fn message(prompt: &str, pictures: &[Vec<u8>]) -> String {
+    let mut content = vec![];
+    for (i, p) in pictures.iter().enumerate() {
+        content.push(json!({ "type": "text", "text": format!("Picture {}:", i + 1) }));
+        content.push(json!({ "type": "image", "source": { "type": "base64", "media_type": "image/jpeg", "data": STANDARD.encode(p) } }));
+    }
+    content.push(json!({ "type": "text", "text": prompt }));
+    format!("{}\n", json!({ "type": "user", "message": { "role": "user", "content": content } }))
+}
+
 impl Writer for Claude {
     fn name(&self) -> &str {
         &self.model
@@ -68,6 +81,17 @@ impl Writer for Claude {
     }
 
     fn write_live(&self, system: &str, prompt: &str, seen: &dyn Fn(&str) -> bool) -> Result<String> {
+        self.ask(system, prompt.into(), &[], seen)
+    }
+
+    fn look(&self, system: &str, prompt: &str, pictures: &[Vec<u8>], seen: &dyn Fn(&str) -> bool) -> Result<String> {
+        self.ask(system, message(prompt, pictures), &["--input-format", "stream-json"], seen)
+    }
+}
+
+impl Claude {
+    /// "form": how the question is written, when it is more than words.
+    fn ask(&self, system: &str, question: String, form: &[&str], seen: &dyn Fn(&str) -> bool) -> Result<String> {
         let program = Self::program().with_context(Self::problem)?;
         // an empty folder: nothing of the user's projects is read
         let room = std::env::temp_dir().join("video-studio-writer");
@@ -75,6 +99,7 @@ impl Writer for Claude {
         let mut child = Command::new(program)
             .args(["-p", "--model", &self.model, "--system-prompt", system, "--tools", "", "--setting-sources", "", "--strict-mcp-config", "--disable-slash-commands", "--no-session-persistence"])
             .args(["--output-format", "stream-json", "--include-partial-messages", "--verbose"])
+            .args(form)
             .current_dir(room)
             // the plan the user is logged in with, never a key that costs money for every word
             .env_remove("ANTHROPIC_API_KEY")
@@ -86,9 +111,8 @@ impl Writer for Claude {
             .spawn()
             .context("Claude Code did not start")?;
         let (mut input, out, mut err) = (child.stdin.take().context("no input")?, child.stdout.take().context("no output")?, child.stderr.take().context("no messages")?);
-        let ask = prompt.to_string();
         // both on their own, so that no full pipe can block the other
-        let asking = std::thread::spawn(move || input.write_all(ask.as_bytes()));
+        let asking = std::thread::spawn(move || input.write_all(question.as_bytes()));
         let complaints = std::thread::spawn(move || {
             let mut t = String::new();
             let _ = err.read_to_string(&mut t);
@@ -150,6 +174,16 @@ impl Writer for Claude {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn pictures_stand_before_the_question() {
+        let m = message("What happens?", &[vec![1, 2, 3], vec![4]]);
+        assert_eq!(m.matches('\n').count(), 1, "one line is one message");
+        let v: Value = serde_json::from_str(&m).unwrap();
+        let c = v["message"]["content"].as_array().unwrap();
+        assert_eq!(c.len(), 5);
+        assert_eq!((c[0]["text"].as_str(), c[1]["source"]["data"].as_str(), c[4]["text"].as_str()), (Some("Picture 1:"), Some("AQID"), Some("What happens?")));
+    }
+
     #[test]
     fn reads_the_lines_of_an_answer() {
         let more = r#"{"type":"stream_event","event":{"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"In 1932"}}}"#;

@@ -149,7 +149,7 @@ impl<'a> Desk<'a> {
     }
 
     /// The story as it grows.
-    fn typed(&self, text: &str) -> bool {
+    pub fn typed(&self, text: &str) -> bool {
         let mut shown = open(&self.shown);
         if shown.elapsed() > BLINK {
             *shown = Instant::now();

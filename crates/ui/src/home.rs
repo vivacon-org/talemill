@@ -1,4 +1,5 @@
 //! The page of a channel: say what the next video is about; see all videos.
+use crate::album::MyPictures;
 use crate::api;
 use crate::app::{App, Page, Step, app, portrait};
 use crate::kinds::{HookCards, KindCards, LengthCards, TruthCards, kind_of};
@@ -11,6 +12,7 @@ use crate::variety::Alike;
 use leptos::html;
 use leptos::prelude::*;
 use leptos::task::spawn_local;
+use studio_api::domain::album::speaks;
 use studio_api::domain::channel::Channel;
 use studio_api::domain::length;
 use studio_api::domain::plan::Wish;
@@ -59,6 +61,8 @@ fn Pick(name: &'static str, open: RwSignal<&'static str>, #[prop(into)] now: Sig
 fn Ask(channel: Channel) -> impl IntoView {
     let app = app();
     let own = RwSignal::new(false);
+    // a video from pictures needs nothing of all this, so it has its own part
+    let album = RwSignal::new(false);
     let idea = RwSignal::new(String::new());
     let wide_box = NodeRef::<html::Textarea>::new();
     // an idea from another place: from the list below, or from a video that did not work
@@ -66,6 +70,7 @@ fn Ask(channel: Channel) -> impl IntoView {
         let i = app.idea.get();
         if !i.is_empty() {
             own.set(false);
+            album.set(false);
             idea.set(i);
             app.idea.set(String::new());
             request_animation_frame(move || {
@@ -196,12 +201,15 @@ fn Ask(channel: Channel) -> impl IntoView {
             <img class="host" src=portrait(&channel.face, "pose=hips face=happy", &channel.style, 420) alt="" />
             <div class="say">
                 <header>
-                    <h2 id="ask">{move || if own.get() { "Tell me your story" } else { "What should the next video be about?" }}</h2>
+                    <h2 id="ask">{move || if album.get() { "Which pictures shall become a video?" } else if own.get() { "Tell me your story" } else { "What should the next video be about?" }}</h2>
                     <div class="flip words">
-                        <button class:on=move || !own.get() aria-pressed=move || (!own.get()).to_string() on:click=move |_| own.set(false)>"An idea"</button>
-                        <button class:on=move || own.get() aria-pressed=move || own.get().to_string() on:click=move |_| own.set(true)>"My own text"</button>
+                        <button class:on=move || !own.get() && !album.get() aria-pressed=move || (!own.get() && !album.get()).to_string() on:click=move |_| { own.set(false); album.set(false) }>"An idea"</button>
+                        <button class:on=move || own.get() && !album.get() aria-pressed=move || (own.get() && !album.get()).to_string() on:click=move |_| { own.set(true); album.set(false) }>"My own text"</button>
+                        <button class:on=move || album.get() aria-pressed=move || album.get().to_string() on:click=move |_| album.set(true)>"My pictures"</button>
                     </div>
                 </header>
+                {move || album.get().then(|| view! { <MyPictures channel=id.get_value() /> })}
+                <div class:hidden=move || album.get()>
                 {move || if own.get() {
                     view! {
                         <input type="text" class="title" aria-label="Title" placeholder="Title (you can leave this empty)" prop:value=move || idea.get() on:input=move |e| idea.set(event_target_value(&e)) />
@@ -285,7 +293,7 @@ fn Ask(channel: Channel) -> impl IntoView {
                         <div class="choosing more">
                             <label class="field"><span>"Voice"</span>
                                 <select on:change=move |e| voice.set(event_target_value(&e))>
-                                    {app.boot.with_untracked(|b| b.voices.iter().map(|v| view! { <option value=v.id.clone() selected=v.id == voice.get_untracked()>{format!("{} \u{2013} {}", v.title, v.about)}</option> }).collect_view())}
+                                    {app.boot.with_untracked(|b| b.voices.iter().filter(|v| speaks(v, "")).map(|v| view! { <option value=v.id.clone() selected=v.id == voice.get_untracked()>{format!("{} \u{2013} {}", v.title, v.about)}</option> }).collect_view())}
                                 </select>
                             </label>
                             <label class="field"><span>"Music"</span>
@@ -316,6 +324,7 @@ fn Ask(channel: Channel) -> impl IntoView {
                     })}
                 </div>
                 {move || (!writer && !computed.get() && !own.get()).then(|| view! { <p class="hint">"The writer is switched off, so please bring your own text, or "<a href=Page::Plugs.write()>"choose a writer"</a>"."</p> })}
+                </div>
             </div>
         </section>
         <Topics channel=channel.clone() way=way truth=truth pick=Callback::new(move |t: Topic| {

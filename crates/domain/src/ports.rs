@@ -123,6 +123,10 @@ pub trait Writer: Send + Sync {
     fn write_well(&self, system: &str, prompt: &str, seen: &dyn Fn(&str) -> bool) -> Result<String> {
         self.write_live(system, prompt, seen)
     }
+    /// Looks at pictures (JPEG, in the order in which the question speaks of them) and writes about them.
+    fn look(&self, _system: &str, _prompt: &str, _pictures: &[Vec<u8>], _seen: &dyn Fn(&str) -> bool) -> Result<String> {
+        anyhow::bail!("{} cannot look at pictures. Choose another writer under Settings, Plug-ins (Gemini is free and can), or write a line for every picture yourself.", self.name())
+    }
     /// Nobody needs it for a while: a model on this computer leaves the memory. The next question
     /// brings it back.
     fn rest(&self) {}
@@ -407,6 +411,8 @@ pub trait Encoder: Send + Sync {
 /// Writes single pictures: thumbnails and sheets.
 pub trait ImageFiles: Send + Sync {
     fn save_image(&self, frame: &Frame, out: &Path) -> Result<()>;
+    /// A picture (JPEG or PNG) as a JPEG with no side longer than this, for a writer that looks at it.
+    fn smaller(&self, picture: &[u8], longest: u32) -> Result<Vec<u8>>;
 }
 
 /// Measures a finished film.

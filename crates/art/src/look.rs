@@ -93,6 +93,14 @@ fn face(name: &str, d: Face) -> Face {
 }
 
 impl Look {
+    /// The look of a video. The user's own pictures get no dark corners: they have their own light.
+    pub fn of(b: &studio_domain::storyboard::Storyboard) -> Self {
+        let mut look = Self::new(&b.style);
+        if b.meta.get("pictures").is_some_and(|p| p == studio_domain::album::OWN) {
+            look.s.vignette = 0.0;
+        }
+        look
+    }
     pub fn new(s: &Style) -> Self {
         let h = |v: &str, d: u32| hex(v).unwrap_or(d);
         let mut k = DefaultHasher::new();

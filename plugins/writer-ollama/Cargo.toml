@@ -8,5 +8,6 @@ publish.workspace = true
 log.workspace = true
 studio-domain.workspace = true
 anyhow.workspace = true
+base64 = "0.22"
 serde_json.workspace = true
 ureq = { version = "3.6", default-features = false, features = ["json"] }

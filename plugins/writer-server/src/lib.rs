@@ -7,6 +7,7 @@ mod services;
 mod tests;
 
 use anyhow::{Result, anyhow, bail};
+use base64::{Engine, prelude::BASE64_STANDARD as STANDARD};
 use limits::{Refusal, message, refusal};
 use serde_json::{Value, json};
 pub use services::{AUTO, SERVICES, Service, Speech, service};
@@ -26,6 +27,15 @@ const CHOSEN: Duration = Duration::from_secs(90);
 /// Models (address and name) that have no time now, and until when they are left alone.
 static RESTING: Mutex<BTreeMap<String, Instant>> = Mutex::new(BTreeMap::new());
 
+
+/// What a model gets to read, and to look at.
+#[derive(Clone, Copy)]
+struct Question<'a> {
+    system: &'a str,
+    prompt: &'a str,
+    /// JPEG.
+    pictures: &'a [Vec<u8>],
+}
 
 /// Why there is no answer.
 enum No {
@@ -104,8 +114,19 @@ impl Server {
         all
     }
 
-    fn question(&self, model: &str, system: &str, prompt: &str) -> (String, Value) {
+    fn question(&self, model: &str, q: Question) -> (String, Value) {
+        let Question { system, prompt, pictures } = q;
+        let pictures = pictures.iter().map(|p| STANDARD.encode(p));
+        // without pictures a question is only words: not every program knows the other form
+        let content = |mut all: Vec<Value>| {
+            if all.is_empty() {
+                return json!(prompt);
+            }
+            all.push(json!({ "type": "text", "text": prompt }));
+            json!(all)
+        };
         if self.speech() == Speech::Messages {
+            let content = content(pictures.map(|p| json!({ "type": "image", "source": { "type": "base64", "media_type": "image/jpeg", "data": p } })).collect());
             let ask = json!({
                 "model": model,
                 "stream": true,
@@ -113,16 +134,17 @@ impl Server {
                 "max_tokens": 8000,
                 "output_config": { "effort": "low" },
                 "system": system,
-                "messages": [{ "role": "user", "content": prompt }],
+                "messages": [{ "role": "user", "content": content }],
             });
             return (format!("{}/messages", self.url), ask);
         }
+        let content = content(pictures.map(|p| json!({ "type": "image_url", "image_url": { "url": format!("data:image/jpeg;base64,{p}") } })).collect());
         let mut ask = json!({
             "model": model,
             "stream": true,
             "max_tokens": 1600,
             "temperature": 0.8,
-            "messages": [{ "role": "system", "content": system }, { "role": "user", "content": prompt }],
+            "messages": [{ "role": "system", "content": system }, { "role": "user", "content": content }],
         });
         if let Some(s) = self.service {
             // models that think first count their thoughts as well; Groq counts the most
@@ -145,8 +167,8 @@ impl Server {
 
     /// The open answer. Waits when the service asks for it. "ready": how long it may
     /// say nothing; None = nobody else could answer.
-    fn ask(&self, model: &str, ready: Option<Duration>, system: &str, prompt: &str, seen: &dyn Fn(&str) -> bool) -> Result<ureq::Body, No> {
-        let (url, body) = self.question(model, system, prompt);
+    fn ask(&self, model: &str, ready: Option<Duration>, q: Question, seen: &dyn Fn(&str) -> bool) -> Result<ureq::Body, No> {
+        let (url, body) = self.question(model, q);
         let long = Duration::from_secs(if self.service.is_some() { 300 } else { 1500 });
         let last = ready.is_none();
         let (mut waited, mut tries) = (Duration::ZERO, 0);
@@ -199,8 +221,8 @@ impl Server {
     }
 
     /// The whole answer of one model.
-    fn answer(&self, model: &str, ready: Option<Duration>, system: &str, prompt: &str, seen: &dyn Fn(&str) -> bool) -> Result<String, No> {
-        let mut body = self.ask(model, ready, system, prompt, seen)?;
+    fn answer(&self, model: &str, ready: Option<Duration>, q: Question, seen: &dyn Fn(&str) -> bool) -> Result<String, No> {
+        let mut body = self.ask(model, ready, q, seen)?;
         let mut text = String::new();
         for line in BufReader::new(body.as_reader()).lines() {
             let more = line.map_err(anyhow::Error::from).and_then(|l| read(&l)).map_err(|e| No::Busy(anyhow!("{} broke off: {}", self.who(), self.hide(e.to_string()))))?;
@@ -264,30 +286,38 @@ impl Writer for Server {
     }
 
     fn write_live(&self, system: &str, prompt: &str, seen: &dyn Fn(&str) -> bool) -> Result<String> {
-        self.first_of(self.line(), system, prompt, seen)
+        self.first_of(self.line(), Question { system, prompt, pictures: &[] }, seen)
     }
 
     fn write_well(&self, system: &str, prompt: &str, seen: &dyn Fn(&str) -> bool) -> Result<String> {
+        self.first_of(self.best_first(), Question { system, prompt, pictures: &[] }, seen)
+    }
+
+    fn look(&self, system: &str, prompt: &str, pictures: &[Vec<u8>], seen: &dyn Fn(&str) -> bool) -> Result<String> {
+        self.first_of(self.best_first(), Question { system, prompt, pictures }, seen)
+    }
+}
+
+impl Server {
+    fn best_first(&self) -> Vec<&str> {
         let mut line = self.line();
         let best = self.service.map_or("", |s| s.best);
         // a model that the user chose does everything
         if self.model == AUTO && !self.rests(best) {
             line.sort_by_key(|m| *m != best);
         }
-        self.first_of(line, system, prompt, seen)
+        line
     }
-}
 
-impl Server {
     /// The answer of the first model that has time.
-    fn first_of(&self, line: Vec<&str>, system: &str, prompt: &str, seen: &dyn Fn(&str) -> bool) -> Result<String> {
+    fn first_of(&self, line: Vec<&str>, q: Question, seen: &dyn Fn(&str) -> bool) -> Result<String> {
         if let (Some(s), None) = (self.service, &self.key) {
             bail!("{} needs your key. Put it in under Settings, Plug-ins, or into the variable {}.", s.name, s.variable);
         }
         let mut why = None;
         for (i, model) in line.iter().enumerate() {
             let ready = if *model == self.model { CHOSEN } else { SILENCE * (i as u32 + 1) };
-            match self.answer(model, Some(ready).filter(|_| i + 1 < line.len()), system, prompt, seen) {
+            match self.answer(model, Some(ready).filter(|_| i + 1 < line.len()), q, seen) {
                 Ok(t) => {
                     // which one of the line answers can change in the middle of a story
                     let mut last = self.last.lock().unwrap_or_else(|e| e.into_inner());

@@ -675,7 +675,9 @@ fn PlaceDialog(close: Callback<()>) -> impl IntoView {
     };
     let photo = RwSignal::new(false);
     let picked = Callback::new(move |k: studio_api::Kept| {
-        change_scene(ed, |s| move_to(s, "photo".into(), [("file".to_string(), k.file), ("credit".to_string(), k.credit.replace('"', "'"))].into()));
+        // in a video from the user's own pictures all of them are seen whole
+        let own = ed.script.with_untracked(|s| s.get("pictures") == studio_api::domain::album::OWN).then(|| ("fit".to_string(), "whole".to_string()));
+        change_scene(ed, |s| move_to(s, "photo".into(), [("file".to_string(), k.file), ("credit".to_string(), k.credit.replace('"', "'"))].into_iter().chain(own).collect()));
         close.run(());
     });
     let find = RwSignal::new(String::new());

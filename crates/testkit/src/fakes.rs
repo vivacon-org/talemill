@@ -28,7 +28,8 @@ impl Voice for FakeVoice {
         "fake-voice"
     }
     fn voices(&self) -> Vec<Choice> {
-        ["am_michael", "af_heart"].map(|v| Choice { id: v.into(), title: v.into(), ..Default::default() }).into()
+        // the last one speaks Vietnamese
+        [("am_michael", ""), ("af_heart", ""), ("vi_f2", "vi")].map(|(v, tag)| Choice { id: v.into(), title: v.into(), tags: tag.split_whitespace().map(String::from).collect(), ..Default::default() }).into()
     }
     fn speak(&self, text: &str, voice: &str, speed: f32) -> Result<Speech> {
         let step = WORD / speed.clamp(0.5, 2.0);
@@ -321,6 +322,10 @@ impl ImageFiles for FakeEncoder {
         std::fs::write(out, Image::small(f, 180).png()?)?;
         self.images.lock().unwrap_or_else(|e| e.into_inner()).push((out.into(), (f.width, f.height)));
         Ok(())
+    }
+    /// The writer of the tests sees nothing anyway.
+    fn smaller(&self, picture: &[u8], _: u32) -> Result<Vec<u8>> {
+        Ok(picture.to_vec())
     }
 }
 

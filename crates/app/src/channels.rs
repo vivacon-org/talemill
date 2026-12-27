@@ -10,6 +10,7 @@ use studio_domain::files;
 use studio_domain::library::{OTHERS, Topic, Written, records};
 use studio_domain::script::{self, Script};
 use studio_domain::style::Style;
+use unicode_normalization::{UnicodeNormalization, char::is_combining_mark};
 
 /// Names of folders and files come from outside: letters, digits and '-' only.
 pub fn safe(id: &str) -> Result<&str> {
@@ -19,7 +20,8 @@ pub fn safe(id: &str) -> Result<&str> {
 
 /// "The CIA's Spy Cat!" -> "cia-s-spy-cat"
 pub fn slug(t: &str, words: usize) -> String {
-    let s: String = t.to_lowercase().chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '-' }).collect();
+    // letters without their accents: "Phi vụ đầu tư" -> "phi-vu-dau-tu"
+    let s: String = t.to_lowercase().nfd().filter(|c| !is_combining_mark(*c)).map(|c| if c == 'đ' { 'd' } else { c }).map(|c| if c.is_ascii_alphanumeric() { c } else { '-' }).collect();
     let all: Vec<&str> = s.split('-').filter(|p| !p.is_empty()).collect();
     let good: Vec<&str> = all.iter().copied().filter(|p| !["the", "a", "an", "of", "why", "how", "s", "in", "on", "is", "was", "and", "to"].contains(p)).take(words).collect();
     let v = if good.is_empty() { all.into_iter().take(words).collect() } else { good };

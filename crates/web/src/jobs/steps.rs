@@ -4,6 +4,8 @@ use studio_api::Order;
 pub use studio_api::{FACTS, STORY};
 use studio_domain::storyboard::Aspect;
 
+/// Only a video made of the user's own pictures.
+pub const LOOK: &str = "Looking at your pictures";
 pub const CHAPTERS: &str = "Writing the chapters";
 pub const LINKS: &str = "Joining the chapters";
 pub const WORKED: &str = "Working it out";
@@ -23,6 +25,8 @@ pub const CHECK: &str = "Checking the quality";
 pub fn of(work: &Work) -> Vec<&'static str> {
     match work {
         Work::Order(o) if o.is_long() => [vec![CHAPTERS, LINKS, VOICE], if o.look_first { vec![] } else { films(&[o.format()]) }].concat(),
+        // nothing is staged, so there is no plan to check
+        Work::Order(o) if !o.pictures.is_empty() => [vec![LOOK, VOICE], if o.look_first { vec![] } else { films(&[o.format()]) }].concat(),
         Work::Order(o) => [words(o), vec![PICTURES, VOICE, PROOF], if o.look_first { vec![] } else { films(&[o.format()]) }].concat(),
         Work::Teaser { .. } => [vec![MOMENT, VOICE, PROOF], films(&[Aspect::Tall])].concat(),
         Work::Make { formats, .. } => [vec![VOICE], films(formats)].concat(),
@@ -67,6 +71,7 @@ mod tests {
         assert_eq!(o(|o| (o.text, o.look_first) = ("Mine.".into(), true)), [PICTURES, VOICE, PROOF]);
         assert_eq!(o(|o| (o.fun, o.text) = (true, "word ".repeat(700))), [PICTURES, VOICE, PROOF, WIDE, CHECK], "too long for a Short");
         assert_eq!(o(|o| o.length = "long".into()), [CHAPTERS, LINKS, VOICE, WIDE, CHECK]);
+        assert_eq!(o(|o| o.pictures = vec![Default::default()]), [LOOK, VOICE, TALL, CHECK]);
         assert_eq!(of(&Work::Teaser { channel: String::new(), slug: String::new(), long: String::new() }), [MOMENT, VOICE, PROOF, TALL, CHECK]);
         assert_eq!(of(&Work::Make { channel: String::new(), slug: String::new(), formats: vec![Aspect::Tall] }), [VOICE, TALL, CHECK]);
     }

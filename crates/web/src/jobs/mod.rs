@@ -12,6 +12,7 @@ mod worker;
 
 pub use made::{IMPROVED, WARNINGS, made, measured, note_made};
 pub use make::imagine;
+pub use order::shots;
 pub use queue::{Hand, Jobs, Work};
 pub use teaser::{order as tease, with_the_film};
 pub use worker::work;

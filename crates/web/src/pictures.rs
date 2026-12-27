@@ -188,9 +188,14 @@ pub async fn kind_picture(State(s): Srv_, Path(id): Path<String>, Query(q): Quer
     Ok(jpeg(jpg.await?))
 }
 
-/// A kept picture, small.
+/// A kept picture, small: as a scene shows it, or with "a=whole" only itself, in its own form.
 pub async fn photo(State(s): Srv_, Path(file): Path<String>, Query(q): Query<Shot>) -> Answer<impl IntoResponse> {
     let jpg = draw(&s, move |s| {
+        if q.a == "whole" {
+            anyhow::ensure!(s.studio.picture_note(&file).is_some(), "there is no such picture");
+            let bytes = s.studio.files.read(&studio_domain::files::picture(&file))?.ok_or_else(|| anyhow::anyhow!("the picture is not there any more"))?;
+            return s.studio.images.smaller(&bytes, q.w.clamp(60, 960) as u32);
+        }
         let args = catalog::place(&format!("photo file={file} move=still")).1;
         let b = s.studio.empty_place("photo", args, &Style::default());
         s.studio.artist.jpeg(&s.studio.artist.frame(&b, Aspect::Wide, 1.0, (q.w.clamp(60, 960)) as f32 / 1920.0)?, 84)

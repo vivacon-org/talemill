@@ -3,6 +3,7 @@
 //! `Studio` holds the plug-ins and is the front door for the server and the command line.
 //! The work is done by small parts that get only the ports they need: `narrator` speaks,
 //! `film` draws, `inspector` checks, `publisher` packs, `production` puts them together.
+pub mod album;
 pub mod archive;
 pub mod audience;
 pub mod bench;
@@ -187,7 +188,7 @@ impl Studio {
             Ok(to)
         };
         let films = aspects.iter().map(here).collect::<Result<Vec<_>>>()?;
-        let heard = films.first().map(|f| i.heard_in(f, &room.file("sound.wav"))).transpose()?.flatten();
+        let heard = films.first().map(|f| i.heard_in(&e.script, f, &room.file("sound.wav"))).transpose()?.flatten();
         aspects.iter().zip(&films).map(|(a, f)| i.judge(&e.script, b, *a, &i.film(f)?, heard.as_deref())).collect()
     }
 

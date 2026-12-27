@@ -17,7 +17,7 @@ struct File {
     path: String,
     url: String,
     sha256: String,
-    /// "writer": skipped with --no-writer. "painter": only with --painter.
+    /// "writer": skipped with --no-writer. "painter", "vietnamese": only with --painter, --vietnamese.
     #[serde(default)]
     only: String,
     /// For this kind of computer only: "macos-aarch64".
@@ -78,20 +78,24 @@ fn list(root: &Path) -> Result<Vec<File>> {
     Ok(list.file)
 }
 
-fn painters(root: &Path) -> Result<Vec<File>> {
-    let all: Vec<File> = list(root)?.into_iter().filter(|f| f.only == "painter").collect();
-    ensure!(!all.is_empty() && all.iter().all(File::fits), "there is no painter for this kind of computer yet; it needs a Mac with an Apple chip");
+/// What only some people need. The painter and the Vietnamese voice come only if somebody wants them.
+pub const PAINTER: &str = "painter";
+pub const VIETNAMESE: &str = "vietnamese";
+
+fn extra(root: &Path, what: &str) -> Result<Vec<File>> {
+    let all: Vec<File> = list(root)?.into_iter().filter(|f| f.only == what).collect();
+    ensure!(!all.is_empty() && all.iter().all(File::fits), "there is no {what} for this kind of computer yet; it needs a Mac with an Apple chip");
     Ok(all)
 }
 
-/// How many GB the painter is, if it can work on this computer.
-pub fn painter_size(root: &Path) -> Option<f32> {
-    painters(root).ok().map(|all| all.iter().map(|f| f.mb).sum::<u64>() as f32 / 1000.0)
+/// How many GB it is, if it can work on this computer.
+pub fn size(root: &Path, what: &str) -> Option<f32> {
+    extra(root, what).ok().map(|all| all.iter().map(|f| f.mb).sum::<u64>() as f32 / 1000.0)
 }
 
-/// Gets the program and the models that paint.
-pub fn painter(root: &Path, say: &dyn Fn(&str)) -> Result<()> {
-    let all = painters(root)?;
+/// Gets all files of one of them.
+pub fn get_extra(root: &Path, what: &str, say: &dyn Fn(&str)) -> Result<()> {
+    let all = extra(root, what)?;
     let total: u64 = all.iter().map(|f| f.mb).sum();
     let mut before = 0;
     for f in &all {
@@ -160,11 +164,11 @@ fn told(mb: u64, all: u64) {
     }
 }
 
-pub fn run(root: &Path, writer: bool, painter: bool) -> Result<()> {
+pub fn run(root: &Path, writer: bool, painter: bool, vietnamese: bool) -> Result<()> {
     if painter {
-        painters(root)?;
+        extra(root, PAINTER)?;
     }
-    for f in list(root)?.iter().filter(|f| match f.only.as_str() { "writer" => writer, "painter" => painter, _ => true }) {
+    for f in list(root)?.iter().filter(|f| match f.only.as_str() { "writer" => writer, PAINTER => painter, VIETNAMESE => vietnamese, _ => true }) {
         if f.there(root)? {
             println!("have    {}", f.path);
             continue;

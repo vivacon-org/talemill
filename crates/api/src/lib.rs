@@ -3,6 +3,7 @@
 use serde::{Deserialize, Serialize};
 pub use studio_domain as domain;
 pub use studio_domain::archive::{Archive, Item, What};
+pub use studio_domain::album::{MOST, Page, TONGUES};
 use studio_domain::channel::Channel;
 use studio_domain::earning::Note;
 use studio_domain::kind::Kind;
@@ -104,6 +105,11 @@ pub struct Order {
     pub idea: String,
     /// The user's own words; empty = let the writer write.
     pub text: String,
+    /// The user's own pictures, in the order in which they are seen; the video is made of them.
+    pub pictures: Vec<Page>,
+    /// Only with pictures: the language of the video ("" = English), and who made them.
+    pub language: String,
+    pub credit: String,
     /// The topic of the list that it is about, and how it should feel; 0 and "" = none.
     pub topic: u64,
     pub spirit: String,
@@ -135,7 +141,7 @@ pub struct Order {
 impl Order {
     /// Made of chapters. Own words are always one video.
     pub fn is_long(&self) -> bool {
-        self.length == "long" && self.text.trim().is_empty()
+        self.length == "long" && self.text.trim().is_empty() && self.pictures.is_empty()
     }
     /// What it will be, before there is a script (domain::length::format).
     pub fn format(&self) -> Aspect {

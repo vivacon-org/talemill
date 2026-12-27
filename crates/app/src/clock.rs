@@ -63,6 +63,10 @@ impl Writer for Timed {
     fn write_well(&self, system: &str, prompt: &str, seen: &dyn Fn(&str) -> bool) -> Result<String> {
         self.timed(prompt, system.len() + prompt.len(), seen, &|seen| self.writer.write_well(system, prompt, seen))
     }
+    fn look(&self, system: &str, prompt: &str, pictures: &[Vec<u8>], seen: &dyn Fn(&str) -> bool) -> Result<String> {
+        log::info!("writer {}: looks at {} pictures, {} KB", self.writer.name(), pictures.len(), pictures.iter().map(Vec::len).sum::<usize>() / 1024);
+        self.timed(prompt, system.len() + prompt.len(), seen, &|seen| self.writer.look(system, prompt, pictures, seen))
+    }
 }
 
 /// Sees a text that is growing; false = stop.

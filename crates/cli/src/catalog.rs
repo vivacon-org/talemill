@@ -5,7 +5,7 @@ use crate::settings::Config;
 use crate::setup;
 use anyhow::{Context, Result, bail, ensure};
 use std::time::Instant;
-use studio_domain::ports::{Choice, Field, Painter, Part, PictureSource, FactSource, Plug, Wanted};
+use studio_domain::ports::{Choice, FactSource, Field, Painter, Part, PictureSource, Plug, Voice, Wanted};
 
 impl Hub {
     /// The models of an online service. It is asked at most every ten minutes, and never
@@ -89,13 +89,20 @@ impl Hub {
                 say("FLUX.2 klein, on this computer", "Paints with stable-diffusion.cpp. One picture takes about a minute, and a video of a minute needs about 25. Free, also to earn money.");
                 if !painter_sdcpp::Sdcpp::missing(&self.root.join(&c.sdcpp.dir)).is_empty() {
                     p.problem = "The program and its models are not here yet.".into();
-                    p.fetch = setup::painter_size(&self.root).map(|gb| format!("Download, {gb:.1} GB")).unwrap_or_default();
+                    p.fetch = setup::size(&self.root, setup::PAINTER).map(|gb| format!("Download, {gb:.1} GB")).unwrap_or_default();
                     if p.fetch.is_empty() {
                         p.problem = "There is no such program for this kind of computer yet; it needs a Mac with an Apple chip.".into();
                     }
                 }
             }
             "kokoro" => say("Kokoro", "11 voices on this computer."),
+            "supertonic" => {
+                say("Supertonic, on this computer", "10 voices for videos in Vietnamese (\"My pictures\"). Free, also to earn money. It needs about 0.9 GB of memory while it speaks.");
+                if !voice_supertonic::Supertonic::new(&self.root.join(&c.supertonic.dir), 1).ready() {
+                    p.problem = "The voices are not here yet.".into();
+                    p.fetch = setup::size(&self.root, setup::VIETNAMESE).map(|gb| format!("Download, {gb:.1} GB")).unwrap_or_default();
+                }
+            }
             "ffmpeg" => say("FFmpeg", "Makes the video files on this computer."),
             "folder" => say("A folder", &format!("Films are in the folder \"output\", real pictures in \"pictures\"{}. Copy them to keep them safe.", if c.folder.dir == "." { " of the studio".into() } else { format!(" of {}", c.folder.dir) })),
             "sqlite" => say("SQLite", "One file on this computer (data/studio.db). Copy it to keep it safe."),
@@ -137,6 +144,7 @@ impl Hub {
             part("painter", "Painter", "Paints the pictures for the painted styles, where every picture is made for the story.", &p.painter, true, &["sdcpp"]),
             part("listener", "Listener", "Hears the finished voice for the quality check.", &p.listener, true, &["whisper"]),
             part("voice", "Voice", "Speaks the story.", &p.voice, false, &["kokoro"]),
+            part("vietnamese", "Vietnamese voice", "Speaks the videos that are in Vietnamese.", "supertonic", false, &["supertonic"]),
             part("encoder", "Video files", "Makes the files for YouTube, TikTok and Reels.", &p.encoder, false, &["ffmpeg"]),
             part("ledger", "Database", "Keeps everything that you and your team make: channels, topics, stories, subtitles, posts and numbers.", &p.ledger, false, &["sqlite"]),
             part("files", "Films and pictures", "Where finished films and real pictures are kept.", &p.files, false, &["folder"]),
@@ -203,6 +211,11 @@ impl Hub {
                 format!("It works: kept a file, read it and removed it in {}.", secs(start))
             }
             ("voice", "kokoro") => "The voices are loaded.".into(),
+            ("vietnamese", "supertonic") => {
+                let v = voice_supertonic::Supertonic::new(&self.root.join(&c.supertonic.dir), c.supertonic.threads);
+                let s = v.speak("Xin chào, mình là giọng nói của phim.", "vi_f2", 1.0)?;
+                format!("It works: spoke {:.1} seconds in {}.", s.samples.len() as f32 / s.sample_rate as f32, secs(start))
+            }
             ("encoder", "ffmpeg") => {
                 let o = std::process::Command::new("ffmpeg").arg("-version").output().context("FFmpeg is not installed (brew install ffmpeg)")?;
                 String::from_utf8_lossy(&o.stdout).split(" Copyright").next().unwrap_or("It works.").to_string()

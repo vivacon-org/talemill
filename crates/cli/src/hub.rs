@@ -204,7 +204,12 @@ impl Plugs for Hub {
             "sdcpp" => {
                 ensure!(!painter_sdcpp::Sdcpp::missing(&self.root.join(&c.sdcpp.dir)).is_empty(), "it is there already");
                 let root = self.root.clone();
-                Box::new(move |say| setup::painter(&root, say))
+                Box::new(move |say| setup::get_extra(&root, setup::PAINTER, say))
+            }
+            "supertonic" => {
+                ensure!(!voice_supertonic::Supertonic::new(&self.root.join(&c.supertonic.dir), 1).ready(), "it is there already");
+                let root = self.root.clone();
+                Box::new(move |say| setup::get_extra(&root, setup::VIETNAMESE, say))
             }
             _ => bail!("this plug-in has nothing to download"),
         };

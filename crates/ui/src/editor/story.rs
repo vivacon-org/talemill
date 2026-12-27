@@ -49,7 +49,8 @@ pub fn Story(next: Callback<()>) -> impl IntoView {
         </For>
         <div class="go">
             <button class="second" on:click=move |_| { let n = scenes.get_untracked(); add_scene(ed, n) }>"Add a scene at the end"</button>
-            <Restage />
+            // the pictures of the user are not for the studio to choose
+            {ed.script.with_untracked(|s| s.get("pictures") != studio_api::domain::album::OWN).then(|| view! { <Restage /> })}
             <span class="grow"></span>
             <button class="big" on:click=move |_| next.run(())>"Next: the pictures"</button>
         </div>

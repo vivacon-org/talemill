@@ -129,6 +129,8 @@ pub fn earning(s: &Script, seconds: f32, kind: &Kind, others: &[Other], channel:
     } else if kind.fun() {
         let c = claims(&words);
         if c.is_empty() { add(true, "It is clearly a joke and claims no facts.".into(), SOURCES) } else { add(false, format!("It is a joke, but it sounds like research: {}. Take that out.", c.join(", ")), SOURCES) }
+    } else if s.sources.is_empty() && s.get("pictures") == crate::album::OWN {
+        add(true, "It tells what your own pictures show; that needs no source.".into(), SOURCES);
     } else if s.sources.is_empty() {
         add(false, "No source is named. Add where the facts come from.".into(), SOURCES);
     } else {
@@ -162,7 +164,9 @@ pub fn earning(s: &Script, seconds: f32, kind: &Kind, others: &[Other], channel:
 
     // ---- pictures and audience ----
     const LABEL: &str = "YouTube asks for the label \"altered or synthetic\" only when something looks real but is not. The label does not lower what you earn.";
-    if s.scenes.iter().any(|x| x.bg == "photo") {
+    if s.get("pictures") == crate::album::OWN {
+        add(true, "The pictures are your own. Publish only what you made yourself, or what its maker allows you to use.".into(), LABEL);
+    } else if s.scenes.iter().any(|x| x.bg == "photo") {
         add(true, "The pictures are real, free to use and shown as they are. No AI label is needed for them.".into(), LABEL);
         if s.scenes.iter().any(|x| x.bg == "photo" && x.args.get("credit").is_none_or(String::is_empty)) {
             add(false, "A picture has no credit. Write down who made it and why it is free.".into(), LABEL);
@@ -206,6 +210,9 @@ mod tests {
         let k = Kind { facts: "none".into(), ..Default::default() };
         let n = earning(&s, 20.0, &k, &[], &Channel::default());
         assert!(!n[0].ok && n.iter().any(|x| x.text.contains("20 seconds")));
+        let mine = crate::script::parse("title: X\npictures: own\n---\n== photo file=\"own-1.png\"\nHe took the box.\n").unwrap();
+        let n2 = earning(&mine, 27.0, &Kind::default(), &[], &Channel::default());
+        assert!(!n2.iter().any(|x| x.text.contains("No source")) && n2.iter().any(|x| x.text.contains("your own")));
         let told = |end: &str| crate::script::parse(&format!("title: X\nsource: S\n---\n== paper\n{}{end}\n", "The king walked to the river again. ".repeat(10))).unwrap();
         let back = |end: &str| earning(&told(end), 70.0, &Kind::default(), &[], &Channel::default()).into_iter().find(|n| n.text.contains("come back")).unwrap().ok;
         assert!(back("Next time he takes a boat.") && !back("He was wet."));

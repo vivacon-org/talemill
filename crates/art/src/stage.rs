@@ -18,6 +18,8 @@ pub struct Stage {
     pub split: bool,
     /// People of the anime look: slim, with small heads.
     pub anime: bool,
+    /// The picture for the list of videos: nobody speaks, so no place is kept for captions.
+    pub cover: bool,
 }
 
 impl Stage {
@@ -27,7 +29,7 @@ impl Stage {
             Aspect::Wide => 900.0,
             Aspect::Tall => 1290.0,
         };
-        Self { aspect, w: w as f32, h: h as f32, ground, phone: false, split: false, anime: false }
+        Self { aspect, w: w as f32, h: h as f32, ground, phone: false, split: false, anime: false, cover: false }
     }
     /// The stage of a style.
     pub fn of(aspect: Aspect, look: &crate::look::Look) -> Self {

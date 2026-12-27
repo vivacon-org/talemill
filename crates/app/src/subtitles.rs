@@ -27,7 +27,8 @@ impl Studio {
     /// The languages of a video: the ones it has, and the ones its channel always wants.
     pub fn languages_of(&self, e: &Episode) -> Vec<&'static Language> {
         let have = self.tracks_of(&e.channel.id, &e.slug);
-        LANGUAGES.iter().filter(|l| have.iter().any(|h| h.0.code == l.code) || (!e.channel.id.is_empty() && e.channel.subtitles.iter().any(|c| c == l.code))).collect()
+        // nobody translates a video into its own language
+        LANGUAGES.iter().filter(|l| l.code != e.script.get("language")).filter(|l| have.iter().any(|h| h.0.code == l.code) || (!e.channel.id.is_empty() && e.channel.subtitles.iter().any(|c| c == l.code))).collect()
     }
     pub fn track(&self, e: &Episode, lang: &Language) -> Result<Track> {
         let all = self.library.tracks(&e.channel.id, &e.slug)?;
@@ -105,7 +106,8 @@ impl Studio {
         let story: String = said.iter().map(|s| s.text.as_str()).collect::<Vec<_>>().join(" ");
         // what is there already shows how names are written and how the story is told
         let known: Vec<Pair> = t.line.iter().filter(|p| !p.to.is_empty()).cloned().collect();
-        let done = self.ask_all(&todo, &story, &known, lang, say)?;
+        let from = studio_domain::album::tongue(e.script.get("language")).english;
+        let done = self.ask_all(&todo, &story, &known, (from, lang), say)?;
         for (i, (s, to)) in todo.iter().zip(done).enumerate() {
             let p = Pair { en: s.text.clone(), to, own: false };
             if i < extra {
@@ -119,10 +121,10 @@ impl Studio {
     }
 
     /// One translation for every line; empty where the translator had none.
-    fn ask_all(&self, todo: &[Spoken], story: &str, known: &[Pair], lang: &Language, say: &dyn Fn(&str) -> bool) -> Result<Vec<String>> {
+    fn ask_all(&self, todo: &[Spoken], story: &str, known: &[Pair], (from, lang): (&str, &Language), say: &dyn Fn(&str) -> bool) -> Result<Vec<String>> {
         let w = self.translator.as_ref().context("The translator is switched off. Choose one under Settings, Plug-ins.")?;
         let system = format!(
-            "You translate the subtitles of short, funny, true videos from English into {}. You write like a native speaker who tells a friend a story: short and natural, never word for word. You keep every fact, every name, every number in digits, and the joke. A name is always written the same way, and the storyteller speaks the same way in all lines.",
+            "You translate the subtitles of short, funny, true videos from {from} into {}. You write like a native speaker who tells a friend a story: short and natural, never word for word. You keep every fact, every name, every number in digits, and the joke. A name is always written the same way, and the storyteller speaks the same way in all lines.",
             lang.english
         );
         let secs = |s: &Spoken| s.end - s.start;

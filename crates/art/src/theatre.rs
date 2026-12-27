@@ -81,7 +81,7 @@ impl Theatre {
     /// For another drawing engine: draws one part of the storyboard over the picture that engine made.
     /// Answers what lies where, like the boxes of a frame.
     pub fn over(&self, b: &Storyboard, aspect: Aspect, t: f32, scale: f32, rgba: &mut [u8], part: Over) -> Result<Vec<(String, [f32; 4])>> {
-        let look = &Look::new(&b.style);
+        let look = &Look::of(b);
         let st = Stage::of(aspect, look);
         let boxes: Boxes = RefCell::new(vec![]);
         if let Over::Scene(i) = part {
@@ -147,15 +147,21 @@ impl Theatre {
         }
     }
 
+    /// The font of large words; another one when it lacks a letter, as for "PHI VỤ".
+    fn title_face(&self, text: &str) -> Face {
+        if self.res.knows(Face::Title, text) { Face::Title } else { Face::World }
+    }
+
     /// The words of a thumbnail, as large as they fit and not over a face.
     fn over_title(&self, c: &Canvas, look: &Look, st: &Stage, text: &str, faces: &[[f32; 4]]) {
         let g = self.pen(c, look, 0.0);
         let two: Vec<&str> = text.split('|').collect();
         let one = [two.join(" ")];
+        let face = self.title_face(text);
         let (lo, hi) = if st.tall() { (170.0, st.h - 420.0) } else { (36.0, st.h - 50.0) };
         let mut best = (f32::MIN, vec![], 100.0, 0.0, 0.0);
         for lines in [two.clone(), vec![one[0].as_str()]] {
-            let unit = lines.iter().map(|l| g.text_width(l, Face::Title, 100.0)).fold(1.0, f32::max) / 100.0;
+            let unit = lines.iter().map(|l| g.text_width(l, face, 100.0)).fold(1.0, f32::max) / 100.0;
             for (max, fx) in [(0.92, 0.5), (0.8, 0.5), (0.66, 0.5), (0.5, 0.29), (0.5, 0.71), (0.42, 0.29), (0.42, 0.71)] {
                 let size = (st.w * max / unit).min(255.0);
                 let (w, h) = (unit * size, size * (0.98 * lines.len() as f32 + 0.12));
@@ -174,8 +180,8 @@ impl Theatre {
         for (i, l) in lines.iter().enumerate() {
             let color = if i % 2 == 1 || lines.len() == 1 { now } else { plain };
             g.at(x, top + size * (0.86 + i as f32 * 0.98), -2.0, 1.0, 1.0, |g| {
-                g.words(l, 8.0, 12.0, g.font(Face::Title, size), edge, edge, size * 0.2);
-                g.words(l, 0.0, 0.0, g.font(Face::Title, size), color, edge, size * 0.18);
+                g.words(l, 8.0, 12.0, g.font(face, size), edge, edge, size * 0.2);
+                g.words(l, 0.0, 0.0, g.font(face, size), color, edge, size * 0.18);
             });
         }
     }
@@ -1160,7 +1166,7 @@ impl Artist for Theatre {
     }
 
     fn frame(&self, b: &Storyboard, aspect: Aspect, t: f32, scale: f32) -> Result<Frame> {
-        let look = &Look::new(&b.style);
+        let look = &Look::of(b);
         let st = Stage::of(aspect, look);
         let boxes: Boxes = RefCell::new(vec![]);
         let i = b.scenes.iter().rposition(|s| s.start <= t).unwrap_or(0);
@@ -1293,17 +1299,21 @@ impl Artist for Theatre {
 
     /// thumb: <seconds> "BIG|TEXT"
     fn thumbnail(&self, b: &Storyboard, aspect: Aspect, scale: f32) -> Result<Frame> {
-        let st = Stage::of(aspect, &Look::new(&b.style));
+        // a picture of the user is its own cover: seen whole, and with words only if somebody wrote some
+        let own = b.meta.get("pictures").is_some_and(|p| p == studio_domain::album::OWN);
+        let st = Stage { cover: own, ..Stage::of(aspect, &Look::of(b)) };
         let (t, text) = b.thumb();
         // a whole sentence is too small to read
-        let title = if b.title.split_whitespace().count() <= 5 { b.title.clone() } else { String::new() };
+        let title = if !own && b.title.split_whitespace().count() <= 5 { b.title.clone() } else { String::new() };
         let text = if text.is_empty() { title } else { text };
+        let near = if own { 1.0 } else { 1.12 };
+        let face = self.title_face(&text);
         let i = b.scenes.iter().rposition(|s| s.start <= t).unwrap_or(0);
-        let look = &Look::new(&b.style);
+        let look = &Look::of(b);
         let picture = |c: &Canvas, boxes: Option<&Boxes>| {
             c.save();
             c.translate((st.w * 0.5, st.h * 0.62));
-            c.scale((1.12, 1.12));
+            c.scale((near, near));
             c.translate((-st.w * 0.5, -st.h * 0.62));
             self.scene(c, look, &st, &b.scenes[i], t, boxes, true);
             c.restore();
@@ -1338,7 +1348,7 @@ impl Artist for Theatre {
             };
             let mut best: (f32, Vec<String>, f32, f32, f32) = (f32::MIN, two.clone(), 100.0, st.w / 2.0, 0.0);
             for lines in [&two, &one] {
-                let unit = lines.iter().map(|l| g.text_width(l, Face::Title, 100.0)).fold(1.0, f32::max) / 100.0;
+                let unit = lines.iter().map(|l| g.text_width(l, face, 100.0)).fold(1.0, f32::max) / 100.0;
                 for max in [0.92, 0.8, 0.66, 0.5, 0.42, 0.31] {
                     let size = (st.w * max / unit).min(if st.tall() { 250.0 } else { 260.0 });
                     let (w, h) = (unit * size, size * (0.98 * lines.len() as f32 + 0.12));
@@ -1367,8 +1377,8 @@ impl Artist for Theatre {
                     let edge = if crate::look::lum(edge) > 0.5 { look.ink.min(0x2b2126) } else { edge };
                     let c = if i % 2 == 1 || lines.len() == 1 { b } else { a };
                     let c = if crate::look::lum(c) < 0.45 { if i % 2 == 1 || lines.len() == 1 { YELLOW } else { CREAM } } else { c };
-                    g.words(l, 8.0, 12.0, g.font(Face::Title, size), edge, edge, size * 0.2);
-                    g.words(l, 0.0, 0.0, g.font(Face::Title, size), c, edge, size * 0.18);
+                    g.words(l, 8.0, 12.0, g.font(face, size), edge, edge, size * 0.2);
+                    g.words(l, 0.0, 0.0, g.font(face, size), c, edge, size * 0.18);
                 });
             }
         })?;

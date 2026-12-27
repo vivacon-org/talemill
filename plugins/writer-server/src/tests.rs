@@ -161,3 +161,15 @@ fn only_free_and_living_models_are_offered() {
     let o = service("openrouter").unwrap();
     assert_eq!(ids(o.choices(&has(&["z-ai/glm-5.3:free", "new/one:free", "big/paid"]))), ["z-ai/glm-5.3:free", "new/one:free"]);
 }
+
+#[test]
+fn pictures_go_with_the_question_and_only_then() {
+    let ask = |id: &str, pictures: &[Vec<u8>]| like(id, "http://nowhere", "").question("m", Question { system: "s", prompt: "What is it?", pictures }).1;
+    let chat = ask("gemini", &[b"one".to_vec(), b"two".to_vec()]);
+    let c = &chat["messages"][1]["content"];
+    assert_eq!((c[0]["image_url"]["url"].as_str(), c[1]["type"].as_str(), c[2]["text"].as_str()), (Some("data:image/jpeg;base64,b25l"), Some("image_url"), Some("What is it?")));
+    let c = &ask("anthropic", &[b"one".to_vec()])["messages"][0]["content"];
+    assert_eq!((c[0]["source"]["data"].as_str(), c[0]["source"]["media_type"].as_str(), c[1]["text"].as_str()), (Some("b25l"), Some("image/jpeg"), Some("What is it?")));
+    assert_eq!(ask("gemini", &[])["messages"][1]["content"], "What is it?");
+    assert_eq!(ask("anthropic", &[])["messages"][0]["content"], "What is it?");
+}

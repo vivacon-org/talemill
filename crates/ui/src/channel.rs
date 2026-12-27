@@ -197,9 +197,9 @@ pub fn Settings(id: Option<String>) -> impl IntoView {
 
 /// Voices to listen to and choose from.
 #[component]
-pub fn Voices(#[prop(into)] value: Signal<String>, pick: Callback<String>) -> impl IntoView {
+pub fn Voices(#[prop(into)] value: Signal<String>, pick: Callback<String>, /** Of the video; empty = English. */ #[prop(optional, into)] language: String) -> impl IntoView {
     let app = app();
-    let voices = app.boot.with_untracked(|b| b.voices.clone());
+    let voices: Vec<_> = app.boot.with_untracked(|b| b.voices.iter().filter(|v| studio_api::domain::album::speaks(v, &language)).cloned().collect());
     view! {
         <div class="voices">
             {voices.into_iter().map(|v| {

@@ -155,7 +155,9 @@ pub fn review(script: &Script, b: &Storyboard, aspect: Aspect, m: Option<&MediaF
     if let Some(m) = m {
         r.add("file", "size", format!("{}x{}", m.width, m.height), &format!("{w}x{h}"), f32::from(m.width == w && m.height == h), 3.0);
         let quick = script.get("length") == "quick";
-        r.add("file", "length", format!("{:.0} s", m.duration), if quick { "12-45 s" } else { "61-180 s, or 8-20 min" }, if m.duration > 480.0 { 1.0 } else if quick { within(m.duration, 12.0, 45.0, 6.0, 75.0) } else { within(m.duration, 61.0, 180.0, 45.0, 260.0) }, 2.0);
+        // as long as there are pictures to see
+        let own = script.get("pictures") == crate::album::OWN;
+        r.add("file", "length", format!("{:.0} s", m.duration), if own { "12-180 s" } else if quick { "12-45 s" } else { "61-180 s, or 8-20 min" }, if m.duration > 480.0 { 1.0 } else if own { within(m.duration, 12.0, 180.0, 6.0, 260.0) } else if quick { within(m.duration, 12.0, 45.0, 6.0, 75.0) } else { within(m.duration, 61.0, 180.0, 45.0, 260.0) }, 2.0);
         r.add("file", "loudness", format!("{:.1} LUFS", m.loudness), "-14 +/- 1", within(m.loudness, -15.0, -13.0, -18.0, -11.0), 3.0);
         r.add("file", "true peak", format!("{:.1} dB", m.true_peak), "-1 or lower", within(m.true_peak, -30.0, -0.9, -60.0, 0.3), 2.0);
         r.add("file", "black picture", format!("{:.1} s", m.black_seconds), "0 s", within(m.black_seconds, 0.0, 0.1, -1.0, 1.0), 2.0);
@@ -168,6 +170,9 @@ pub fn review(script: &Script, b: &Storyboard, aspect: Aspect, m: Option<&MediaF
     // people who talk to each other use shorter sentences than somebody who tells a story, and leave gaps
     let talks = b.scenes.iter().flat_map(|s| &s.said).any(|l| !l.who.is_empty());
     let (first, long, pace) = if talks { ((2.0, 14.0), (2.5, 13.0), (105.0, 190.0)) } else { ((4.0, 14.0), (5.0, 13.0), (150.0, 190.0)) };
+    // another language has other words: every syllable of Vietnamese is one
+    let tongue = crate::album::tongue(script.get("language"));
+    let (first, long, pace, fast) = if tongue.code.is_empty() { (first, long, pace, 220.0) } else { ((3.0, 18.0), (4.0, 18.0), tongue.pace, tongue.pace.1 + 60.0) };
     let span = |x: (f32, f32)| format!("{}-{}", x.0, x.1);
     // the user can decide that a video begins calmly
     let hooked = !crate::hook::calm(script);
@@ -178,9 +183,9 @@ pub fn review(script: &Script, b: &Storyboard, aspect: Aspect, m: Option<&MediaF
     let n: usize = text.split_whitespace().count();
     let sentences = text.matches(['.', '!', '?']).count().max(1);
     let avg = n as f32 / sentences as f32;
-    r.add("script", "sentence length", format!("{avg:.1} words"), &span(long), within(avg, long.0, long.1, long.0 - 2.0, 20.0), 2.0);
+    r.add("script", "sentence length", format!("{avg:.1} words"), &span(long), within(avg, long.0, long.1, long.0 - 2.0, long.1 + 7.0), 2.0);
     let wpm = n as f32 / (b.words.last().map_or(1.0, |w| w.end) / 60.0);
-    r.add("script", "speaking pace", format!("{wpm:.0} words/min"), &span(pace), within(wpm, pace.0, pace.1, pace.0 - 30.0, 220.0), 2.0);
+    r.add("script", "speaking pace", format!("{wpm:.0} words/min"), &span(pace), within(wpm, pace.0, pace.1, pace.0 - 30.0, fast), 2.0);
     // a joke or an invented story claims nothing, so it needs no sources
     if !crate::truth::claims_nothing(script.get("own")) || !script.sources.is_empty() {
         r.add("script", "sources", script.sources.len().to_string(), "2 or more", match script.sources.len() { 0 => 0.0, 1 => 0.5, _ => 1.0 }, 3.0);

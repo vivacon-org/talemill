@@ -15,6 +15,7 @@ studio-sim = { path = "../sim" }
 studio-web = { path = "../web" }
 studio-testkit = { path = "../testkit" }
 voice-kokoro = { path = "../../plugins/voice-kokoro" }
+voice-supertonic = { path = "../../plugins/voice-supertonic" }
 asr-whisper = { path = "../../plugins/asr-whisper" }
 encoder-ffmpeg = { path = "../../plugins/encoder-ffmpeg" }
 ledger-sqlite = { path = "../../plugins/ledger-sqlite" }

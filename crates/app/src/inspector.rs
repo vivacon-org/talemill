@@ -21,17 +21,18 @@ impl Inspector<'_> {
         self.meter.probe(file)
     }
 
-    pub fn heard(&self, wav: &Path) -> Result<Option<String>> {
-        self.listener.as_ref().map(|l| l.transcribe(wav)).transpose()
+    pub fn heard(&self, s: &Script, wav: &Path) -> Result<Option<String>> {
+        // it knows only English, and would find every other word wrong
+        self.listener.as_ref().filter(|_| s.get("language").is_empty()).map(|l| l.transcribe(wav)).transpose()
     }
 
     /// The same from a finished film. "wav": where its sound may be put for that.
-    pub fn heard_in(&self, film: &Path, wav: &Path) -> Result<Option<String>> {
+    pub fn heard_in(&self, s: &Script, film: &Path, wav: &Path) -> Result<Option<String>> {
         if self.listener.is_none() {
             return Ok(None);
         }
         self.meter.sound(film, wav)?;
-        self.heard(wav)
+        self.heard(s, wav)
     }
 
     pub fn judge(&self, s: &Script, b: &Storyboard, aspect: Aspect, film: &MediaFacts, heard: Option<&str>) -> Result<Report> {

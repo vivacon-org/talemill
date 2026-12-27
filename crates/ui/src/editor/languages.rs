@@ -86,9 +86,9 @@ pub fn Languages(busy: Signal<bool>) -> impl IntoView {
     view! {
         <div class="panel tongues">
             <h3>"Subtitles in other languages"</h3>
-            <p class="hint">"Upload the file on YouTube under Subtitles, and viewers see your video in their language. TikTok and Reels take no such file: for them, make the video with the words in the picture. The voice and the signs stay English."</p>
+            <p class="hint">"Upload the file on YouTube under Subtitles, and viewers see your video in their language. TikTok and Reels take no such file: for them, make the video with the words in the picture. The voice and the signs stay as they are."</p>
             <div class="chips">
-                {LANGUAGES.iter().map(|l| {
+                {LANGUAGES.iter().filter(|l| ed.script.with_untracked(|s| s.get("language") != l.code)).map(|l| {
                     let state = move || {
                         if working.get().as_deref() == Some(l.code) {
                             return "\u{2026}".to_string();

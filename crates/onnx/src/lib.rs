@@ -27,6 +27,12 @@ pub fn session(model: &Path, threads: usize) -> Result<Session> {
     open(threads, compiled(model).as_deref(), &|mut b| b.commit_from_file(model).map_err(e))
 }
 
+/// Opens a model that only the processor runs. Nothing is compiled, so nothing is written to the disk: for a
+/// model whose sentences all have another length, which the chip of a Mac cannot prepare for.
+pub fn on_processor(model: &Path, threads: usize) -> Result<Session> {
+    builder(threads, None)?.commit_from_file(model).map_err(e)
+}
+
 /// The same for a part of a model; "model" is the file that it comes from.
 pub fn session_of(part: &[u8], model: &Path, threads: usize) -> Result<Session> {
     open(threads, compiled(model).as_deref(), &|mut b| b.commit_from_memory(part).map_err(e))

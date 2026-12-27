@@ -2,6 +2,7 @@
 //! Everything outside talks to it through the traits in [`ports`].
 pub mod acting;
 pub mod acts;
+pub mod album;
 pub mod archive;
 pub mod catalog;
 pub mod channel;

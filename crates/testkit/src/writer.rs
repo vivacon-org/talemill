@@ -126,6 +126,9 @@ impl Writer for ScriptedWriter {
     fn write(&self, system: &str, prompt: &str) -> Result<String> {
         self.write_live(system, prompt, &|_| true)
     }
+    fn look(&self, system: &str, prompt: &str, pictures: &[Vec<u8>], seen: &dyn Fn(&str) -> bool) -> Result<String> {
+        self.write_live(system, &format!("{prompt}\n(looks at {} pictures)", pictures.len()), seen)
+    }
     /// The answer grows like the one of a real writer, and stops when nobody wants more.
     fn write_live(&self, system: &str, prompt: &str, seen: &dyn Fn(&str) -> bool) -> Result<String> {
         let q = format!("{system}\n\n{prompt}");

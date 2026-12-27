@@ -1,6 +1,6 @@
 //! The addresses of the web app.
 use crate::history::{self, Tell, tell};
-use crate::jobs::{IMPROVED, WARNINGS, Work, imagine, made, measured, tease, with_the_film};
+use crate::jobs::{IMPROVED, WARNINGS, Work, imagine, made, measured, shots, tease, with_the_film};
 use crate::shelf::prune;
 use crate::trail::{Why, trail};
 use crate::{Server, guard, pictures};
@@ -20,6 +20,7 @@ use studio_app::Episode;
 use studio_app::kinds::credit;
 use studio_app::posts::Film;
 use studio_domain::acting;
+use studio_domain::album::speaks;
 use studio_domain::channel::Channel;
 use studio_domain::files::{self, Source};
 use studio_domain::hook::Pitch;
@@ -254,7 +255,18 @@ async fn order(State(s): State<Srv>, Json(mut o): Json<Order>) -> Told<Job> {
     let job = slow(&s, move |s| {
         o.idea = o.idea.trim().to_string();
         o.ready.clear();
-        ensure!(!o.idea.is_empty() || !o.text.trim().is_empty(), "write your idea first");
+        let pictures = !o.pictures.is_empty();
+        if pictures {
+            // one of the ways of telling, begun in another way: with pictures instead of an idea
+            (o.kind, o.length, o.text) = ("photos".into(), "quick".into(), String::new());
+            o.credit = o.credit.trim().chars().take(80).collect();
+            // the look of the channel is for drawings of the studio
+            if o.style.is_empty() {
+                o.style = studio_app::album::AS_THEY_ARE.into();
+            }
+            s.studio.ready_for_pictures(&shots(&o))?;
+        }
+        ensure!(pictures || !o.idea.is_empty() || !o.text.trim().is_empty(), "write your idea first");
         ensure!(o.idea.len() < 2000 && o.spirit.len() < 2000 && o.text.len() < 60_000, "this is too long for one video");
         let channel = s.studio.channel_as(&o.channel, &o.kind)?;
         // better now than after the story is written
@@ -266,7 +278,8 @@ async fn order(State(s): State<Srv>, Json(mut o): Json<Order>) -> Told<Job> {
             o.length.clear();
             s.studio.tell(&o.idea, &channel)?;
         }
-        let name = if o.idea.is_empty() { o.text.trim().chars().take(60).collect::<String>() } else { o.idea.clone() };
+        let own = if pictures { o.pictures.iter().map(|p| p.text.trim()).find(|t| !t.is_empty()).unwrap_or("My pictures") } else { o.text.trim() };
+        let name = if o.idea.is_empty() { own.chars().take(60).collect::<String>() } else { o.idea.clone() };
         // two orders at the same moment must not get the same name
         let base = s.studio.free_slug(&o.channel, &name)?;
         o.slug = (1..).map(|n| if n == 1 { base.clone() } else { format!("{base}-{n}") }).find(|x| !s.jobs.busy(&o.channel, x) && s.studio.has_video(&o.channel, x).is_ok_and(|there| !there)).context("name")?;
@@ -867,7 +880,8 @@ async fn own_photo(State(s): State<Srv>, Query(o): Query<Own>, body: Bytes) -> T
     let k = slow(&s, move |s| {
         let base = o.name.rsplit_once('.').map_or(o.name.as_str(), |x| x.0);
         let about = Picture { id: o.name.clone(), title: base.into(), author: o.author.trim().chars().take(80).collect(), ..Default::default() };
-        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)?.as_secs();
+        // a phone calls every picture "image.jpg", and several come in one second
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)?.as_millis();
         let file = s.studio.keep_picture(&format!("own-{}-{:x}", studio_app::channels::slug(base, 5), now), &body, &about)?;
         Ok(Kept { file, credit: credit(&about), about })
     });
@@ -930,6 +944,8 @@ async fn music(State(s): State<Srv>, Path(id): Path<String>, req: Request) -> An
 /// What a voice says to show what it can do.
 const TASTE: &str = "(lively) The plan was ^simple.\n(excited) It would make them ^rich!\n(dry) It was a ^terrible plan.\n";
 
+const TASTE_VI: &str = "Kế hoạch rất đơn giản. Cả nhà sẽ giàu to! Nhưng mà, đời không như là mơ.\n";
+
 #[derive(Deserialize)]
 struct How {
     #[serde(default)]
@@ -940,7 +956,7 @@ struct How {
 async fn voice(State(s): State<Srv>, Path(id): Path<String>, Query(how): Query<How>, req: Request) -> Answer<Response> {
     let f = slow(&s, move |s| {
         let v = s.studio.voice.voices().into_iter().find(|v| v.id == id).context("there is no such voice")?;
-        let words = if acting::is_mood(&how.mood) { format!("({}) Nobody ^ever came back from the house on the hill.\n", how.mood) } else { TASTE.into() };
+        let words = if speaks(&v, "vi") { TASTE_VI.into() } else if acting::is_mood(&how.mood) { format!("({}) Nobody ^ever came back from the house on the hill.\n", how.mood) } else { TASTE.into() };
         let sc = script::parse(&format!("title: t\n---\n== paper\n{words}"))?;
         s.studio.narrator().taste(&v.id, 1.1, &sc.scenes[0].lines)
     });

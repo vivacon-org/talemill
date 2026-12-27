@@ -59,7 +59,14 @@ impl Publisher<'_> {
             t += &format!("\nMusic:\n{}\n", credits.join("\n"));
         }
         let real = b.scenes.iter().any(|s| s.bg == "photo");
-        t += if real {
+        let own = s.get("pictures") == studio_domain::album::OWN;
+        if own && !s.get("credit").is_empty() {
+            t += &format!("\n{}: {}", if s.get("language") == "vi" { "Tranh" } else { "Pictures" }, s.get("credit"));
+        }
+        // the licence of the voices wants everybody to know that nobody speaks here
+        t += if own {
+            if s.get("language") == "vi" { "\nGiọng đọc trong video là giọng máy tính." } else { "\nThe narration is a computer voice." }
+        } else if real {
             "\nThe narration is a computer voice. The pictures are real and free to use."
         } else if studio_domain::shots::is_painted(&b.style) {
             "\nThe voices are computer voices. The pictures are painted by an AI model, and the animation is made with code."

@@ -2898,6 +2898,7 @@ dependencies = [
  "toml_edit",
  "ureq",
  "voice-kokoro",
+ "voice-supertonic",
  "writer-claude",
  "writer-ollama",
  "writer-server",
@@ -2924,6 +2925,7 @@ dependencies = [
  "serde_json",
  "studio-domain",
  "toml",
+ "unicode-normalization",
 ]
 
 [[package]]
@@ -3551,6 +3553,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "voice-supertonic"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "ort",
+ "serde_json",
+ "studio-domain",
+ "studio-onnx",
+ "unicode-normalization",
+]
+
+[[package]]
 name = "wasi"
 version = "0.11.1+wasi-snapshot-preview1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4107,6 +4121,7 @@ name = "writer-claude"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "base64 0.22.1",
  "serde_json",
  "studio-domain",
 ]
@@ -4116,6 +4131,7 @@ name = "writer-ollama"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "base64 0.22.1",
  "log",
  "serde_json",
  "studio-domain",
@@ -4127,6 +4143,7 @@ name = "writer-server"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "base64 0.22.1",
  "log",
  "serde_json",
  "studio-domain",
