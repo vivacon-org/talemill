@@ -4,6 +4,7 @@
 use crate::claims;
 use crate::wording::strip_stars;
 use std::collections::BTreeMap;
+use studio_domain::earning::bare;
 use studio_domain::kind::Kind;
 use studio_domain::play::{count, plain_text, speakers};
 use studio_domain::stage::unsupported;
@@ -24,6 +25,7 @@ pub enum Sort {
     WornOut,
     SameStart,
     Bookish,
+    Bare,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -70,6 +72,10 @@ pub fn find(text: &str, facts: &str, kind: &Kind) -> Vec<Fault> {
         if !head.lines().any(|l| l.starts_with(k)) {
             out.push(fault(Sort::Header, 0.6, format!("the header has no {k}")));
         }
+    }
+    let sentences: Vec<String> = claims::sentences(text).into_iter().filter(|s| bare(s)).collect();
+    if !sentences.is_empty() {
+        out.push(Fault { sentences, ..fault(Sort::Bare, 3.0, "everybody in this video wears clothes, all the time; say something else here") });
     }
     if kind.play != "story" {
         of_play(&mut out, text, head, facts, kind);
@@ -275,7 +281,7 @@ pub fn small(faults: &[Fault], text: &str, kind: &Kind) -> bool {
         && faults.iter().all(|f| match f.sort {
             Sort::Short | Sort::Long => f.cost < 3.5,
             Sort::Hook | Sort::LongSentence | Sort::Places | Sort::Header => true,
-            Sort::Invented => !f.sentences.is_empty(),
+            Sort::Invented | Sort::Bare => !f.sentences.is_empty(),
             _ => false,
         })
 }

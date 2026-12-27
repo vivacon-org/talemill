@@ -27,8 +27,8 @@ pub fn Alike(channel: String) -> impl IntoView {
         let bad = v.habits.iter().filter(|h| !h.ok).count();
         let short = match bad {
             0 => "no habits that somebody would notice".to_string(),
-            1 => "1 habit to change".to_string(),
-            n => format!("{n} habits to change"),
+            1 => "1 thing comes again and again".to_string(),
+            n => format!("{n} things come again and again"),
         };
         view! {
             <details class="panel alike">

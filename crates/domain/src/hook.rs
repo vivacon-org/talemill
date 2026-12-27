@@ -51,7 +51,7 @@ pub fn holds(sentences: &[String]) -> bool {
 }
 
 /// Death sells no ads, and a title that shouts it is hidden from many people.
-const NOT_IN_TITLES: &[&str] = &["dead", "die", "dies", "died", "death", "deaths", "kill", "kills", "killed", "killing", "murder", "murdered", "corpse", "corpses", "blood", "bloody", "suicide", "massacre"];
+const NOT_IN_TITLES: &[&str] = &["dead", "die", "dies", "died", "death", "deaths", "kill", "kills", "killed", "killing", "murder", "murdered", "corpse", "corpses", "blood", "bloody", "suicide", "massacre", "naked", "nude"];
 
 /// A title and the words of the thumbnail that belongs to it: "WE LOST|TO BIRDS".
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -104,12 +104,17 @@ pub fn from(kind: &Kind) -> &'static str {
 
 /// What the writer hears about the beginning of a video.
 pub fn ask(kind: &Kind) -> String {
+    let opens = kind.opens();
     if kind.calm {
-        return "HOW THIS ONE BEGINS: calmly, without a hook. This takes the place of everything above about a hook and about the first sentence. Begin where the story begins: the place, the time, the person, and then one thing after the other, in the order in which it happened. No question to the viewer, no promise, and nothing from later in the story.\n".into();
+        let own = if opens.is_empty() { String::new() } else { format!("Sentence 1 still starts with \"{opens}\", because every video of this kind does.\n") };
+        return format!("HOW THIS ONE BEGINS: calmly, without a hook. This takes the place of everything above about a hook and about the first sentence. Begin where the story begins: the place, the time, the person, and then one thing after the other, in the order in which it happened. No question to the viewer, no promise, and nothing from later in the story.\n{own}");
     }
     let mut t = format!(
         "THE HOOK. Nine of ten people decide in the first {SECONDS:.0} seconds whether they stay. That is the first {WORDS} words, and every one of them must earn its place:\n- Sentence 1 throws us into the most dangerous or the strangest moment of the whole story, as if it happened right now. At most 12 words, no greeting, no background.\n- Sentence 2 says what is at stake: what somebody loses if this goes wrong, or how little time, money or luck is left.\n"
     );
+    if !opens.is_empty() {
+        t += &format!("- Sentence 1 starts with \"{opens}\", because every video of this kind does: we wake up in the middle of that moment.\n");
+    }
     if kind.words.1 > 110 {
         t += "- Sentence 3 opens a question that only the end of the video answers. Do not answer it before.\n- Only then go back and tell how it came to this.\n";
     }
@@ -182,5 +187,7 @@ mod tests {
         let calm = ask(&k.clone().calm(true));
         assert!(calm.contains("without a hook") && !calm.contains("THE HOOK"));
         assert!(ask_title(from(&k)).contains("survival and urgency"));
+        let you = Kind { id: "you-are-there".into(), ..Default::default() };
+        assert!([you.clone(), you.calm(true)].iter().all(|k| ask(k).contains("starts with \"You wake up\"")) && !ask(&k).contains("wake up"));
     }
 }

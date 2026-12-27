@@ -1,6 +1,7 @@
 //! Kinds of video: what happens on the screen, not how it is drawn. A kind is a
 //! small file (packs/kinds/*.toml) with the rules for the writer; "play" names
 //! the way it is staged (see play.rs), so most new kinds need no code.
+use crate::review::plain;
 use crate::truth::{FICTION, FUN, Truth};
 use serde::{Deserialize, Serialize};
 
@@ -108,5 +109,33 @@ impl Kind {
     /// No writer is needed: code works out what happens and tells it.
     pub fn computed(&self) -> bool {
         self.facts == "computed"
+    }
+    /// The words with which every video of this kind begins: people know it by them, so no hook
+    /// takes them away, and they are no habit. "" = every beginning is fine.
+    pub fn opens(&self) -> &'static str {
+        if self.id == "you-are-there" { "You wake up" } else { "" }
+    }
+    /// Does this first sentence belong to this kind?
+    pub fn begins(&self, first: &str) -> bool {
+        plain(first).starts_with(&plain(self.opens()))
+    }
+    /// Is it open how a video begins, and how it ends? In a talk, a chat or a quiz the form says it.
+    pub fn free(&self) -> (bool, bool) {
+        let told = self.play == "story" && !self.computed();
+        (told && self.opens().is_empty(), told)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_kind_keeps_its_own_beginning() {
+        let (story, you) = (Kind::default(), Kind { id: "you-are-there".into(), ..Default::default() });
+        assert!(story.begins("A man runs.") && you.begins("You wake up as a baker.") && you.begins("\"You wake up.\""));
+        assert!(!you.begins("Ancient Egyptians judged dough by hand.") && !you.begins(""));
+        let talk = Kind { play: "talk".into(), ..Default::default() };
+        assert_eq!((story.free(), you.free(), talk.free()), ((true, true), (false, true), (false, false)));
     }
 }

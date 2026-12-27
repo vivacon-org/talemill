@@ -1,5 +1,7 @@
 //! Small tools for the texts of a writer: cleaning, cutting, comparing.
+use crate::claims;
 use std::collections::BTreeSet;
+use studio_domain::earning::bare;
 
 /// The words that matter, cut short: "photos" and "photography" are the same here.
 pub(crate) fn stems(t: &str) -> BTreeSet<String> {
@@ -28,6 +30,37 @@ pub(crate) fn clean_name(l: &str) -> String {
 
 pub(crate) fn strip_stars(t: &str) -> String {
     t.split('*').enumerate().filter(|(i, _)| i % 2 == 0).map(|x| x.1).collect::<Vec<_>>().join(" ")
+}
+
+/// The story without the sentences in which somebody has no clothes on, and how many went. The writer was
+/// asked for others; this is for the case that it did not listen, or that a check brought them back.
+pub(crate) fn dressed(text: &str) -> (String, usize) {
+    let mut gone = 0;
+    let mut line = |l: &str| {
+        if !bare(l) || l.starts_with('[') {
+            return l.to_string();
+        }
+        // "*SHOWN* spoken"
+        let part = |(i, p): (usize, &str)| {
+            let shown = i % 2 == 1;
+            let all = if shown { vec![p.to_string()] } else { claims::sentences(p) };
+            let n = all.len();
+            let good: Vec<String> = all.into_iter().filter(|s| !bare(s)).collect();
+            gone += n - good.len();
+            if shown { good.iter().map(|s| format!("*{s}*")).collect() } else { good.join(" ") }
+        };
+        l.split('*').enumerate().map(part).filter(|p| !p.is_empty()).collect::<Vec<_>>().join(" ")
+    };
+    let Some((head, body)) = text.split_once("\n---") else { return (text.to_string(), 0) };
+    let scene = |s: &str| {
+        let lines: Vec<String> = s.lines().map(&mut line).collect();
+        // a scene without words is no scene
+        let spoken = lines.iter().any(|l| !l.starts_with('[') && l.split('*').step_by(2).any(|p| !p.trim().is_empty()));
+        spoken.then(|| lines.join("\n"))
+    };
+    let body = body.split("\n\n").filter_map(scene).collect::<Vec<_>>().join("\n\n");
+    let head = head.lines().map(|l| l.strip_prefix("about:").map_or(l.to_string(), |a| format!("about: {}", claims::sentences(a).into_iter().filter(|s| !bare(s)).collect::<Vec<_>>().join(" ")))).collect::<Vec<_>>();
+    (format!("{}\n---\n{}", head.join("\n"), body.trim_start_matches('\n')), gone)
 }
 
 /// "to dance all alone dance all alone" -> once. Three words or more: "again and again" and
@@ -107,6 +140,14 @@ mod tests {
     fn nothing_is_said_twice_in_a_row() {
         assert_eq!(once_said("She starts to dance all alone dance all alone without music.\nAgain and again and again."), "She starts to dance all alone without music.\nAgain and again and again.");
         assert_eq!(once_said("*DANCE ALL ALONE* dance all alone. He ran."), "*DANCE ALL ALONE* dance all alone. He ran.");
+    }
+
+    #[test]
+    fn nobody_is_without_clothes() {
+        let t = "title: X\nabout: One day in a chimney. You are naked.\n---\n[city] you\nYou wake up as a sweep. It is 5 a.m.\n\n[living] you\n*STARK NAKED* You strip off your clothes.\n\n[living] you\n*9 BY 9* The flue is narrow. Naked, you climb it. You push the brush.\n";
+        assert_eq!(dressed(t), ("title: X\nabout: One day in a chimney.\n---\n[city] you\nYou wake up as a sweep. It is 5 a.m.\n\n[living] you\n*9 BY 9* The flue is narrow. You push the brush.".into(), 3));
+        let good = "title: X\n---\n[city] you\nYou wake up. *SOOT* It is black.\n\n[lab] you\nYou see it with the naked eye.";
+        assert_eq!(dressed(good), (good.into(), 0));
     }
 
     #[test]

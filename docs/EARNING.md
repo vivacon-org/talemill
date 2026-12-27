@@ -105,11 +105,13 @@ Read on 26 December 2026. YouTube judges the channel as a whole, not one video.
 What the studio does about it:
 
 - **It looks.** *Do your videos look alike?* on the page of a channel, or `studio variety`,
-  compares the last ten videos: kind, way of telling, first and last sentence, look, music,
-  camera, first place, repeated words. 100 points: nothing comes again and again. The points
-  are our own rule of thumb. YouTube has no such number.
+  compares the last ten videos: way of telling, first and last sentence, look, music, camera,
+  first place, repeated words. 100 points: nothing comes again and again. The points are our
+  own rule of thumb. YouTube has no such number. What belongs to the form of a channel does not
+  count: that all its videos are of one kind, or that "You are there" begins with "You wake up".
 - **It changes.** Every new video gets what the channel used least lately: one of 12 ways of
   telling, a way to begin and to end, one of 4 cameras, music, and quiet sounds of the place.
+  In a talk, a chat, a quiz or with real pictures the form says how it begins and ends.
   The looks take turns if you choose *Other looks* in the settings of the channel.
 - **What it cannot do:** have an opinion. Read the story, change what you would say in another
   way, and publish fewer and better videos. Ten a day look like a factory, however different.

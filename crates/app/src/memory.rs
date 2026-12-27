@@ -13,18 +13,20 @@ impl Studio {
     /// videos, and a teaser that shows a part of one, repeat them on purpose and do not count.
     pub fn prints(&self, channel: &Channel, but: &str) -> Vec<Print> {
         let others = self.scripts(&channel.id).into_iter().filter(|s| s.0 != but).map(|s| s.1);
-        others.filter(|s| s.scenes.iter().all(|x| x.include.is_empty()) && !is_teaser(s)).map(|s| Print::of(&s, channel)).collect()
+        others.filter(|s| s.scenes.iter().all(|x| x.include.is_empty()) && !is_teaser(s)).map(|s| Print::of(&s, channel).chosen(&self.kind_of(&s))).collect()
     }
 
     /// Would somebody who sees the last videos one after the other see a pattern?
     pub fn variety(&self, channel: &Channel) -> Variety {
         let mut v = look(&self.prints(channel, ""));
-        let tunes = self.sounds.tunes();
         for h in v.habits.iter_mut() {
-            // "baltic-levity" -> "Baltic Levity"
-            if let Some(t) = tunes.iter().find(|t| h.what == "Music" && t.id == h.value) {
-                h.value = t.title.clone();
-            }
+            // "baltic-levity" -> "Baltic Levity", "painted-anime" -> "Anime film"
+            let name = match h.what.as_str() {
+                "Music" => self.sounds.tunes().into_iter().find(|t| t.id == h.value).map(|t| t.title),
+                "Look" => self.styles().into_iter().find(|s| s.id == h.value).map(|s| s.name),
+                _ => None,
+            };
+            h.value = name.unwrap_or(std::mem::take(&mut h.value));
         }
         v
     }

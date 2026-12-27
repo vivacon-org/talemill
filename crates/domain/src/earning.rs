@@ -53,6 +53,19 @@ pub fn unkind(text: &str) -> Option<String> {
     })
 }
 
+/// Somebody has no clothes on. An old article may say so, but no video of the studio tells or shows it.
+pub fn bare(text: &str) -> bool {
+    const ALONE: &[&str] = &["nude", "nudes", "nudity", "undress", "undressed", "undresses", "undressing", "unclothed", "topless"];
+    const CLOTHES: &[&str] = &["clothes", "clothing", "garments"];
+    const OFF: &[&str] = &["strip", "strips", "stripped", "stripping", "take", "takes", "took", "taking", "pull", "pulls", "pulled"];
+    let w = plain(text);
+    let has = |l: &[&str]| w.iter().any(|x| l.contains(&x.as_str()));
+    // what the naked eye sees, and an animal with a strange name
+    let naked = w.iter().enumerate().any(|(i, x)| x == "naked" && !w.get(i + 1).is_some_and(|n| ["eye", "eyes", "mole"].contains(&n.as_str())));
+    let none = w.windows(2).any(|x| ["no", "without"].contains(&x[0].as_str()) && CLOTHES.contains(&x[1].as_str()));
+    naked || none || has(ALONE) || (has(CLOTHES) && has(OFF) && has(&["off", "strip", "strips", "stripped", "stripping"]))
+}
+
 /// Words that claim research where there is none.
 pub fn claims(text: &str) -> Vec<String> {
     const C: &[&str] = &["study", "studies", "scientists", "researchers", "research", "percent", "statistics", "proven", "survey", "experts", "statistically", "scientifically"];
@@ -177,6 +190,15 @@ mod tests {
         assert!(unkind("Women are stupid.").is_some());
         assert!(unkind("He packs two shirts. That plan is stupid.").is_none());
         assert_eq!(claims("Studies say 90% of men forget."), ["percent", "studies"]);
+    }
+    #[test]
+    fn everybody_is_dressed() {
+        for yes in ["Stark naked, you climb the narrow flues.", "You strip off your clothes in front of the fireplace.", "He took his clothes off.", "They worked without clothes.", "STARK NAKED", "The model is nude."] {
+            assert!(bare(yes), "{yes}");
+        }
+        for no in ["You see it with the naked eye.", "The naked mole rat feels no pain.", "A strip of land.", "You take the clothes to the river.", "The train takes off.", "Your clothes are wet.", ""] {
+            assert!(!bare(no), "{no}");
+        }
     }
     #[test]
     fn says_what_is_wrong_first() {

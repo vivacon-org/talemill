@@ -177,7 +177,7 @@ impl Studio {
         let kind = self.kind_of(&e.script);
         let mut out = earning(&e.script, seconds, &kind, &others, &e.channel);
         // what somebody notices who sees the last videos one after the other
-        let shared = if is_teaser(&e.script) { vec![] } else { beside(&Print::of(&e.script, &e.channel), &self.prints(&e.channel, &e.slug)) };
+        let shared = if is_teaser(&e.script) { vec![] } else { beside(&Print::of(&e.script, &e.channel).chosen(&kind), &self.prints(&e.channel, &e.slug)) };
         const PATTERN: &str = "YouTube looks at the whole channel: does it feel repetitive after several videos in a row? Its spam policy names \"the exact same background music\" as a sign of mass production.";
         out.extend(shared.into_iter().map(|(ok, text)| Note { ok, text, why: PATTERN.into() }));
         out.sort_by_key(|n| n.ok);

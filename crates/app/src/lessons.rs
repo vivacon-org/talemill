@@ -77,7 +77,7 @@ fn advice(s: Sort, kind: &Kind) -> Option<String> {
         Sort::Bookish if kind.invented() => "There were difficult words. Use the words of a talk with a friend.".into(),
         Sort::Bookish => "There were difficult words copied from the FACTS. Use the words of a talk with a friend.".into(),
         // code or the staging corrects these
-        Sort::Header | Sort::Places | Sort::Play => return None,
+        Sort::Header | Sort::Places | Sort::Play | Sort::Bare => return None,
     })
 }
 

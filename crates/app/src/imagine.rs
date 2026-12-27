@@ -3,6 +3,7 @@
 use crate::{Episode, Studio};
 use anyhow::{Context, Result, ensure};
 use std::collections::BTreeMap;
+use studio_domain::earning::bare;
 use studio_domain::script::{Args, Script};
 use studio_domain::shots::{Shot, Size, order};
 use studio_domain::storyboard::Storyboard;
@@ -36,7 +37,8 @@ fn read(line: &str) -> Option<(usize, &'static str, String)> {
     let mut f = line.splitn(3, '|').map(|x| x.trim().trim_matches(['*', '"', '.']));
     let (n, size, see) = (f.next()?.parse().ok()?, size(f.next()?)?, f.next()?);
     let see = see.trim().trim_end_matches('.').to_string();
-    (4..=45).contains(&see.split_whitespace().count()).then_some((n, size, see))
+    // a picture that nobody may paint keeps the words of the stage
+    ((4..=45).contains(&see.split_whitespace().count()) && !bare(&see)).then_some((n, size, see))
 }
 
 fn question(b: &Storyboard, shots: &[&Shot], from: usize) -> String {
@@ -82,7 +84,7 @@ mod tests {
     fn a_line_is_read_or_left_out() {
         assert_eq!(read("3 | Close | \"The rower looks at the black waves.\""), Some((3, "close", "The rower looks at the black waves".into())));
         assert_eq!(read("**4** | wide | a white lighthouse on a rock | far away").map(|x| x.2), Some("a white lighthouse on a rock | far away".into()));
-        for bad in ["number | size | picture", "3 | huge | the rower looks at the sea", "3 | wide | a boat", "Here are the pictures:"] {
+        for bad in ["number | size | picture", "3 | huge | the rower looks at the sea", "3 | wide | a boat", "3 | wide | the naked boy climbs up the chimney", "Here are the pictures:"] {
             assert_eq!(read(bad), None, "{bad}");
         }
     }

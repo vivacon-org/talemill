@@ -3,7 +3,7 @@
 use crate::audience::Audience;
 use crate::faults::{self, Fault};
 use crate::research::Facts;
-use crate::wording::{about, clip, once_said, tidy, unusable};
+use crate::wording::{about, clip, dressed, once_said, tidy, unusable};
 use crate::editor::Place;
 use crate::{Studio, claims, editor, lessons};
 use anyhow::{Context, Result, bail, ensure};
@@ -89,7 +89,15 @@ impl Studio {
         // after the check: what it put in must fit, and nothing may destroy a good beginning
         desk.edit(&mut d, &drafted)?;
         desk.pitch(&mut d)?;
-        d.text = desk.recipe.dress(&desk.finished(&once_said(&d.text))?);
+        d.text = once_said(&d.text);
+        if matches!(b.kind.play.as_str(), "story" | "photos") {
+            let (text, gone) = dressed(&d.text);
+            if gone > 0 {
+                d.text = text;
+                d.warnings.push(format!("I left out {gone} {} in which somebody has no clothes on.", if gone == 1 { "sentence" } else { "sentences" }));
+            }
+        }
+        d.text = desk.recipe.dress(&desk.finished(&d.text)?);
         Ok(d)
     }
 }

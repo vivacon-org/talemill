@@ -51,6 +51,9 @@ pub const ENDINGS: [Way; 5] = [
     ("quiet", "a quiet sentence", "one quiet sentence without a joke"),
 ];
 
+/// What is left when nothing stands out. Nobody notices such a sentence, so it is no habit.
+const PLAIN: [&str; 2] = ["statement", "quiet"];
+
 /// How the camera is led. "lively" is what the studio always did.
 pub const HANDS: [Way; 4] = [
     ("lively", "Lively", "hard close-ups between calm moments"),
@@ -142,6 +145,15 @@ impl Print {
             words,
         }
     }
+
+    /// Only what somebody chose: what the way of telling itself demands ("You wake up ...") is its
+    /// form and no habit.
+    pub fn chosen(mut self, kind: &Kind) -> Self {
+        let (opening, ending) = kind.free();
+        self.opening = if opening { self.opening } else { "" };
+        self.ending = if ending { self.ending } else { "" };
+        self
+    }
 }
 
 /// Something that comes again and again in a channel.
@@ -177,7 +189,8 @@ fn most<'a>(v: impl Iterator<Item = &'a str>) -> (String, usize, usize) {
     best.map_or((String::new(), 0, 0), |(k, x)| (x.to_string(), k, all.len()))
 }
 
-/// Looks at the last videos of a channel, the newest first.
+/// Looks at the last videos of a channel, the newest first. That all are of one kind is no habit: every
+/// way of telling has one channel. What can change inside of it is what counts.
 pub fn look(all: &[Print]) -> Variety {
     let all = &all[..all.len().min(LAST)];
     let mut out = Variety { videos: all.len(), ..Default::default() };
@@ -186,24 +199,28 @@ pub fn look(all: &[Print]) -> Variety {
     }
     let named = |l: &[Way], id: &str| way(l, id).map_or(id.to_string(), |w| w.1.to_string());
     // (what, most frequent, weight, the part of the videos that may share it, advice)
-    let rows: [(&str, (String, usize, usize), f32, f32, &str); 8] = [
+    let rows: [(&str, (String, usize, usize), f32, f32, &str); 7] = [
         ("Way of telling", most(all.iter().map(|p| p.shape.as_str())), 3.0, 0.34, "Let the writer choose: every new video gets another shape by itself."),
-        ("First sentence", most(all.iter().map(|p| p.opening)), 2.0, 0.5, "Change the first sentence of some of them on the page Story."),
-        ("Last sentence", most(all.iter().map(|p| p.ending)), 1.5, 0.5, "End some of them in another way on the page Story."),
-        ("Music", most(all.iter().map(|p| p.music.as_str())), 2.5, 0.15, "Choose other music on the page Sound."),
+        ("First sentence", most(all.iter().map(|p| p.opening)), 2.0, 0.5, "New videos change it by themselves. In a finished one you can change it on the page Story."),
+        ("Last sentence", most(all.iter().map(|p| p.ending)), 1.5, 0.5, "New videos change it by themselves. In a finished one you can change it on the page Story."),
+        ("Music", most(all.iter().map(|p| p.music.as_str())), 2.5, 0.15, "New videos change it by themselves. For a finished one, choose other music on the page Sound."),
         ("Look", most(all.iter().map(|p| p.style.as_str())), 2.0, 0.7, "Give the channel a second and a third look (Channel settings, \"Other looks\"); they take turns."),
-        ("Kind of video", most(all.iter().map(|p| p.kind.as_str())), 1.5, 0.7, "Make another kind now and then: How it works, Countdown, You are there."),
         ("Camera", most(all.iter().map(|p| p.hand.as_str())), 1.0, 0.6, "New videos change it by themselves."),
         ("First place", most(all.iter().map(|p| p.place.as_str())), 0.5, 0.5, "Begin some of them in another place."),
     ];
     let (mut sum, mut weights) = (0.0, 0.0);
     for (what, (value, times, of), weight, share, advice) in rows {
         if of < 3 {
+            if what == "Way of telling" && all.iter().any(|p| !p.words.is_empty()) {
+                let value = if of == 0 { "not written down in these videos; new ones do it".into() } else { format!("known of {of} of these videos so far; new ones write it down") };
+                out.habits.push(Habit { what: what.into(), value, of: all.len(), ok: true, ..Default::default() });
+            }
             continue;
         }
         // once is no habit
         let same = (times - 1) as f32 / (of - 1) as f32;
-        let ok = times <= 1 || times as f32 <= (share * of as f32).max(1.0) || (times == 2 && share > 0.2);
+        let plain = matches!(what, "First sentence" | "Last sentence") && PLAIN.contains(&value.as_str());
+        let ok = plain || times <= 1 || times as f32 <= (share * of as f32).max(1.0) || (times == 2 && share > 0.2);
         // everything that is allowed is no reason for fewer points
         sum += weight * if ok { 1.0 } else { 1.0 - same };
         weights += weight;
@@ -249,7 +266,7 @@ pub fn beside(this: &Print, before: &[Print]) -> Vec<(bool, String)> {
     }
     let near = &last[..last.len().min(4)];
     for (what, mine, theirs, names) in [("begin", this.opening, near.iter().filter(|o| o.opening == this.opening).count(), &OPENINGS), ("end", this.ending, near.iter().filter(|o| o.ending == this.ending).count(), &ENDINGS)] {
-        if let Some(w) = way(names, mine).filter(|_| theirs >= 3) {
+        if let Some(w) = way(names, mine).filter(|w| theirs >= 3 && !PLAIN.contains(&w.0)) {
             out.push((false, format!("{theirs} of the last {} videos {what} in the same way as this one: {}.", near.len(), w.1)));
         }
     }
@@ -294,11 +311,11 @@ pub fn next(before: &[Print], channel: &Channel, kind: &Kind, tunes: &[String], 
     let fits: Vec<Way> = kind.shapes.iter().filter_map(|s| way(&SHAPES, s)).collect();
     let looks: Vec<String> = std::iter::once(&channel.style).chain(&channel.looks).filter(|s| !s.is_empty()).cloned().collect();
     let good: Vec<Way> = OPENINGS.iter().filter(|w| !w.2.is_empty()).copied().collect();
-    let told = !fits.is_empty();
+    let (opening, ending) = kind.free();
     Recipe {
         shapes: rested(&fits, &used(|p| &p.shape), seed, |w| w.0).into_iter().take(4).collect(),
-        openings: if told { rested(&good, &used(|p| p.opening), seed, |w| w.0).into_iter().take(2).collect() } else { vec![] },
-        endings: if told { rested(&ENDINGS, &used(|p| p.ending), seed, |w| w.0).into_iter().take(2).collect() } else { vec![] },
+        openings: if opening { rested(&good, &used(|p| p.opening), seed, |w| w.0).into_iter().take(2).collect() } else { vec![] },
+        endings: if ending { rested(&ENDINGS, &used(|p| p.ending), seed, |w| w.0).into_iter().take(2).collect() } else { vec![] },
         hand: rested(&HANDS, &used(|p| &p.hand), seed, |w| w.0).first().map_or(String::new(), |w| w.0.into()),
         style: if looks.len() > 1 { rested(&looks, &used(|p| &p.style), seed, |s| s).swap_remove(0) } else { String::new() },
         music: rested(tunes, &used(|p| &p.music), seed, |s| s).into_iter().next().unwrap_or_default(),
@@ -311,16 +328,20 @@ impl Recipe {
     /// What the writer hears. "opens": it may choose the first sentence itself.
     pub fn ask(&self, opens: bool) -> String {
         let mut t = String::new();
-        if self.shapes.is_empty() {
+        let opens = opens && !self.openings.is_empty();
+        if self.shapes.is_empty() && !opens && self.endings.is_empty() {
             return t;
         }
         let ways = |l: &[Way]| l.iter().map(|w| w.2).collect::<Vec<_>>().join("; or ");
         let what = if self.invented { "this story" } else { "the FACTS" };
-        let _ = writeln!(t, "\nHOW TO TELL THIS ONE. It must not look like the last videos of the channel.\n- Choose the ONE shape that fits {what} best, and add its name to the header as a line of its own, like this: shape: {}", self.shapes[0].0);
+        let _ = writeln!(t, "\nHOW TO TELL THIS ONE. It must not look like the last videos of the channel.");
+        if let Some(w) = self.shapes.first() {
+            let _ = writeln!(t, "- Choose the ONE shape that fits {what} best, and add its name to the header as a line of its own, like this: shape: {}", w.0);
+        }
         for w in &self.shapes {
             let _ = writeln!(t, "  {}: {}.", w.0, w.2);
         }
-        if opens && !self.openings.is_empty() {
+        if opens {
             let _ = writeln!(t, "- The first sentence is {}.", ways(&self.openings));
             if !self.said.is_empty() {
                 let _ = writeln!(t, "  The last videos began with these sentences; begin in another way: {}", self.said.iter().map(|s| format!("\"{s}\"")).collect::<Vec<_>>().join(" "));
@@ -378,6 +399,27 @@ mod tests {
         let v = look(&mixed);
         assert!(v.score > 95.0, "{v:?}");
         assert_eq!(look(&mixed[..2]).score, 0.0, "two videos have no habits");
+    }
+
+    #[test]
+    fn the_form_of_a_channel_is_no_habit() {
+        let you = Kind { id: "you-are-there".into(), ..Default::default() };
+        let days: Vec<Print> = (0..4).map(|i| told(&format!("Day {i}"), &format!("tune{i}"), SHAPES[i].0, &format!("You wake up as job{i}. The boss{i} never found the key{i} again."))).collect();
+        let bad = |v: &[Print]| look(v).habits.into_iter().filter(|h| !h.ok).map(|h| h.what).collect::<Vec<_>>();
+        assert_eq!(bad(&days), ["First sentence", "Look", "Camera", "First place"], "as if it were a told story");
+        let own: Vec<Print> = days.into_iter().map(|p| p.chosen(&you)).collect();
+        let v = look(&own);
+        assert_eq!(bad(&own), ["Look", "Camera", "First place"], "{v:?}");
+        assert!(v.habits.iter().any(|h| h.what == "Last sentence" && h.times == 4 && h.ok), "a quiet sentence is what is left when nothing stands out: {v:?}");
+        // the ends that somebody notices still count, and the next video gets another one
+        let jokes: Vec<Print> = own.iter().map(|p| Print { ending: "punch", ..p.clone() }).collect();
+        assert!(bad(&jokes).contains(&"Last sentence".to_string()));
+        let r = next(&jokes, &Channel::default(), &you, &[], 3);
+        assert!(r.openings.is_empty() && r.endings.len() == 2 && r.endings.iter().all(|w| w.0 != "punch"));
+        let ask = r.ask(true);
+        assert!(ask.contains("The last sentence is") && !ask.contains("shape") && !ask.contains("The first sentence"), "{ask}");
+        let talk = Kind { play: "talk".into(), ..Default::default() };
+        assert_eq!(next(&jokes, &Channel::default(), &talk, &[], 3).ask(true), "");
     }
 
     #[test]

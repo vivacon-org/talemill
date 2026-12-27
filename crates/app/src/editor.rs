@@ -53,6 +53,7 @@ impl Wanted {
         }
         // nothing in the first ten seconds holds anybody; a few words are no story yet
         first |= kind.play == "story" && !kind.calm && now.len() > 3 && !holds(&now);
+        first |= now.first().is_some_and(|s| !kind.begins(s));
         // the first sentence is chosen, not corrected
         first |= opening && sentences.remove(&0).is_some();
         (!sentences.is_empty() || ending || (first && opening)).then_some(Self { sentences, opening, ending, kind: kind.clone() })
@@ -73,8 +74,9 @@ impl Wanted {
         }
         if self.opening {
             let next = listed.sentences.get(1).map_or("", |s| s);
+            let own = Some(self.kind.opens()).filter(|o| !o.is_empty()).map_or(String::new(), |o| format!(" Every one of them starts with \"{o}\"."));
             let (or, only) = if self.kind.fun() { ("or something that cannot be, said as if it were normal", "what happens in this story") } else { ("or something true that sounds impossible", "what the FACTS say") };
-            o += &format!("The beginning: people decide in one second whether they stay. Write {OPENINGS} other first sentences with at most 12 words: the most dangerous or the strangest moment of this story said at once, as if it happened right now, {or}. Only {only}, and not with \"he\", \"she\" or \"they\": nobody knows yet who that is. The next sentence is \"{next}\": do not say the same. Then choose like a viewer who wants to scroll on: which one stops you, the old one (0) or one of the new ones?\n\n");
+            o += &format!("The beginning: people decide in one second whether they stay. Write {OPENINGS} other first sentences with at most 12 words.{own} They say the most dangerous or the strangest moment of this story at once, as if it happened right now, {or}. Only {only}, and not with \"he\", \"she\" or \"they\": nobody knows yet who that is. The next sentence is \"{next}\": do not say the same. Then choose like a viewer who wants to scroll on: which one stops you, the old one (0) or one of the new ones?\n\n");
             form += &format!("{}BEST | the number, 0 to {OPENINGS}\n", "OPEN |\n".repeat(OPENINGS));
         }
         if self.ending {
@@ -93,11 +95,14 @@ impl Wanted {
                 out.push(Change { old: all[i].clone(), new, place: Place::Instead });
             }
         }
-        if let (true, Some(old), Some(new)) = (self.opening, all.first(), best_opening(answer, facts, &self.kind))
+        if let (true, Some(old)) = (self.opening, all.first())
+            && let Some(new) = best_opening(answer, old, facts, &self.kind)
             && !all.contains(&new)
         {
             // the second sentence may need what the old first one says: "She did not stop."
-            let place = if about(old, &new) < 0.5 { Place::Before } else { Place::Instead };
+            // But nobody wakes up twice.
+            let twice = !self.kind.opens().is_empty() && self.kind.begins(old);
+            let place = if about(old, &new) < 0.5 && !twice { Place::Before } else { Place::Instead };
             out.push(Change { old: old.clone(), new, place });
         }
         if let (true, Some(old), Some(new)) = (self.ending, all.last(), lines(answer, "END").into_iter().next())
@@ -168,10 +173,14 @@ fn fits(s: &str) -> bool {
     (3..=LONGEST).contains(&s.split_whitespace().count()) && s.ends_with(['.', '!', '?']) && claims::sentences(&format!("---\n{s}")).len() == 1
 }
 
-fn best_opening(answer: &str, facts: &str, kind: &Kind) -> Option<String> {
-    let n: usize = lines(answer, "BEST").first()?.split(|c: char| !c.is_ascii_digit()).find(|p| !p.is_empty())?.parse().ok()?;
-    let new = lines(answer, "OPEN").into_iter().nth(n.checked_sub(1)?)?;
-    (fits(&new) && faults::unknown(&new, facts, kind).is_empty()).then_some(new)
+/// The first sentence that the editor likes best. One that does not belong to this kind of video goes
+/// in any case, for the first that does.
+fn best_opening(answer: &str, old: &str, facts: &str, kind: &Kind) -> Option<String> {
+    let n: Option<usize> = lines(answer, "BEST").first().and_then(|b| b.split(|c: char| !c.is_ascii_digit()).find(|p| !p.is_empty())?.parse().ok());
+    let good = |s: &&String| fits(s) && kind.begins(s) && faults::unknown(s, facts, kind).is_empty();
+    let all = lines(answer, "OPEN");
+    let best = n.and_then(|n| all.get(n.checked_sub(1)?)).filter(good);
+    best.or_else(|| all.iter().find(good).filter(|_| !kind.begins(old))).cloned()
 }
 
 #[cfg(test)]
@@ -208,6 +217,26 @@ mod tests {
         assert!(q.contains("- sentence 2: \"The army sent two guns and 10,000 bullets.\" is copied") && !q.contains("END"), "{q}");
         assert!(was("Birds won a war.", "A wizard won a war.").unwrap().ends_with("nothing else:\nOPEN |\nOPEN |\nOPEN |\nBEST | the number, 0 to 3\n"));
         assert!(was("proud.", "proud. The wizard was fired.").unwrap().ends_with("0 to 3\nEND |\n"), "the last joke is gone");
+    }
+
+    #[test]
+    fn a_video_of_this_kind_begins_as_all_of_them() {
+        let you = Kind { id: "you-are-there".into(), ..kind() };
+        let old = "title: X\n---\n[farm] emu\nBirds won a war. The army sent two guns and 10,000 bullets. Nobody was proud.\n";
+        let ask = |t: &str| Wanted::find(t, t, FACTS, &you, true);
+        assert!(Wanted::find(old, old, FACTS, &kind(), true).is_none() && Wanted::find(old, old, FACTS, &you, false).is_none(), "the user wrote it so");
+        let w = ask(old).unwrap();
+        assert!(w.ask("", old).contains("Every one of them starts with \"You wake up\""));
+        let first = |w: &Wanted, t: &str, a: &str| apply(t, &w.read(t, a, FACTS), FACTS, &you).lines().nth(3).unwrap().to_string();
+        let new = "OPEN | Soldiers shot at birds.\nOPEN | You wake up and birds are in your farm.\nOPEN | You wake up with two guns.\nBEST | ";
+        for (best, want) in [("3", "You wake up with two guns."), ("0", "You wake up and birds are in your farm."), ("1", "You wake up and birds are in your farm."), ("", "You wake up and birds are in your farm.")] {
+            assert_eq!(first(&w, old, &format!("{new}{best}")), format!("{want} Birds won a war. The army sent two guns and 10,000 bullets. Nobody was proud."), "{best}");
+        }
+        // one that begins well stays, or another one takes its place: nobody wakes up twice
+        let good = old.replace("Birds won a war.", "You wake up at a farm. Birds came. Birds ate. Birds won.");
+        let w = ask(&good).unwrap();
+        assert!(first(&w, &good, &format!("{new}0")).starts_with("You wake up at a farm. Birds came."));
+        assert!(first(&w, &good, &format!("{new}3")).starts_with("You wake up with two guns. Birds came."));
     }
 
     #[test]

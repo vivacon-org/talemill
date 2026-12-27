@@ -11,6 +11,10 @@ topics = [
     "You wake up 10 minutes before everybody else, every day",
 ]
 shapes = [
+    "straight",
+    "one-day",
+    "one-thing",
+    "recipe",
 ]
 rules = """
 Write the narration for one video. Answer with exactly this format and nothing else:
@@ -32,13 +36,13 @@ Rules:
 - who is one or two of: you, hero, heroine, villain, alien, genius, scientist, doctor, engineer, clerk, minister, president, general, soldier, police, agent, worker, housewife, customer, salesman, captain, farmer, baker, judge, king, queen, grandma, boss, cat, dog, rat, pigeon.
 - Scene 1 is the hook: "You wake up ..." and the impossible thing in at most 12 words, then one short sentence that makes it worse. "you" is in most scenes.
 - Everything happens to "you", in the present tense: "You wake up. Your feet do not touch the floor. The floor is 9 feet below."
-- The scenes follow one day: waking up, breakfast, the work, the danger, the evening. In every scene the impossible thing gives you one advantage and one new problem.
+- The scenes follow the shape that you choose below. Only the shape "one-day" goes from breakfast to the evening. In every scene the impossible thing gives you one advantage and one new problem.
 - Everything is made up. Give the people short, new names. If the TOPIC names a real person, or somebody from a film, a comic, a book or a game, invent somebody else with another name, another look and another story.
 - ONE thing is impossible: the power, the visitor, the mind. Say in scene 1 or 2 exactly what it can do and what it cannot do. Afterwards nothing else is magic, and nobody is saved by a power that was not mentioned before.
 - Never "it was all a dream", and never a lesson at the end.
 - Tell it dead serious, as if it were in the news: exact times, prices and numbers make it funny.
 - Do not present it as a true story: no real companies, no real disasters, no "scientists have proven".
-- End in ONE of these ways, whichever fits: a short joke that points back to scene 1, falling asleep and what waits tomorrow, or a choice that you would also have to make.
+- The last scene points back to scene 1, or you fall asleep and something waits tomorrow, or there is a choice that you would also have to make.
 - Show it. In at least every second sentence somebody does something with a thing that can be drawn: lifts a car, opens a box, eats a sandwich, writes a letter, runs away. Instead of "Things got worse" write "The bus is on the roof now".
 - Never the same place twice in a row, and never the same people in more than 5 scenes.
 - Buildings, cars and plans may break. Nobody is hurt: no blood, no wounds, no weapons that hit somebody, no death.

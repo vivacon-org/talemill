@@ -125,7 +125,12 @@ What it has no numbers for it refuses at once, with ideas that work.
 **Not every video the same.** Before the writer begins, `memory.rs` looks at the last videos of
 the channel and `variety.rs` (`domain`) makes a recipe from what was used least: way of telling,
 beginning, ending, camera, look, music. The recipe is a part of the question and lines in the
-header of the script, so it can be read and changed. No AI is asked for it.
+header of the script, so it can be read and changed. No AI is asked for it. The beginning that
+belongs to a kind (`Kind::opens`: "You wake up") stays: the hook, the editor and the check know it.
+
+**Nobody without clothes.** Old articles tell such things, also about children. `earning::bare` finds
+the sentence, the writer is asked for another one, and what is left goes (`wording::dressed`). The same
+check stands before the painter.
 
 ## Correcting in rounds
 
