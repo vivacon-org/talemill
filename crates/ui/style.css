@@ -654,3 +654,55 @@ button.second.on { background: var(--ink); color: #fff; border-color: var(--ink)
 /* two people changed the same video */
 .clash { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; background: #fff3c9; border: 2px solid var(--ink); border-radius: var(--r); padding: 11px 16px; margin: 12px 24px 0; }
 .clash p { flex: 1 1 320px; }
+
+/* ---- long lists: pages, tabs, a box to look for something ---- */
+.turn { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 16px; }
+.ideas > .turn { grid-column: 1 / -1; margin-top: 0; }
+.turn .number { min-width: 34px; height: 34px; padding: 0 8px; border-radius: 99px; font-weight: 800; font-size: 14.5px; font-variant-numeric: tabular-nums; }
+.turn .number:hover { background: var(--deep); }
+.turn .number.on { background: var(--ink); color: #fff; }
+.turn i { font-style: normal; color: var(--soft); width: 20px; text-align: center; }
+.turn small { margin-left: 10px; font-variant-numeric: tabular-nums; }
+input.look-for { width: 220px; padding: 6px 12px; }
+.told { position: absolute; left: 10px; bottom: 10px; max-width: calc(100% - 20px); padding: 2px 10px; border-radius: 99px; background: #fffe; color: var(--ink); font-size: 12px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sections { margin: 18px 0 0; border-bottom: 2px solid var(--line); padding-bottom: 8px; }
+.tools > .sections { margin: 2px 0 0; }
+.cols.one { grid-template-columns: minmax(0, 1fr); margin-top: 16px; }
+.settings .styles { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 18px 14px; overflow: visible; margin-top: 12px; }
+.settings .styles.kinds { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+.settings .styles .style { width: auto; }
+.settings .faces { max-height: none; }
+.settings > .chips .look-for { margin-left: auto; }
+.settings > .row .look-for { width: 320px; max-width: 100%; }
+.groups { margin-bottom: 12px; }
+.choosing .hint { margin-bottom: 12px; }
+.part { display: grid; gap: 14px; min-width: 0; }
+.folded header { padding-bottom: 0; }
+.tale { display: block; width: 100%; text-align: left; font-size: 16px; line-height: 1.5; padding: 2px 6px 4px; border-radius: 10px; color: var(--ink); }
+.tale:hover { background: #fff; }
+.tongue .chips { margin: 12px 0 0; }
+.tongue .turn { margin-top: 12px; }
+/* how a sentence is said: its mood stays in sight, the other tools come with the mouse */
+.sentence .side { opacity: 1; }
+.side > * { opacity: 0; transition: opacity .1s; }
+.side > .mood.set, .sentence:hover .side > *, .sentence:focus-within .side > *, .sentence.chosen .side > * { opacity: 1; }
+.mood { font-size: 13px; font-weight: 800; color: var(--soft); border-radius: 99px; padding: 3px 10px; white-space: nowrap; }
+.mood.set { background: var(--deep); color: var(--ink); }
+.mood:hover { background: var(--ink); color: #fff; }
+.weights { display: flex; flex-wrap: wrap; gap: 3px; }
+.weights button { padding: 3px 7px; border-radius: 8px; font-weight: 600; font-size: 16px; }
+.weights button:hover { background: var(--deep); }
+.weights button.on { background: var(--ink); color: #fff; font-weight: 800; }
+.moods { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 12px; padding: 0; }
+.moods li { background: var(--deep); border-radius: 99px; padding: 4px 11px; font-weight: 700; font-size: 14px; }
+.moods small { margin-left: 6px; color: var(--soft); }
+.sentence .side > :disabled { visibility: hidden; }
+.plugs .sections { margin-top: 0; }
+.plug .inside { display: grid; gap: 10px; margin-top: 10px; }
+.plug summary { font-weight: 700; font-size: 14px; color: var(--soft); cursor: pointer; }
+.plug summary:hover { color: var(--ink); }
+@media (max-width: 1180px) {
+  .sentence .side { display: flex; }
+  .sentence:not(.chosen) .side > :not(.set) { display: none; }
+}
+@media (max-width: 760px) { input.look-for { width: 100%; } }

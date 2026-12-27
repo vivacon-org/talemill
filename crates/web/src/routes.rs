@@ -11,13 +11,14 @@ use axum::response::{Html, IntoResponse, Redirect, Response};
 use axum::routing::{delete, get, post, put};
 use axum::{Extension, Json, Router, middleware};
 use serde::Deserialize;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 use std::time::Duration;
 use studio_api::*;
 use studio_app::Episode;
 use studio_app::kinds::credit;
 use studio_app::posts::Film;
+use studio_domain::acting;
 use studio_domain::channel::Channel;
 use studio_domain::files::{self, Source};
 use studio_domain::library::OTHERS;
@@ -111,6 +112,7 @@ pub fn router(s: Srv) -> Router {
         .route("/api/videos/{c}/{v}/restage", post(restage))
         .route("/api/videos/{c}/{v}/paint", post(paint))
         .route("/api/videos/{c}/{v}/imagine", post(describe))
+        .route("/api/videos/{c}/{v}/act", post(act))
         .route("/api/videos/{c}/{v}/text", get(text).put(save_text))
         .route("/api/videos/{c}/{v}/check", get(check))
         .route("/api/videos/{c}/{v}/viewer", get(watched).post(watch))
@@ -238,7 +240,7 @@ async fn order(State(s): State<Srv>, Json(mut o): Json<Order>) -> Told<Job> {
         o.idea = o.idea.trim().to_string();
         ensure!(!o.idea.is_empty() || !o.text.trim().is_empty(), "write your idea first");
         ensure!(o.idea.len() < 2000 && o.spirit.len() < 2000 && o.text.len() < 60_000, "this is too long for one video");
-        let channel = s.studio.channel(&o.channel)?;
+        let channel = s.studio.channel_as(&o.channel, &o.kind)?;
         // better now than after the story is written
         s.studio.ready_for(&s.studio.style(if o.style.is_empty() { &channel.style } else { &o.style }))?;
         let kind = s.studio.kind(&channel.kind).with(o.truth);
@@ -262,7 +264,7 @@ async fn order(State(s): State<Srv>, Json(mut o): Json<Order>) -> Told<Job> {
 async fn plan_facts(State(s): State<Srv>, Json(o): Json<Order>) -> Answer<Json<Sheet>> {
     let v = slow(&s, move |s| {
         ensure!((1..2000).contains(&o.idea.trim().len()), "write your idea first");
-        s.studio.look_up(o.idea.trim(), &s.studio.kind(&s.studio.channel(&o.channel)?.kind).with(o.truth))
+        s.studio.look_up(o.idea.trim(), &s.studio.kind(&s.studio.channel_as(&o.channel, &o.kind)?.kind).with(o.truth))
     });
     Ok(Json(v.await?))
 }
@@ -271,7 +273,7 @@ async fn plan_facts(State(s): State<Srv>, Json(o): Json<Order>) -> Answer<Json<S
 async fn plan_think(State(s): State<Srv>, Json(o): Json<Order>) -> Answer<Json<Thoughts>> {
     let v = slow(&s, move |s| {
         ensure!((1..2000).contains(&o.idea.trim().len()), "write your idea first");
-        let channel = in_spirit(s.studio.channel(&o.channel)?, &o.spirit);
+        let channel = in_spirit(s.studio.channel_as(&o.channel, &o.kind)?, &o.spirit);
         let kind = s.studio.kind(&channel.kind).with(o.truth);
         s.studio.think(o.idea.trim(), &channel, &kind, &o.wish)
     });
@@ -282,7 +284,7 @@ async fn plan_think(State(s): State<Srv>, Json(o): Json<Order>) -> Answer<Json<T
 async fn plan_chapters(State(s): State<Srv>, Json(o): Json<Order>) -> Answer<Json<Vec<(String, String)>>> {
     let v = slow(&s, move |s| {
         ensure!((1..2000).contains(&o.idea.trim().len()), "write your idea first");
-        let channel = in_spirit(s.studio.channel(&o.channel)?, &o.spirit);
+        let channel = in_spirit(s.studio.channel_as(&o.channel, &o.kind)?, &o.spirit);
         let kind = s.studio.kind(&channel.kind).with(o.truth);
         let taken: Vec<String> = o.wish.points.iter().map(|p| studio_app::long::subject(p).0).collect();
         s.studio.propose_chapters(o.idea.trim(), &channel, &kind, &taken)
@@ -290,8 +292,15 @@ async fn plan_chapters(State(s): State<Srv>, Json(o): Json<Order>) -> Answer<Jso
     Ok(Json(v.await?))
 }
 
-async fn save_channel(State(s): State<Srv>, Json(c): Json<Channel>) -> Told<Channel> {
-    let c = slow(&s, move |s| s.studio.save_channel(c)).await?;
+#[derive(Deserialize)]
+struct Swap {
+    /// Another channel tells in this way now: the two swap.
+    #[serde(default)]
+    swap: bool,
+}
+
+async fn save_channel(State(s): State<Srv>, Query(q): Query<Swap>, Json(c): Json<Channel>) -> Told<Channel> {
+    let c = slow(&s, move |s| if q.swap { s.studio.swap_ways(c) } else { s.studio.save_channel(c) }).await?;
     Ok((tell(&c.id, &c.name), Json(c)))
 }
 
@@ -300,17 +309,20 @@ fn open(s: &Server, c: &str, v: &str) -> anyhow::Result<Episode> {
     s.studio.open_video(c, v)
 }
 
-/// The names of all files in a folder: one question, however many videos are shown.
-fn names(s: &Server, folder: &str) -> anyhow::Result<BTreeSet<String>> {
-    Ok(s.studio.files.list(folder)?.into_iter().map(|f| f.name).collect())
+/// All files in a folder, and when each was written: one question, however many videos are shown.
+type There = BTreeMap<String, u64>;
+
+fn there(s: &Server, folder: &str) -> anyhow::Result<There> {
+    Ok(s.studio.files.list(folder)?.into_iter().map(|f| (f.name, f.changed)).collect())
 }
 
-fn card(s: &Server, c: &str, v: &str, posted: &BTreeSet<String>, there: &BTreeSet<String>) -> anyhow::Result<Card> {
+fn card(s: &Server, c: &str, v: &str, posted: &BTreeSet<String>, there: &There) -> anyhow::Result<Card> {
     let e = open(s, c, v)?;
     let key = s.studio.fingerprint(&e);
     let made = made(&s.studio, &e);
     let sc = &e.script;
-    let ready: Vec<String> = ["tall", "wide"].iter().filter(|a| there.contains(&e.film(a))).map(|a| a.to_string()).collect();
+    let films: Vec<(&str, u64)> = ["tall", "wide"].into_iter().filter_map(|a| Some((a, *there.get(&e.film(a))?))).collect();
+    let ready: Vec<String> = films.iter().map(|f| f.0.to_string()).collect();
     let words = sc.narration().split_whitespace().count();
     Ok(Card {
         slug: v.into(),
@@ -323,6 +335,7 @@ fn card(s: &Server, c: &str, v: &str, posted: &BTreeSet<String>, there: &BTreeSe
         score: made.map(|m| m.check.score),
         seconds: words as f32 / 2.8,
         stamp: u64::from_str_radix(&key[..12], 16).unwrap_or(0),
+        made: films.iter().map(|f| f.1).max().unwrap_or(0),
         published: posted.contains(v) || !sc.get("posted").is_empty(),
         broken: String::new(),
     })
@@ -332,7 +345,7 @@ async fn videos(State(s): State<Srv>, Path(c): Path<String>) -> Answer<Json<Vec<
     let list = slow(&s, move |s| {
         let broken = |v: &str, e: anyhow::Error| Card { slug: v.into(), title: v.replace('-', " "), broken: format!("{e:#}"), ..Default::default() };
         let (posted, videos) = (s.studio.posted(&c), s.studio.videos(&c)?);
-        let there = if videos.is_empty() { BTreeSet::new() } else { names(s, &format!("{}/{c}", files::FILMS))? };
+        let there = if videos.is_empty() { There::new() } else { there(s, &format!("{}/{c}", files::FILMS))? };
         Ok(videos.iter().map(|v| card(s, &c, v, &posted, &there).unwrap_or_else(|e| broken(v, e))).collect())
     });
     Ok(Json(list.await?))
@@ -343,25 +356,27 @@ async fn variety(State(s): State<Srv>, Path(c): Path<String>) -> Answer<Json<Var
 }
 
 /// What the next videos of a channel could be about: the topics for its way of telling.
-async fn topics(State(s): State<Srv>, Path(c): Path<String>) -> Answer<Json<Vec<Topic>>> {
-    Ok(Json(slow(&s, move |s| s.studio.topics(&s.studio.channel(&c)?.kind)).await?))
+async fn topics(State(s): State<Srv>, Path(c): Path<String>, Query(q): Query<Which>) -> Answer<Json<Vec<Topic>>> {
+    Ok(Json(slow(&s, move |s| s.studio.topics(&s.studio.channel_as(&c, &q.kind)?.kind)).await?))
 }
 
-/// True ones, or invented ones.
+/// True ones, or invented ones; and for another way of telling than the one of the channel.
 #[derive(Deserialize)]
 struct Which {
     #[serde(default)]
     truth: Truth,
+    #[serde(default)]
+    kind: String,
 }
 
 async fn find_topics(State(s): State<Srv>, Path(c): Path<String>, Query(q): Query<Which>) -> Answer<Json<Vec<Topic>>> {
-    Ok(Json(slow(&s, move |s| s.studio.find_topics(&s.studio.channel(&c)?, q.truth)).await?))
+    Ok(Json(slow(&s, move |s| s.studio.find_topics(&s.studio.channel_as(&c, &q.kind)?, q.truth)).await?))
 }
 
-async fn add_topic(State(s): State<Srv>, Path(c): Path<String>, Json(t): Json<Topic>) -> Told<Vec<Topic>> {
+async fn add_topic(State(s): State<Srv>, Path(c): Path<String>, Query(q): Query<Which>, Json(t): Json<Topic>) -> Told<Vec<Topic>> {
     let said = tell(&c, &t.topic);
     let all = slow(&s, move |s| {
-        let channel = s.studio.channel(&c)?;
+        let channel = s.studio.channel_as(&c, &q.kind)?;
         s.studio.add_topic(&channel, t)?;
         s.studio.topics(&channel.kind)
     });
@@ -408,7 +423,7 @@ async fn video(State(s): State<Srv>, Path((c, v)): Path<(String, String)>) -> An
         }
         let e = open(s, &c, &v)?;
         let w = s.studio.written(&c, &v)?;
-        Ok(Video { card: card(s, &c, &v, &s.studio.posted(&c), &names(s, &e.place)?)?, script: Some(script::parse(&w.script)?), warnings: s.studio.note(&e, WARNINGS).unwrap_or_default(), version: w.version })
+        Ok(Video { card: card(s, &c, &v, &s.studio.posted(&c), &there(s, &e.place)?)?, script: Some(script::parse(&w.script)?), warnings: s.studio.note(&e, WARNINGS).unwrap_or_default(), version: w.version })
     });
     Ok(Json(v.await?))
 }
@@ -542,7 +557,7 @@ fn all_languages(s: &Server, c: &str, v: &str) -> anyhow::Result<Vec<Subtitles>>
         let name = e.film(&format!("tall-{}", l.code));
         let film = there.iter().find(|f| f.name == name).map(|f| f.changed);
         let changed = tracks.iter().filter(|t| t.0.code == l.code).map(|t| t.2).chain([written]).max();
-        out.push(Subtitles { code: l.code.into(), open: lines.iter().filter(|x| x.to.is_empty()).count(), lines, video: film.is_some(), old: film < changed });
+        out.push(Subtitles { code: l.code.into(), open: lines.iter().filter(|x| x.to.is_empty()).count(), lines, video: film.is_some(), old: film < changed, made: film.unwrap_or(0) });
     }
     Ok(out)
 }
@@ -615,6 +630,21 @@ async fn restage(State(s): State<Srv>, Path((c, v)): Path<(String, String)>) -> 
         let new = stage::put_back(old, new).context("the pictures could not be chosen again")?;
         s.studio.save_script_after(&c, &v, &new, Some(was.version))?;
         Ok(new)
+    });
+    Ok(Json(sc.await?))
+}
+
+/// The writer reads the story and says how the voice tells it. An older direction is replaced.
+async fn act(State(s): State<Srv>, Path((c, v)): Path<(String, String)>) -> Answer<Json<Script>> {
+    let sc = slow(&s, move |s| {
+        let was = s.studio.written(&c, &v)?;
+        let mut sc = script::parse(&was.script)?;
+        ensure!(!sc.narration().trim().is_empty(), "there are no words yet");
+        acting::undirected(&mut sc);
+        let thoughts = s.studio.thoughts(&sc)?;
+        acting::direct(&mut sc, &thoughts);
+        s.studio.save_script_after(&c, &v, &sc, Some(was.version))?;
+        Ok(sc)
     });
     Ok(Json(sc.await?))
 }
@@ -840,7 +870,10 @@ async fn hand_over(from: Option<Source>, save_as: Option<String>, req: Request) 
 /// A file, or the part of it the player asks for.
 async fn send(f: std::path::PathBuf, req: Request) -> Answer<Response> {
     let Ok(r) = ServeFile::new(f).oneshot(req).await;
-    Ok(r.into_response())
+    let mut r = r.into_response();
+    // what is made again has the same name: the browser asks every time whether its own is still right
+    r.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static("no-cache"));
+    Ok(r)
 }
 
 async fn sound(State(s): State<Srv>, Path(key): Path<String>, req: Request) -> Answer<Response> {
@@ -852,15 +885,22 @@ async fn music(State(s): State<Srv>, Path(id): Path<String>, req: Request) -> An
     send(s.studio.sounds.tune_file(&id).ok_or(Fail::text("there is no such music"))?, req).await
 }
 
-/// A few words in a voice, to hear it.
-async fn voice(State(s): State<Srv>, Path(id): Path<String>, req: Request) -> Answer<Response> {
+/// What a voice says to show what it can do.
+const TASTE: &str = "(lively) The plan was ^simple.\n(excited) It would make them ^rich!\n(dry) It was a ^terrible plan.\n";
+
+#[derive(Deserialize)]
+struct How {
+    #[serde(default)]
+    mood: String,
+}
+
+/// A few words in a voice, to hear it: with several feelings, or only with one.
+async fn voice(State(s): State<Srv>, Path(id): Path<String>, Query(how): Query<How>, req: Request) -> Answer<Response> {
     let f = slow(&s, move |s| {
         let v = s.studio.voice.voices().into_iter().find(|v| v.id == id).context("there is no such voice")?;
-        let mut sc = script::parse("title: t\n---\n== paper\nThe plan was simple. The plan was also terrible.\n")?;
-        sc.meta.insert("voice".into(), v.id);
-        sc.meta.insert("speed".into(), "1.1".into());
-        let line = s.studio.speak(&sc)?.remove(0);
-        Ok(s.studio.voice_dir().join(line.file))
+        let words = if acting::is_mood(&how.mood) { format!("({}) Nobody ^ever came back from the house on the hill.\n", how.mood) } else { TASTE.into() };
+        let sc = script::parse(&format!("title: t\n---\n== paper\n{words}"))?;
+        s.studio.narrator().taste(&v.id, 1.1, &sc.scenes[0].lines)
     });
     send(f.await?, req).await
 }
@@ -920,6 +960,8 @@ mod tests {
         // a player asks for the part that it needs
         let r = answer(Some(Source::Here(film.clone())), Some("a-tall.mp4")).await;
         assert_eq!((r.status(), text(&r, header::CONTENT_TYPE).as_str(), text(&r, header::CONTENT_DISPOSITION).as_str()), (StatusCode::PARTIAL_CONTENT, "video/mp4", "attachment; filename=\"a-tall.mp4\""));
+        // it is made again under the same name, and then nobody may see the old one
+        assert_eq!(text(&r, header::CACHE_CONTROL), "no-cache");
         assert_eq!(axum::body::to_bytes(r.into_body(), 100).await.unwrap(), "234");
         std::fs::remove_file(&film).unwrap();
 

@@ -1,12 +1,24 @@
 //! The page "Plug-ins": who does which part of the work, and with which settings.
 use crate::api;
 use crate::app::app;
-use crate::parts::Line;
+use crate::parts::{Line, Sections};
 use crate::settings::Tabs;
 use leptos::prelude::*;
 use leptos::task::spawn_local;
 use std::collections::BTreeMap;
+use studio_api::domain::catalog::Named;
 use studio_api::{Boot, Choose, Field, Part, Plug};
+
+/// The parts of the work in groups: only one of them is open.
+const GROUPS: [Named; 3] = [("words", "Writing"), ("things", "Facts and pictures"), ("film", "Voice, film and files")];
+
+fn group(part: &str) -> &'static str {
+    match part {
+        "writer" | "standin" | "translator" => "words",
+        "facts" | "pictures" | "painter" => "things",
+        _ => "film",
+    }
+}
 
 /// (it worked, what the plug-in said); None while it is being tested.
 type Tests = RwSignal<BTreeMap<String, Option<(bool, String)>>>;
@@ -78,12 +90,17 @@ pub fn PlugIns() -> impl IntoView {
     let app = app();
     app.title("Plug-ins");
     let b = Bench { parts: RwSignal::default(), busy: RwSignal::new(false), tests: RwSignal::default() };
-    spawn_local(async move {
-        match api::get::<Vec<Part>>("/api/plugs").await {
-            Ok(p) => drop(b.parts.try_set(p)),
-            Err(e) => app.oops(e),
-        }
-        b.watch().await;
+    let open = RwSignal::new("words");
+    Effect::new(move |_| {
+        // the studio may have been started again with other settings
+        app.fresh.track();
+        spawn_local(async move {
+            match api::get::<Vec<Part>>("/api/plugs").await {
+                Ok(p) => drop(b.parts.try_set(p)),
+                Err(e) => app.oops(e),
+            }
+            b.watch().await;
+        });
     });
     view! {
         <div class="settings plugs">
@@ -93,7 +110,16 @@ pub fn PlugIns() -> impl IntoView {
                 if all.is_empty() {
                     return view! { <div class="wait">"Asking the plug-ins\u{2026}"</div> }.into_any();
                 }
-                all.into_iter().map(|p| if p.id == "writer" { view! { <Cards part=p b=b /> }.into_any() } else { view! { <Row part=p b=b /> }.into_any() }).collect_view().into_any()
+                // what does not work must not hide behind another tab
+                let broken: Vec<(String, &'static str)> = all.iter().filter(|p| p.plugs.iter().any(|x| x.id == p.chosen && !x.problem.is_empty())).map(|p| (p.name.clone(), group(&p.id))).collect();
+                let warn = move || {
+                    let v: Vec<_> = broken.iter().filter(|b| b.1 != open.get()).cloned().collect();
+                    (!v.is_empty()).then(|| view! {
+                        <div class="chips">{v.into_iter().map(|(name, g)| view! { <button class="chip" on:click=move |_| open.set(g)>{format!("{name} is not ready")}</button> }).collect_view()}</div>
+                    })
+                };
+                let parts = all.into_iter().map(|p| { let g = group(&p.id); view! { <div class="part" class:hidden=move || open.get() != g>{if p.id == "writer" { view! { <Cards part=p b=b /> }.into_any() } else { view! { <Row part=p b=b /> }.into_any() }}</div> } }).collect_view();
+                view! { <Sections names=&GROUPS open=open />{warn}{parts} }.into_any()
             }}
         </div>
     }
@@ -119,9 +145,15 @@ fn Cards(part: Part, b: Bench) -> impl IntoView {
                                 <Badges plug=p.clone() />
                             </button>
                             <p>{p.about.clone()}</p>
-                            {p.fields.iter().map(|f| view! { <Setting plug=p.id.clone() field=f.clone() b=b /> }).collect_view()}
-                            <Problem plug=p.clone() b=b />
-                            <Test part="writer".to_string() plug=test ready=p.problem.is_empty() b=b />
+                            {
+                                let all = view! {
+                                    {p.fields.iter().map(|f| view! { <Setting plug=p.id.clone() field=f.clone() b=b /> }).collect_view()}
+                                    <Problem plug=p.clone() b=b />
+                                    <Test part="writer".to_string() plug=test ready=p.problem.is_empty() b=b />
+                                };
+                                // only the one that writes shows everything
+                                if on { all.into_any() } else { view! { <details><summary>{if p.problem.is_empty() { "Settings and test" } else { "Set it up" }}</summary><div class="inside">{all}</div></details> }.into_any() }
+                            }
                         </article>
                     }
                 }).collect_view()}

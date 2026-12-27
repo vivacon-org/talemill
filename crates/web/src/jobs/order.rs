@@ -18,7 +18,7 @@ use studio_domain::script::Script;
 
 pub fn write(s: &Server, d: &Desk, o: &Order) -> Result<Next> {
     let st = &s.studio;
-    let w = Writing { st, d, o, channel: in_spirit(st.channel(&o.channel)?, &o.spirit), kind: kind(st, o)? };
+    let w = Writing { st, d, o, channel: in_spirit(st.channel_as(&o.channel, &o.kind)?, &o.spirit), kind: kind(st, o)? };
     let open = || st.open_video(&o.channel, &o.slug);
     let mut records = vec![];
     // the name was free when it was ordered: a video means that the studio was closed after the
@@ -57,7 +57,7 @@ pub fn write(s: &Server, d: &Desk, o: &Order) -> Result<Next> {
 }
 
 fn kind(st: &Studio, o: &Order) -> Result<Kind> {
-    let kind = st.kind(&st.channel(&o.channel)?.kind).with(o.truth);
+    let kind = st.kind(&st.channel_as(&o.channel, &o.kind)?.kind).with(o.truth);
     Ok(if o.length == "quick" { studio_domain::length::quick(&kind) } else { kind })
 }
 

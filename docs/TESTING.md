@@ -87,7 +87,8 @@ second time by a new art engine in another order: both must be the same, bit by 
 
 - The plug-ins themselves: Ollama, Claude, Kokoro, Whisper, Wikipedia, Commons, FFmpeg, the painter.
   *Plug-ins* in the browser has a test button for them.
-- Whether a story is good, a joke works or a voice sounds natural. Watch it once.
+- Whether a story is good, a joke works or a voice sounds natural. Watch it once. Tested is only that
+  a mood changes the curves of the voice as it should, and that a model is cut in the right place.
 - Very weak changes of a look: a tenth less grain or glow is not noticed.
 - The web pages and the server, except the list of jobs and the database.
 - A finished file: `studio check` measures it.

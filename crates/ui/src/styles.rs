@@ -1,6 +1,6 @@
 //! Choosing a style, and making an own one.
 use crate::api;
-use crate::app::app;
+use crate::app::{app, look_of};
 use crate::parts::*;
 use crate::settings::put_away;
 use leptos::prelude::*;
@@ -13,6 +13,15 @@ use wasm_bindgen::JsValue;
 
 /// Kinds of look that have nothing to do with one another, as the user sees them.
 const FAMILIES: &[Named] = &[("painted", "Painted"), ("anime", "Anime"), ("3d", "3D cartoon"), ("documentary", "Documentary"), ("", "Drawings on paper")];
+
+/// So many are on one page.
+const MANY: usize = 8;
+
+/// The picture of a style. Its address changes with the style: a browser keeps pictures, and an own
+/// style that was changed must not look as before.
+pub fn style_picture(id: &str) -> String {
+    format!("/api/styles/{id}/picture?v={}", look_of(id))
+}
 
 /// All styles as pictures, in groups. "shot" gives the start of a picture address, to show
 /// the user's own video in every style.
@@ -35,9 +44,27 @@ pub fn StyleCards(#[prop(into)] value: Signal<String>, pick: Callback<String>, #
         v
     };
     let family = |s: &Style| FAMILIES.iter().find(|f| f.0 == s.family).map_or("Drawings on paper", |f| f.1);
+    // one group at a time, and never more than a page of them
+    let group = RwSignal::new(String::new());
+    let groups = Memo::new(move |_| {
+        let all = sorted();
+        FAMILIES.iter().map(|f| (f.1, all.iter().filter(|s| family(s) == f.1).count())).filter(|f| f.1 > 0).collect::<Vec<_>>()
+    });
+    let shown = move || sorted().into_iter().filter(|s| group.with(|g| g.is_empty() || family(s) == g)).collect::<Vec<_>>();
+    let pages = Pages::new(MANY, move || shown().len());
+    let choose = move |g: &str| {
+        group.set(g.into());
+        pages.first();
+    };
     view! {
+        {move || groups.with(|g| g.len() > 1).then(|| view! {
+            <div class="chips groups">
+                <Chip on=Signal::derive(move || group.with(String::is_empty)) pick=Callback::new(move |()| choose(""))>"All "<small>{groups.with(|g| g.iter().map(|g| g.1).sum::<usize>())}</small></Chip>
+                {groups.get().into_iter().map(|(name, n)| view! { <Chip on=Signal::derive(move || group.with(|g| g == name)) pick=Callback::new(move |()| choose(name))>{name}" "<small>{n}</small></Chip> }).collect_view()}
+            </div>
+        })}
         <div class="styles">
-            {move || sorted().iter().map(|s| {
+            {move || pages.cut(shown()).iter().map(|s| {
                 let (group, real) = (family(s), !s.family.is_empty());
                 let (a, b, c) = (s.id.clone(), s.id.clone(), s.clone());
                 let id = StoredValue::new(s.id.clone());
@@ -45,7 +72,7 @@ pub fn StyleCards(#[prop(into)] value: Signal<String>, pick: Callback<String>, #
                 let by_hand = is_painted(s);
                 let src = move || match shot.map(|s| s.get()).filter(|s| !s.is_empty() && !by_hand) {
                     Some(u) => format!("{u}&style={}", id.get_value()),
-                    None => format!("/api/styles/{}/picture", id.get_value()),
+                    None => style_picture(&id.get_value()),
                 };
                 let own = s.id.starts_with("my-");
                 view! {
@@ -61,6 +88,7 @@ pub fn StyleCards(#[prop(into)] value: Signal<String>, pick: Callback<String>, #
                 }
             }).collect_view()}
         </div>
+        <Turn pages=pages what="styles" />
         {move || editing.get().map(|s| view! { <StyleEditor start=s close=Callback::new(move |()| editing.set(None)) saved=Callback::new(move |id| { editing.set(None); pick.run(id) }) /> })}
     }
 }

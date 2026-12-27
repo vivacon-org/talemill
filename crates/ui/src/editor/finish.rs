@@ -9,6 +9,9 @@ use leptos::prelude::*;
 use leptos::task::spawn_local;
 use studio_api::{Card, Check, Job, Video};
 
+/// The parts of this step: only one of them is open.
+const PARTS: [(&str, &str); 6] = [("film", "The video"), ("check", "Check"), ("thumb", "Thumbnail"), ("text", "Upload text"), ("languages", "Languages"), ("posts", "Posted")];
+
 #[component]
 pub fn Finish(job: Memo<Option<Job>>) -> impl IntoView {
     let ed = expect_context::<Ed>();
@@ -17,9 +20,11 @@ pub fn Finish(job: Memo<Option<Job>>) -> impl IntoView {
     let text = RwSignal::new(String::new());
     let starting = RwSignal::new(false);
     let key = Memo::new(move |_| ed.plan.with(|p| (p.key.clone(), p.stale)));
+    // the same script can be made again: then only the job tells that the films are new
+    let work = Memo::new(move |_| job.with(|j| j.as_ref().map(|j| (j.id, j.over))));
     Effect::new(move |_| {
         // read it: a memo that nobody ever read never tells of a change
-        drop(key.get());
+        drop((key.get(), work.get()));
         spawn_local(async move {
             if let Ok(v) = api::get::<Video>(&ed.url("")).await {
                 card.try_set(Some(v.card));
@@ -60,8 +65,12 @@ pub fn Finish(job: Memo<Option<Job>>) -> impl IntoView {
             starting.try_set(false);
         });
     };
+    let tab = RwSignal::new("film");
+    let away = move |t: &'static str| move || tab.get() != t;
     let busy = move || starting.get() || job.with(|j| j.as_ref().is_some_and(|j| !j.over));
-    let ready = move || card.get().map(|c| c.ready).unwrap_or_default();
+    // the films, and when they were made: a player that runs is not disturbed by anything else
+    let films = Memo::new(move |_| card.with(|c| c.as_ref().map(|c| (c.slug.clone(), c.ready.clone(), c.made)).unwrap_or_default()));
+    let ready = move || films.get().1;
     let stale = move || !ready().is_empty() && key.get().1;
     // the first thing that somebody should look at before the video is made
     let open = move || check.with(|c| c.as_ref().map_or(0, |c| c.findings.iter().filter(|f| !f.ok).count()));
@@ -72,7 +81,7 @@ pub fn Finish(job: Memo<Option<Job>>) -> impl IntoView {
             <Formats value=formats />
             <div class="go">
                 <button class=move || if stale() || ready().is_empty() { "big" } else { "second" } disabled=busy on:click=make>{move || if busy() { "Working on it\u{2026}" } else if ready().is_empty() { "Make the video" } else if stale() { "Update the video" } else { "Make it again" }}</button>
-                {move || (open() > 0 && !busy() && (stale() || ready().is_empty())).then(|| view! { <span class="hint">{format!("The check below found {} to look at first.", if open() == 1 { "one thing".to_string() } else { format!("{} things", open()) })}</span> })}
+                {move || (open() > 0 && !busy() && (stale() || ready().is_empty())).then(|| view! { <button class="quiet" on:click=move |_| tab.set("check")>{format!("The check found {} to look at first", if open() == 1 { "one thing".to_string() } else { format!("{} things", open()) })}</button> })}
             </div>
             {move || job.get().filter(|j| !j.over || !j.error.is_empty()).map(|j| view! { <Steps job=j /> })}
             {move || job.get().filter(|j| j.over && j.error.is_empty()).map(|j| view! {
@@ -82,21 +91,26 @@ pub fn Finish(job: Memo<Option<Job>>) -> impl IntoView {
                 </details>
             })}
         </div>
-        {move || (!ready().is_empty()).then(|| view! {
+        <Sections names=&PARTS open=tab />
+        <div class="part" class:hidden=away("film")>
+        {move || ready().is_empty().then(|| view! { <p class="empty">"The finished video will be here."</p> })}
+        {move || Some(films.get()).filter(|f| !f.1.is_empty()).map(|(slug, ready, made)| view! {
             <div class="panel results" class:old=stale>
-                {ready().into_iter().map(|a| {
-                    let name = format!("/file/{}-{a}.mp4", card.get_untracked().map(|c| c.slug).unwrap_or_default());
-                    let v = format!("{}?v={}", ed.url(&name), key.get().0);
-                    let still = format!("{}?a={a}&w=480&v={}", ed.url("/poster"), key.get().0);
+                {ready.into_iter().map(|a| {
+                    let name = format!("/file/{slug}-{a}.mp4");
+                    let v = format!("{}?v={made}", ed.url(&name));
+                    let still = format!("{}?a={a}&w=480&v={made}", ed.url("/poster"));
                     view! {
                         <figure class=a.clone()>
                             <video controls preload="none" poster=still src=v aria-label=if a == "tall" { "The tall video" } else { "The wide video" }></video>
-                            <a class=move || if stale() { "second" } else { "big" } href=format!("{}?save=true", ed.url(&name)) download>{if a == "tall" { "Download tall video" } else { "Download wide video" }}</a>
+                            <a class=move || if stale() { "second" } else { "big" } href=format!("{}?save=true&v={made}", ed.url(&name)) download>{if a == "tall" { "Download tall video" } else { "Download wide video" }}</a>
                         </figure>
                     }
                 }).collect_view()}
             </div>
         })}
+        </div>
+        <div class="part" class:hidden=away("check")>
         <div class="panel">
             <h3>"Quality check"</h3>
             {move || match check.get() {
@@ -131,8 +145,10 @@ pub fn Finish(job: Memo<Option<Job>>) -> impl IntoView {
                 }
             }}
         </div>
-        <Thumbnail made=Signal::derive(move || !ready().is_empty()) />
-        <div class="panel">
+        <Earning check=check />
+        </div>
+        <div class="part" class:hidden=away("thumb")><Thumbnail made=Signal::derive(move || films.get().2) /></div>
+        <div class="panel" class:hidden=away("text")>
             <h3>"Text for the upload"</h3>
             <div class="row"><Line label="Title" value=ed.get("title") set=Callback::new(move |v: String| ed.meta("title", v.trim().to_string())) /><button class="second" on:click=move |_| { copy_text(&ed.get("title").get_untracked()); ed.app.say("Title copied.") }>"Copy"</button></div>
             <p class="hint">{move || { let n = ed.get("title").get().chars().count(); if n > 70 { format!("{n} letters: longer than 70 is cut off on phones.") } else { format!("{n} letters") } }}</p>
@@ -145,8 +161,16 @@ pub fn Finish(job: Memo<Option<Job>>) -> impl IntoView {
                 <a class="second" href=ed.url("/subtitles/en/srt") download>"Download the English subtitles"</a>
             </div>
         </div>
-        <Languages busy=Signal::derive(busy) />
-        {move || (!ready().is_empty()).then(|| view! { <Posts /> })}
+        <div class="part" class:hidden=away("languages")><Languages busy=Signal::derive(busy) /></div>
+        <div class="part" class:hidden=away("posts")>
+            {move || if films.with(|f| f.1.is_empty()) { view! { <p class="empty">"Make the video first. Then write down here where you posted it, and how many people watched it."</p> }.into_any() } else { view! { <Posts /> }.into_any() }}
+        </div>
+    }
+}
+
+#[component]
+fn Earning(check: RwSignal<Option<Check>>) -> impl IntoView {
+    view! {
         <div class="panel">
             <h3>"Will it earn?"</h3>
             <p class="hint">"What the payment rules of YouTube, TikTok and Meta say about this video. Nobody can promise views or money."</p>
@@ -164,7 +188,7 @@ pub fn Finish(job: Memo<Option<Job>>) -> impl IntoView {
 
 /// thumb: <seconds> "FIRST LINE|SECOND LINE"
 #[component]
-fn Thumbnail(#[prop(into)] made: Signal<bool>) -> impl IntoView {
+fn Thumbnail(/** When the films were made, 0 = never. */ #[prop(into)] made: Signal<u64>) -> impl IntoView {
     let ed = expect_context::<Ed>();
     let spec = ed.get("thumb");
     let parts = Memo::new(move |_| {
@@ -177,7 +201,8 @@ fn Thumbnail(#[prop(into)] made: Signal<bool>) -> impl IntoView {
         let words = if b.trim().is_empty() { a.trim().to_uppercase() } else { format!("{}|{}", a.trim(), b.trim()).to_uppercase() };
         ed.meta("thumb", format!("{t:.1} \"{}\"", words.replace('"', "")));
     };
-    let src = move |a: &'static str| move || format!("{}?a={a}&w=480&v={}", ed.url("/poster"), ed.plan.with(|p| p.key.clone()));
+    // a painted picture comes later than the script it belongs to
+    let src = move |a: &'static str| move || format!("{}?a={a}&w=480&v={}-{}-{}", ed.url("/poster"), ed.plan.with(|p| p.key.clone()), ed.painted.with(|p| p.len()), made.get());
     view! {
         <div class="panel thumb">
             <h3>"Thumbnail"</h3>
@@ -191,12 +216,12 @@ fn Thumbnail(#[prop(into)] made: Signal<bool>) -> impl IntoView {
             </div>
             <div class="go">
                 <button class="second" on:click=move |_| { let p = parts.get_untracked(); put(ed.t.get_untracked(), p.1, p.2) }>"Use the picture in the preview"</button>
-                {move || made.get().then(|| view! {
-                    <a class="quiet" href=move || format!("{}?save=true", ed.url("/file/thumbnail-tall.jpg")) download>"Download tall"</a>
-                    <a class="quiet" href=move || format!("{}?save=true", ed.url("/file/thumbnail-wide.jpg")) download>"Download wide"</a>
+                {move || Some(made.get()).filter(|m| *m > 0).map(|m| view! {
+                    <a class="quiet" href=format!("{}?save=true&v={m}", ed.url("/file/thumbnail-tall.jpg")) download>"Download tall"</a>
+                    <a class="quiet" href=format!("{}?save=true&v={m}", ed.url("/file/thumbnail-wide.jpg")) download>"Download wide"</a>
                 })}
             </div>
-            {move || (!made.get()).then(|| view! { <p class="hint">"You can download it as soon as the video is made."</p> })}
+            {move || (made.get() == 0).then(|| view! { <p class="hint">"You can download it as soon as the video is made."</p> })}
         </div>
     }
 }

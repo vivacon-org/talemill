@@ -10,9 +10,9 @@ pub fn kind_of(id: &str) -> Kind {
     app().boot.with(|b| b.kinds.iter().find(|k| k.id == id).or(b.kinds.first()).cloned()).unwrap_or_default()
 }
 
-/// Ways of telling as pictures.
+/// Ways of telling as pictures. "note" says something about one of them, on its picture.
 #[component]
-pub fn KindCards(only: Vec<String>, #[prop(into)] value: Signal<String>, pick: Callback<String>) -> impl IntoView {
+pub fn KindCards(only: Vec<String>, #[prop(into)] value: Signal<String>, pick: Callback<String>, #[prop(optional, into)] note: Option<Callback<String, String>>) -> impl IntoView {
     let app = app();
     let first = value.get_untracked();
     let mut list = app.boot.with_untracked(|b| b.kinds.clone());
@@ -23,10 +23,12 @@ pub fn KindCards(only: Vec<String>, #[prop(into)] value: Signal<String>, pick: C
         <div class="styles kinds">
             {list.into_iter().map(|k| {
                 let (a, b) = (k.id.clone(), k.id.clone());
+                let said = note.map(|n| n.run(k.id.clone())).filter(|n| !n.is_empty());
                 view! {
                     <div class="style" class:on=move || value.get() == a>
                         <button class="pick" title=k.about.clone() aria-pressed={ let k = k.id.clone(); move || (value.get() == k).to_string() } on:click=move |_| pick.run(b.clone())>
                             <img loading="lazy" src=format!("/api/kinds/{}/picture", k.id) alt="" />
+                            {said.map(|s| view! { <em>{s}</em> })}
                             <b>{k.name}</b>
                             <span>{k.good_for}</span>
                         </button>

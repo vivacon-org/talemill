@@ -32,6 +32,9 @@ pub struct Line {
     /// Who says it, with a voice of their own; empty = the storyteller.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub who: String,
+    /// How it is said, one of acting::MOODS; empty = as the voice says everything.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub mood: String,
     pub words: Vec<Word>,
     /// Silence after the line, in seconds.
     pub pause: f32,
@@ -44,6 +47,9 @@ pub struct Word {
     pub text: String,
     /// What the voice should say when it differs from the caption.
     pub say: Option<String>,
+    /// The voice gives it weight.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub stress: bool,
     pub cues: Vec<Cue>,
 }
 
@@ -216,7 +222,12 @@ pub const BREATH: f32 = 0.32;
 pub fn narration(line: &str) -> Result<Line> {
     let mut out = Line { pause: PAUSE, ..Default::default() };
     let mut pending: Vec<Cue> = vec![];
-    let mut rest = line;
+    let mut rest = line.trim_start();
+    // "(sad) It never came back." is said sadly
+    if let Some((m, r)) = rest.strip_prefix('(').and_then(|r| r.split_once(')')).filter(|x| crate::acting::is_mood(x.0.trim())) {
+        out.mood = m.trim().into();
+        rest = r;
+    }
     while !rest.is_empty() {
         rest = rest.trim_start();
         if let Some(r) = rest.strip_prefix('{') {
@@ -232,6 +243,8 @@ pub fn narration(line: &str) -> Result<Line> {
             let end = rest.find(|c: char| c.is_whitespace() || c == '{').unwrap_or(rest.len());
             let tok = &rest[..end];
             rest = &rest[end..];
+            // ^word : the voice gives it weight
+            let (stress, tok) = tok.strip_prefix('^').filter(|t| !t.is_empty()).map_or((false, tok), |t| (true, t));
             // word~spoken : show one thing, say another ('_' is a space)
             let (text, say) = match tok.split_once('~') {
                 Some((a, b)) => {
@@ -240,7 +253,7 @@ pub fn narration(line: &str) -> Result<Line> {
                 }
                 None => (tok.to_string(), None),
             };
-            out.words.push(Word { text, say, cues: std::mem::take(&mut pending) });
+            out.words.push(Word { text, say, stress, cues: std::mem::take(&mut pending) });
         }
     }
     out.tail = pending;
@@ -390,9 +403,15 @@ pub fn print(s: &Script) -> String {
             if !l.who.is_empty() {
                 o += &format!("<{}> ", l.who);
             }
+            if !l.mood.is_empty() {
+                o += &format!("({}) ", l.mood);
+            }
             for w in &l.words {
                 if !w.cues.is_empty() {
                     o += &format!("{{{}}} ", w.cues.iter().map(|c| cue_text(c, false)).collect::<Vec<_>>().join("; "));
+                }
+                if w.stress {
+                    o.push('^');
                 }
                 match &w.say {
                     Some(say) => {
@@ -467,6 +486,18 @@ mod tests {
         let a = parse("title: T\n---\n== street\n@ worker#b r face=neutral\n{b face=sad pose=stand; \"OIL\" c.top}\nIt was key.\n").unwrap();
         assert!(matches!(&a.scenes[0].setup[1], Cue::Change { id, .. } if id == "b"));
         assert_eq!(parse(&print(&a)).unwrap().scenes[0].setup, a.scenes[0].setup);
+    }
+
+    #[test]
+    fn a_line_says_how_it_is_said() {
+        let a = parse("title: T\n---\n== street\n(sad) The dog {!pop} ^never came back.\n<mia> (angry) ^Nobel~no_bell! (0.6)\n(maybe) It was me ^ or 2^2.\n").unwrap();
+        let l = &a.scenes[0].lines;
+        assert_eq!((l[0].mood.as_str(), l[0].caption_text().as_str()), ("sad", "The dog never came back."));
+        assert_eq!(l[0].words.iter().map(|w| w.stress).collect::<Vec<_>>(), [false, false, true, false, false]);
+        assert_eq!((l[1].who.as_str(), l[1].mood.as_str(), l[1].words[0].stress, l[1].spoken_text().as_str()), ("mia", "angry", true, "no bell!"));
+        // only a mood is a mood, and only a word has weight
+        assert_eq!((l[2].mood.as_str(), l[2].caption_text().as_str()), ("", "(maybe) It was me ^ or 2^2."));
+        assert_eq!(parse(&print(&a)).unwrap().scenes[0].lines, a.scenes[0].lines);
     }
 
     #[test]

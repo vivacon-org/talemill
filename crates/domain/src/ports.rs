@@ -1,5 +1,6 @@
 //! What the core needs from the outside. Each trait is a plug: a crate in
 //! plugins/ implements it and crates/cli picks one from studio.toml.
+use crate::acting::Manner;
 use crate::channel::Channel;
 use crate::files::{Source, Stored};
 use crate::ledger::{Kept, Numbers, Post};
@@ -94,6 +95,10 @@ pub trait Voice: Send + Sync {
     fn name(&self) -> &str;
     fn voices(&self) -> Vec<Choice>;
     fn speak(&self, text: &str, voice: &str, speed: f32) -> Result<Speech>;
+    /// The same with feeling. A voice that cannot act says it as always.
+    fn act(&self, text: &str, voice: &str, speed: f32, _how: &Manner) -> Result<Speech> {
+        self.speak(text, voice, speed)
+    }
 }
 
 /// Hears a WAV file and returns the words, to check the voice.
@@ -270,6 +275,8 @@ pub trait Library: Send + Sync {
     fn channels(&self) -> Result<Vec<Channel>>;
     /// A new one, or the one with this id as it is now. Two channels cannot tell in the same way.
     fn save_channel(&self, c: &Channel) -> Result<()>;
+    /// Both as they are now, in one go: each may have the way of telling that the other one had.
+    fn swap_channels(&self, a: &Channel, b: &Channel) -> Result<()>;
     /// The channel goes with its videos and subtitles. What stays is what it was, and its topics.
     fn retire_channel(&self, p: &Past, topics: &[Topic]) -> Result<()>;
     fn past_channels(&self) -> Result<Vec<Past>>;

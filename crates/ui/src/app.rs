@@ -112,9 +112,17 @@ pub struct App {
     lost: RwSignal<bool>,
     /// Goes up when lists must be read again.
     pub fresh: RwSignal<u32>,
+    /// The same, and the jobs that ended: see news().
+    news: Memo<(u32, Vec<u64>)>,
 }
 
 impl App {
+    /// Called where a list is loaded: it is loaded again as soon as somebody changed something or
+    /// a job ended, because both can make it old.
+    pub fn news(self) {
+        // read it: a memo that nobody ever read never tells of a change
+        drop(self.news.get());
+    }
     pub fn go(self, p: Page) {
         if self.unsaved.get_untracked() && self.page.with_untracked(|x| *x != p) {
             self.leave.set(Some(p));
@@ -175,7 +183,16 @@ pub fn app() -> App {
 /// The picture of a character. The number at the end goes up when they are drawn in another
 /// way, so that no browser shows an old one.
 pub fn portrait(kind: &str, with: &str, style: &str, size: u32) -> String {
-    format!("/api/portrait?kind={}&with={}&style={}&size={size}&v=2", api::enc(kind), api::enc(with), api::enc(style))
+    format!("/api/portrait?kind={}&with={}&style={}&size={size}&v=2{}", api::enc(kind), api::enc(with), api::enc(style), look_of(style))
+}
+
+/// A number that changes when somebody changes this look; nothing for the looks of the studio.
+pub fn look_of(style: &str) -> String {
+    if !style.starts_with("my-") {
+        return String::new();
+    }
+    let text = use_context::<App>().and_then(|a| a.boot.with(|b| b.styles.iter().find(|s| s.id == style).map(|s| format!("{s:?}")))).unwrap_or_default();
+    format!("-{:x}", text.bytes().fold(0xcbf29ce484222325u64, |h, b| (h ^ b as u64).wrapping_mul(0x100000001b3)))
 }
 
 /// Letters that can be read on a colour: dark ones or white ones.
@@ -209,9 +226,10 @@ pub fn in_sight(what: &'static str) {
 #[component]
 pub fn Shell() -> impl IntoView {
     let hash = move || window().location().hash().unwrap_or_default();
+    let (jobs, fresh) = (RwSignal::new(Vec::<Job>::new()), RwSignal::new(0));
     let app = App {
         boot: RwSignal::default(),
-        jobs: RwSignal::default(),
+        jobs,
         page: RwSignal::new(Page::read(&hash())),
         toast: RwSignal::new(None),
         turn: StoredValue::new(0),
@@ -220,7 +238,8 @@ pub fn Shell() -> impl IntoView {
         unsaved: RwSignal::new(false),
         leave: RwSignal::new(None),
         lost: RwSignal::new(false),
-        fresh: RwSignal::new(0),
+        fresh,
+        news: Memo::new(move |_| (fresh.get(), jobs.with(|j| j.iter().filter(|j| j.over).map(|j| j.id).collect()))),
     };
     provide_context(app);
     let loaded = RwSignal::new(false);

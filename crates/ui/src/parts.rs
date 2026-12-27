@@ -245,3 +245,96 @@ pub fn today() -> String {
     let d = js_sys::Date::new_0();
     format!("{:04}-{:02}-{:02}", d.get_full_year(), d.get_month() + 1, d.get_date())
 }
+
+/// A long list in pages: nobody scrolls to its end.
+#[derive(Clone, Copy)]
+pub struct Pages {
+    at: RwSignal<usize>,
+    per: usize,
+    count: Signal<usize>,
+}
+
+impl Pages {
+    pub fn new(per: usize, count: impl Fn() -> usize + Send + Sync + 'static) -> Self {
+        Self { at: RwSignal::new(0), per, count: Signal::derive(count) }
+    }
+    fn last(self) -> usize {
+        self.count.get().saturating_sub(1) / self.per
+    }
+    /// The page that is open. A list that became shorter shows its last one.
+    fn now(self) -> usize {
+        self.at.get().min(self.last())
+    }
+    /// What is shown now, of all.
+    pub fn cut<T>(self, all: Vec<T>) -> Vec<T> {
+        all.into_iter().skip(self.now() * self.per).take(self.per).collect()
+    }
+    /// Back to the beginning, because something else is looked for.
+    pub fn first(self) {
+        self.at.set(0);
+    }
+    /// The number of the page that is open, from 0.
+    pub fn open(self) -> usize {
+        self.now()
+    }
+    /// To the page with this thing on it.
+    pub fn show(self, i: usize) {
+        self.at.set(i / self.per);
+    }
+}
+
+/// The numbers under a list with pages; nothing while everything fits on one.
+#[component]
+pub fn Turn(pages: Pages, /** What is counted: "videos". */ what: &'static str) -> impl IntoView {
+    let line = NodeRef::<leptos::html::Nav>::new();
+    let go = move |to: usize| {
+        pages.at.set(to);
+        // the numbers stay under the mouse, also when the last page is shorter
+        let top = |n: &web_sys::HtmlElement| n.get_bounding_client_rect().top();
+        let before = line.get_untracked().map(|n| top(&n));
+        request_animation_frame(move || {
+            if let (Some(b), Some(n)) = (before, line.try_get_untracked().flatten()) {
+                window().scroll_by_with_x_and_y(0.0, top(&n) - b);
+            }
+        });
+    };
+    // 1 … 4 [5] 6 … 12
+    let numbers = move || {
+        let (now, last) = (pages.now(), pages.last());
+        let mut v: Vec<Option<usize>> = vec![];
+        for i in (0..=last).filter(|i| *i == 0 || *i == last || i.abs_diff(now) < 2) {
+            if v.last().is_some_and(|l| l.is_some_and(|l| l + 1 < i)) {
+                v.push(None);
+            }
+            v.push(Some(i));
+        }
+        v
+    };
+    move || (pages.last() > 0).then(|| view! {
+        <nav class="turn" aria-label=format!("Pages of the {what}") node_ref=line>
+            <button class="round" title="The page before" disabled=move || pages.now() == 0 on:click=move |_| go(pages.now() - 1)>"\u{2190}"</button>
+            {move || numbers().into_iter().map(|i| match i {
+                Some(i) => { let on = i == pages.now(); view! { <button class="number" class:on=on aria-current=on.then_some("page") on:click=move |_| go(i)>{i + 1}</button> }.into_any() }
+                None => view! { <i>"\u{2026}"</i> }.into_any(),
+            }).collect_view()}
+            <button class="round" title="The next page" disabled=move || pages.now() == pages.last() on:click=move |_| go(pages.now() + 1)>"\u{2192}"</button>
+            <small>{move || { let (a, n) = (pages.now() * pages.per, pages.count.get()); format!("{}\u{2013}{} of {n} {what}", a + 1, (a + pages.per).min(n)) }}</small>
+        </nav>
+    })
+}
+
+/// The parts of a long page as tabs: one of them is open, the others are one click away.
+#[component]
+pub fn Sections(names: &'static [Named], open: RwSignal<&'static str>) -> impl IntoView {
+    view! {
+        <div class="tabs sections" role="tablist">
+            {names.iter().map(|(id, name)| view! { <button role="tab" class:on=move || open.get() == *id aria-selected=move || (open.get() == *id).to_string() on:click=move |_| open.set(id)>{*name}</button> }).collect_view()}
+        </div>
+    }
+}
+
+/// The box to look for something in a list.
+#[component]
+pub fn Find(#[prop(into)] label: String, text: RwSignal<String>) -> impl IntoView {
+    view! { <input type="search" class="look-for" aria-label=label.clone() placeholder=label prop:value=move || text.get() on:input=move |e| text.set(event_target_value(&e)) /> }
+}

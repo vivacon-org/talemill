@@ -1,16 +1,26 @@
 //! Does this channel look like a factory? What comes again and again in its last videos.
 use crate::api;
+use crate::app::app;
 use leptos::prelude::*;
 use leptos::task::spawn_local;
 use studio_api::domain::variety::Variety;
 
 #[component]
 pub fn Alike(channel: String) -> impl IntoView {
+    let app = app();
     let seen = RwSignal::new(None::<Variety>);
-    spawn_local(async move {
-        if let Ok(v) = api::get::<Variety>(&format!("/api/channels/{channel}/variety")).await {
-            seen.try_set(Some(v));
-        }
+    let url = StoredValue::new(format!("/api/channels/{channel}/variety"));
+    Effect::new(move |_| {
+        // a new video is a new habit, or the end of one
+        app.news();
+        let url = url.get_value();
+        spawn_local(async move {
+            if let Ok(v) = api::get::<Variety>(&url).await
+                && seen.try_with_untracked(|s| s.as_ref() != Some(&v)) == Some(true)
+            {
+                seen.set(Some(v));
+            }
+        });
     });
     // two videos have no habits yet
     move || seen.get().filter(|v| !v.habits.is_empty()).map(|v| {

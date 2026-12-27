@@ -199,6 +199,9 @@ pub struct Hint {
     pub pose: String,
     /// One thing to show, or "none".
     pub thing: String,
+    /// How the voice says it, one of acting::MOODS, and the word it stresses.
+    pub mood: String,
+    pub word: String,
 }
 
 type Part<'a> = (Option<(&'a str, &'a str)>, &'a str);
@@ -1427,7 +1430,7 @@ mod tests {
         let text = "title: T\n---\n[city] king, agent\nHe looked at the machine for a long hour. The birds were not impressed by any of it.\n\n[city] pigeon\nPigeons again.";
         assert_eq!(sentences(text).len(), 3);
         assert_eq!(sentences(text)[0].0, "king, agent");
-        let h = |who: &str, face: &str, pose: &str, thing: &str| Hint { who: who.into(), face: face.into(), pose: pose.into(), thing: thing.into() };
+        let h = |who: &str, face: &str, pose: &str, thing: &str| Hint { who: who.into(), face: face.into(), pose: pose.into(), thing: thing.into(), ..Default::default() };
         let s = direct(text, &v, &[], &[h("agent", "shock", "reach", "Camera"), h("nobody", "blue", "fly", "bird")], &[]);
         assert!(s.contains("{b pose=reach face=shock}") && s.contains("+icon:camera#p1"), "{s}");
         assert!(!s.contains("blue") && !s.contains("pose=fly") && !s.contains("icon:bird") && s.contains("+pigeon#p2"), "{s}");

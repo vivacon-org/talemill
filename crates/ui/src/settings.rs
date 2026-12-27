@@ -2,7 +2,7 @@
 //! that are not wanted any more. (The settings of one channel are in channel.rs.)
 use crate::api;
 use crate::app::{App, Page, app, portrait};
-use crate::parts::{Chip, Empty, Sure, today};
+use crate::parts::{Chip, Empty, Find, Pages, Sure, Turn, today};
 use leptos::prelude::*;
 use leptos::task::spawn_local;
 use studio_api::{Boot, Item, What};
@@ -113,6 +113,9 @@ fn loss(i: &Item, what: What) -> String {
     }
 }
 
+/// So many are on one page.
+const MANY: usize = 12;
+
 /// All channels or all styles: those in use, or those in the archive.
 #[component]
 pub fn Space(what: What) -> impl IntoView {
@@ -126,13 +129,24 @@ pub fn Space(what: What) -> impl IntoView {
     let items = RwSignal::new(None::<Vec<Item>>);
     let doomed = RwSignal::new(None::<Item>);
     Effect::new(move |_| {
-        app.fresh.track();
+        app.news();
         spawn_local(async move {
             match api::get::<Vec<Item>>(url(what, "").trim_end_matches('/')).await {
                 Ok(v) => drop(items.try_set(Some(v))),
                 Err(e) => app.oops(e),
             }
         });
+    });
+    let find = RwSignal::new(String::new());
+    let shown = Memo::new(move |_| {
+        let q = find.get().trim().to_lowercase();
+        items.with(|v| v.iter().flatten().filter(|i| i.since.is_empty() != away.get() && (q.is_empty() || i.name.to_lowercase().contains(&q))).cloned().collect::<Vec<_>>())
+    });
+    let pages = Pages::new(MANY, move || shown.with(Vec::len));
+    Effect::new(move |_| {
+        find.track();
+        away.track();
+        pages.first();
     });
     let count = move |a: bool| items.with(|v| v.as_ref().map_or(String::new(), |v| v.iter().filter(|i| i.since.is_empty() != a).count().to_string()));
     let empty = move || view! {
@@ -150,16 +164,16 @@ pub fn Space(what: What) -> impl IntoView {
             <div class="chips">
                 <Chip on=Signal::derive(move || !away.get()) pick=Callback::new(move |()| app.go(Page::Space(what, false)))>"In use"<small>{move || count(false)}</small></Chip>
                 <Chip on=away pick=Callback::new(move |()| app.go(Page::Space(what, true)))>"Archive"<small>{move || count(true)}</small></Chip>
+                {move || items.with(|v| v.as_ref().is_some_and(|v| v.len() > MANY)).then(|| view! { <Find label=if what == What::Channels { "Look for a channel" } else { "Look for a style" } text=find /> })}
             </div>
             {move || match items.get() {
                 None => view! { <div class="wait">"One moment\u{2026}"</div> }.into_any(),
-                Some(v) => {
-                    let v: Vec<Item> = v.into_iter().filter(|i| i.since.is_empty() != away.get()).collect();
-                    if v.is_empty() {
-                        return empty().into_any();
-                    }
-                    view! { <div class="stock">{v.into_iter().map(|i| view! { <Thing i=i what=what doomed=doomed /> }).collect_view()}</div> }.into_any()
-                }
+                Some(_) if shown.with(Vec::is_empty) && find.with(|f| !f.trim().is_empty()) => view! { <p class="empty">"Nothing has this name."</p> }.into_any(),
+                Some(_) if shown.with(Vec::is_empty) => empty().into_any(),
+                Some(_) => view! {
+                    <div class="stock">{pages.cut(shown.get()).into_iter().map(|i| view! { <Thing i=i what=what doomed=doomed /> }).collect_view()}</div>
+                    <Turn pages=pages what=if what == What::Channels { "channels" } else { "styles" } />
+                }.into_any(),
             }}
             {move || doomed.get().map(|i| view! {
                 <Sure title=format!("Delete \u{201c}{}\u{201d} for good?", i.name) text=loss(&i, what) yes="Delete for good" bad=true close=Callback::new(move |()| doomed.set(None)) act=Callback::new(move |()| delete(app, i.clone(), what)) />
@@ -188,7 +202,7 @@ fn Thing(i: Item, what: What, doomed: RwSignal<Option<Item>>) -> impl IntoView {
         <article class="thing" class:away=away>
             {match &i.channel {
                 Some(c) => view! { <span class="pic" style=format!("--c:#{}", c.color)><img loading="lazy" src=portrait(&c.face, "", &c.style, 160) alt="" /></span> }.into_any(),
-                None => view! { <img class="look" loading="lazy" src=format!("/api/styles/{}/picture", i.id) alt="" /> }.into_any(),
+                None => view! { <img class="look" loading="lazy" src=crate::styles::style_picture(&i.id) alt="" /> }.into_any(),
             }}
             <div>
                 <h2>{i.name.clone()}</h2>

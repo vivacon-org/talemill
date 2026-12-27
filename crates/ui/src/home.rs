@@ -1,11 +1,11 @@
 //! The page of a channel: say what the next video is about; see all videos.
 use crate::api;
 use crate::app::{App, Page, Step, app, portrait};
-use crate::kinds::{LengthCards, TruthCards, kind_of};
-use crate::parts::{Menu, Switch, clock};
+use crate::kinds::{KindCards, LengthCards, TruthCards, kind_of};
+use crate::parts::{Find, Menu, Pages, Switch, Turn, clock};
 use crate::plan::{ChapterBox, PlanBox};
 use crate::settings::absent;
-use crate::styles::StyleCards;
+use crate::styles::{StyleCards, style_picture};
 use crate::topics::Topics;
 use crate::variety::Alike;
 use leptos::html;
@@ -43,12 +43,12 @@ pub fn Home(id: String) -> impl IntoView {
 
 /// One choice for the next video as a button: what it is, and what is chosen now.
 #[component]
-fn Pick(name: &'static str, open: RwSignal<&'static str>, #[prop(into)] now: Signal<String>, #[prop(into)] picture: Signal<String>) -> impl IntoView {
+fn Pick(name: &'static str, open: RwSignal<&'static str>, #[prop(into)] now: Signal<String>, #[prop(into)] picture: Signal<String>, /** One more word beside the name. */ #[prop(optional, into)] also: Signal<String>) -> impl IntoView {
     let on = move || open.get() == name;
     view! {
         <button class="choice" class:on=on aria-expanded=move || on().to_string() on:click=move |_| open.update(|o| *o = if *o == name { "" } else { name })>
             {move || { let p = picture.get(); (!p.is_empty()).then(|| view! { <img src=p alt="" /> }) }}
-            <span><small>{name}</small><b>{move || now.get()}</b></span>
+            <span><small>{name}{move || also.get()}</small><b>{move || now.get()}</b></span>
             <i class="arrow"></i>
         </button>
     }
@@ -83,11 +83,14 @@ fn Ask(channel: Channel) -> impl IntoView {
     let voice = RwSignal::new(channel.voice.clone());
     let music = RwSignal::new(String::new());
     let formats = RwSignal::new(channel.formats.clone());
-    // every channel tells in one way
-    let kind = StoredValue::new(kind_of(&channel.kind));
+    // every channel tells in one way; this one video may be told in another
+    let usual_way = StoredValue::new(channel.kind.clone());
+    let way = RwSignal::new(channel.kind.clone());
+    let other_way = Memo::new(move |_| way.with(|w| usual_way.with_value(|u| w != u)));
+    let kind = Memo::new(move |_| kind_of(&way.get()));
     // some ways can also tell what never happened
     let truth = RwSignal::new(Truth::Only);
-    let tells_tales = kind.with_value(|k| k.tale.is_some());
+    let tells_tales = Memo::new(move |_| kind.with(|k| k.tale.is_some()));
     // how it should feel, and the topic of the list that it came from: number and words
     let spirit = RwSignal::new(String::new());
     let chosen = RwSignal::new((0u64, String::new()));
@@ -98,7 +101,7 @@ fn Ask(channel: Channel) -> impl IntoView {
         formats.set(match l.as_str() { "long" => vec!["wide".into(), "tall".into()], "quick" => vec!["tall".into()], _ => usual.get_value() });
         length.set(l);
     });
-    let is_long = move || length.get() == "long" && !own.get() && !kind.with_value(|k| k.computed());
+    let is_long = move || length.get() == "long" && !own.get() && !kind.with(|k| k.computed());
     // only a real change builds the planning box anew
     let long = Memo::new(move |_| length.get() == "long");
     // which of the choices is open
@@ -114,15 +117,27 @@ fn Ask(channel: Channel) -> impl IntoView {
             truth.set(t);
         }
     };
+    let pick_way = move |w: String| {
+        if way.with_untracked(|x| *x == w) {
+            return;
+        }
+        way.set(w);
+        // a plan belongs to the way it was made for, and not every way can invent
+        wish.set(Wish::default());
+        if !tells_tales.get_untracked() {
+            truth.set(Truth::Only);
+        }
+    };
     // code tells it: there is nothing to plan, it has one length, and it needs no writer
-    let computed = Memo::new(move |_| kind.with_value(|k| k.computed()) && !own.get());
-    let can_plan = Memo::new(move |_| !own.get() && !computed.get() && (length.get() == "long" || kind.with_value(|k| !matches!(k.play.as_str(), "quiz" | "photos"))));
+    let computed = Memo::new(move |_| kind.with(|k| k.computed()) && !own.get());
+    let can_plan = Memo::new(move |_| !own.get() && !computed.get() && (length.get() == "long" || kind.with(|k| !matches!(k.play.as_str(), "quiz" | "photos"))));
     let sending = RwSignal::new(false);
     let id = StoredValue::new(channel.id.clone());
     let writer = app.boot.with_untracked(|b| b.writer);
     let send = move |look_first: bool| {
         let o = Order {
             channel: id.get_value(),
+            kind: if other_way.get_untracked() { way.get_untracked() } else { String::new() },
             idea: idea.get_untracked(),
             text: if own.get_untracked() { text.get_untracked() } else { String::new() },
             // the topic only counts as told when the words are still its own
@@ -153,6 +168,8 @@ fn Ask(channel: Channel) -> impl IntoView {
                     idea.set(String::new());
                     text.set(String::new());
                     spirit.set(String::new());
+                    // the next one is told as always
+                    pick_way(usual_way.get_value());
                     planning.set(false);
                     open.set("");
                     app.jobs.update(|l| if !l.iter().any(|x| x.id == j.id) { l.push(j.clone()) });
@@ -190,7 +207,7 @@ fn Ask(channel: Channel) -> impl IntoView {
                     view! {
                         <input type="text" class="title" aria-label="Title" placeholder="Title (you can leave this empty)" prop:value=move || idea.get() on:input=move |e| idea.set(event_target_value(&e)) />
                         <textarea rows="9" aria-label="Your text" placeholder="Write or paste the words that the voice should say. An empty line starts a new scene." prop:value=move || text.get() on:input=move |e| text.set(event_target_value(&e))></textarea>
-                        <p class="hint">{kind.with_value(|k| match k.play.as_str() {
+                        <p class="hint">{move || kind.with(|k| match k.play.as_str() {
                             "story" => "Words between *stars* are shown in big letters and not spoken.",
                             "photos" => "Start a scene with [photo: old bridge 1890] to look for a real picture. Words between *stars* are shown in big letters.",
                             "quiz" => "Write lines that start with Q:, A:, B:, C:, ANSWER: and WHY:. An empty line starts the next question.",
@@ -199,7 +216,7 @@ fn Ask(channel: Channel) -> impl IntoView {
                     }.into_any()
                 } else {
                     view! {
-                        <textarea rows="2" class="idea" aria-labelledby="ask" node_ref=wide_box placeholder=move || kind.with_value(|k| k.with(truth.get()).hint) prop:value=move || idea.get()
+                        <textarea rows="2" class="idea" aria-labelledby="ask" node_ref=wide_box placeholder=move || kind.with(|k| k.with(truth.get()).hint) prop:value=move || idea.get()
                             on:input=move |e| idea.set(event_target_value(&e))
                             on:keydown=move |e| if e.key() == "Enter" && !e.shift_key() && !e.is_composing() { e.prevent_default(); send(false) }></textarea>
                         {move || (!computed.get()).then(|| view! {
@@ -210,25 +227,37 @@ fn Ask(channel: Channel) -> impl IntoView {
                 {move || (planning.get() && can_plan.get()).then(|| {
                     // another choice plans anew
                     let truth = truth.get();
-                    let fun = Signal::stored(kind.with_value(|k| k.with(truth).fun()));
+                    let fun = Signal::stored(kind.with(|k| k.with(truth).fun()));
+                    let kind = way.get();
                     if long.get() {
-                        view! { <ChapterBox channel=id.get_value() idea=idea wish=wish fun=fun truth=truth /> }.into_any()
+                        view! { <ChapterBox channel=id.get_value() kind=kind idea=idea wish=wish fun=fun truth=truth /> }.into_any()
                     } else {
-                        view! { <PlanBox channel=id.get_value() idea=idea wish=wish fun=fun truth=truth /> }.into_any()
+                        view! { <PlanBox channel=id.get_value() kind=kind idea=idea wish=wish fun=fun truth=truth /> }.into_any()
                     }
                 })}
                 <div class="choices">
-                    {move || (tells_tales && !own.get()).then(|| view! {
+                    <Pick name="Way of telling" open=open now=Signal::derive(move || kind.with(|k| k.name.clone())) also=Signal::derive(move || if other_way.get() { ", this video only" } else { ", as always" }.to_string()) picture=Signal::derive(move || format!("/api/kinds/{}/picture", way.get())) />
+                    {move || (tells_tales.get() && !own.get()).then(|| view! {
                         <Pick name="True or invented?" open=open now=Signal::derive(move || TRUTHS.iter().find(|t| t.0 == truth.get()).map_or("", |t| t.2).to_string()) picture=Signal::derive(String::new) />
                     })}
                     {move || (!own.get() && !computed.get()).then(|| view! {
                         <Pick name="Length" open=open now=Signal::derive(move || { let l = length::length(&length.get()); format!("{}, {}", l.name, l.about.split(',').next().unwrap_or("").replace(" to ", "\u{2013}").replace("seconds", "s").replace("minutes", "min")) }) picture=Signal::derive(String::new) />
                     })}
                     <Pick name="Look" open=open now=Signal::derive(move || { let s = style.get(); if s.is_empty() { "They take turns".into() } else { styles(&s) } })
-                        picture=Signal::derive(move || { let s = style.get(); if s.is_empty() { s } else { format!("/api/styles/{s}/picture") } }) />
+                        picture=Signal::derive(move || { let s = style.get(); if s.is_empty() { s } else { style_picture(&s) } }) />
                     <Pick name="Voice and music" open=open now=Signal::derive(sound) picture=Signal::derive(String::new) />
                 </div>
                 {move || match open.get() {
+                    "Way of telling" => view! {
+                        <div class="choosing">
+                            <p class="hint">
+                                {format!("This channel tells in the way \u{201c}{}\u{201d}. Another choice here is only for this one video. ", kind_of(&usual_way.get_value()).name)}
+                                "To change it for all new videos, open the "<a href=Page::Settings(id.get_value()).write()>"channel settings"</a>"."
+                            </p>
+                            <KindCards only=app.boot.with_untracked(|b| b.kinds.iter().map(|k| k.id.clone()).collect()) value=way pick=Callback::new(move |w| { pick_way(w); picked() })
+                                note=Callback::new(move |k: String| if usual_way.with_value(|u| *u == k) { "This channel".to_string() } else { String::new() }) />
+                        </div>
+                    }.into_any(),
                     "True or invented?" => view! {
                         <div class="choosing"><TruthCards value=truth pick=Callback::new(move |t| { pick_truth(t); picked() }) /></div>
                     }.into_any(),
@@ -287,7 +316,7 @@ fn Ask(channel: Channel) -> impl IntoView {
                 {move || (!writer && !computed.get() && !own.get()).then(|| view! { <p class="hint">"The writer is switched off, so please bring your own text, or "<a href=Page::Plugs.write()>"choose a writer"</a>"."</p> })}
             </div>
         </section>
-        <Topics channel=channel.clone() truth=truth pick=Callback::new(move |t: Topic| {
+        <Topics channel=channel.clone() way=way truth=truth pick=Callback::new(move |t: Topic| {
             // a topic knows what it is
             if t.invented {
                 pick_truth(Truth::Invented);
@@ -325,6 +354,9 @@ pub fn Formats(value: RwSignal<Vec<String>>) -> impl IntoView {
         </div>
     }
 }
+
+/// So many videos are on one page.
+const MANY: usize = 12;
 
 /// What a video is at the moment: a name for the colours, and a word for people.
 fn state(c: &Card, in_line: bool) -> (&'static str, &'static str) {
@@ -374,6 +406,13 @@ fn Videos(channel: String) -> impl IntoView {
         let q = find.get().trim().to_lowercase();
         (only.get().is_empty() || state(c, false).0 == only.get()) && (q.is_empty() || c.title.to_lowercase().contains(&q) || c.series.to_lowercase().contains(&q))
     };
+    let fitting = Memo::new(move |_| cards.get().into_iter().flatten().filter(|c| fits(c)).collect::<Vec<_>>());
+    let pages = Pages::new(MANY, move || fitting.with(Vec::len));
+    Effect::new(move |_| {
+        find.track();
+        only.track();
+        pages.first();
+    });
     let mine = Memo::new(move |_| app.jobs.with(|j| j.iter().filter(|j| j.channel == id.get_value() && (!j.over || !j.error.is_empty() && j.error != "stopped")).cloned().collect::<Vec<_>>()));
     view! {
         <section class="videos">
@@ -385,7 +424,7 @@ fn Videos(channel: String) -> impl IntoView {
                         {kinds.get().into_iter().map(|(k, name, n)| view! { <button class="chip" class:on=move || only.get() == k aria-pressed=move || (only.get() == k).to_string() on:click=move |_| only.set(k)>{name}" "<small>{n}</small></button> }).collect_view()}
                     </div>
                 })}
-                {move || (count.get() > 12).then(|| view! { <input type="search" aria-label="Look for a video" placeholder="Look for a video" prop:value=move || find.get() on:input=move |e| find.set(event_target_value(&e)) /> })}
+                {move || (count.get() > 8).then(|| view! { <Find label="Look for a video" text=find /> })}
             </header>
             <div class="grid">
                 // big: what is being made now, what failed, and what has no picture yet
@@ -395,15 +434,16 @@ fn Videos(channel: String) -> impl IntoView {
                 }}
                 {move || {
                     let (busy, line): (Vec<Job>, Vec<Job>) = mine.get().into_iter().filter(|j| !j.over).partition(|j| !waits(j));
-                    cards.get().map(|v| v.into_iter().filter(|c| fits(c) && !busy.iter().any(|j| j.slug == c.slug)).map(|c| {
+                    pages.cut(fitting.get()).into_iter().filter(|c| !busy.iter().any(|j| j.slug == c.slug)).map(|c| {
                         let job = line.iter().find(|j| j.slug == c.slug).map(|j| j.id);
                         view! { <VideoCard channel=id.get_value() card=c line=job changed=Callback::new(move |()| load()) /> }
-                    }).collect_view())
+                    }).collect_view()
                 }}
                 // something is coming: grey cards, so that the page does not jump
                 {move || cards.with(Option::is_none).then(|| (0..6).map(|_| view! { <div class="card ghost"><div class="poster"></div></div> }).collect_view())}
             </div>
-            {move || (count.get() > 0 && !cards.with(|c| c.iter().flatten().any(fits))).then(|| view! { <p class="empty">"No video fits. "<button class="quiet" on:click=move |_| { find.set(String::new()); only.set("") }>"Show all"</button></p> })}
+            <Turn pages=pages what="videos" />
+            {move || (count.get() > 0 && fitting.with(Vec::is_empty)).then(|| view! { <p class="empty">"No video fits. "<button class="quiet" on:click=move |_| { find.set(String::new()); only.set("") }>"Show all"</button></p> })}
             {move || (cards.with(|c| c.as_ref().is_some_and(Vec::is_empty)) && mine.with(Vec::is_empty)).then(|| view! { <p class="empty">"No videos yet. The first one starts with an idea, up there."</p> })}
         </section>
     }
@@ -492,6 +532,12 @@ fn VideoCard(channel: String, card: Card, line: Option<u64>, changed: Callback<(
             }
         });
     };
+    // told in another way than the rest of the channel
+    let other = app.boot.with_untracked(|b| {
+        let way = if card.kind.is_empty() { "story" } else { &card.kind };
+        let usual = c.with_value(|c| b.channels.iter().any(|x| x.id == *c && x.kind == way));
+        b.kinds.iter().find(|k| k.id == way && !usual && card.broken.is_empty()).map(|k| k.name.clone())
+    });
     let title = StoredValue::new(card.title.clone());
     let remove = move |_| {
         spawn_local(async move {
@@ -512,9 +558,10 @@ fn VideoCard(channel: String, card: Card, line: Option<u64>, changed: Callback<(
                 {if broken {
                     view! { <div class="torn">{card.broken.clone()}</div> }.into_any()
                 } else {
-                    view! { <img loading="lazy" src=format!("{}/poster?a=tall&w=360&v={}", url.get_value(), card.stamp) alt="" /> }.into_any()
+                    view! { <img loading="lazy" src=format!("{}/poster?a=tall&w=360&v={}-{}", url.get_value(), card.stamp, card.made) alt="" /> }.into_any()
                 }}
                 <span class=format!("mark {mark}")>{word}</span>
+                {other.map(|o| view! { <span class="told" title="This video is told in another way than the others here">{o}</span> })}
                 {card.score.filter(|_| done).map(|s| view! { <span class="score" title="Quality, out of 100">{format!("{s:.0}")}</span> })}
             </a>
             <footer>

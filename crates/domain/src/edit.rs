@@ -31,6 +31,7 @@ pub fn retext(line: &mut Line, text: &str) {
             if t.say.is_none() && w.text == t.text {
                 t.say = w.say.clone();
             }
+            t.stress |= w.stress;
         }
         from = o + 1;
     }
@@ -113,7 +114,7 @@ pub fn remove_id(sc: &mut SceneSrc, gone: &str) {
 pub fn split_line(sc: &mut SceneSrc, line: usize, word: usize) {
     let Some(l) = sc.lines.get_mut(line) else { return };
     let word = word.min(l.words.len());
-    let rest = Line { who: l.who.clone(), words: l.words.split_off(word), pause: l.pause, tail: std::mem::take(&mut l.tail) };
+    let rest = Line { who: l.who.clone(), mood: l.mood.clone(), words: l.words.split_off(word), pause: l.pause, tail: std::mem::take(&mut l.tail) };
     l.pause = PAUSE;
     sc.lines.insert(line + 1, rest);
 }

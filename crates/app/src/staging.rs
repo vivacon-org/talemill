@@ -1,13 +1,15 @@
 //! Plain narration -> a script with places, people and music. No AI: the rules decide.
 use crate::Studio;
+use crate::wording::strip_stars;
 use anyhow::Result;
 use std::collections::BTreeSet;
+use studio_domain::acting::{self, Thought};
 use studio_domain::channel::Channel;
 use studio_domain::edit::name_texts;
 use studio_domain::kind::Kind;
 use studio_domain::play::{Shown, play};
 use studio_domain::script::{Script, parse};
-use studio_domain::stage::{Hint, Words, direct};
+use studio_domain::stage::{Hint, Words, direct, sentences};
 
 impl Studio {
     /// Plain narration -> staged script. Without hints it needs no AI at all.
@@ -39,6 +41,9 @@ impl Studio {
             }
         }
         name_texts(&mut s);
+        // how the voice says it: the ideas of the writer, and the rules wherever there are none
+        let thoughts: Vec<Thought> = if hints.is_empty() { vec![] } else { sentences(outline).into_iter().zip(hints).map(|((_, text), h)| Thought { text: strip_stars(&text), mood: h.mood.clone(), word: h.word.clone() }).collect() };
+        acting::direct(&mut s, &thoughts);
         for (k, v) in [("voice", channel.voice.clone()), ("speed", channel.speed.to_string()), ("style", channel.style.clone()), ("tags", channel.tags.clone())] {
             if s.get(k).is_empty() && !v.is_empty() {
                 s.meta.insert(k.into(), v);

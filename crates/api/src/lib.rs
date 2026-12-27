@@ -60,6 +60,10 @@ pub struct Card {
     pub seconds: f32,
     /// Changes when the picture changes, so the browser loads it again.
     pub stamp: u64,
+    /// When its newest film was made, 0 = never. The same script can be made again: the film is a
+    /// new one then, and only this tells of it.
+    #[serde(default)]
+    pub made: u64,
     pub published: bool,
     /// Why it cannot be opened; empty = it can.
     #[serde(default)]
@@ -87,6 +91,8 @@ pub const STORY: &str = "Writing the story";
 #[serde(default)]
 pub struct Order {
     pub channel: String,
+    /// The way of telling for this one video; "" = the one of the channel.
+    pub kind: String,
     /// The idea, or the title of an own story.
     pub idea: String,
     /// The user's own words; empty = let the writer write.
@@ -198,6 +204,9 @@ pub struct Subtitles {
     /// A tall video with these words in the picture is there; "old" = something changed since.
     pub video: bool,
     pub old: bool,
+    /// When that video was made, 0 = never.
+    #[serde(default)]
+    pub made: u64,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]

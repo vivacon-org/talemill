@@ -1,4 +1,5 @@
 //! Plug: the Kokoro-82M voice (Apache-2.0) on ONNX Runtime, on this machine.
+pub mod acting;
 mod engine;
 mod leftovers;
 mod sounds;
@@ -7,6 +8,7 @@ mod voices;
 
 use anyhow::Result;
 use std::path::Path;
+use studio_domain::acting::Manner;
 use studio_domain::ports::{Choice, Speech, Voice};
 
 pub struct Kokoro {
@@ -32,9 +34,19 @@ impl Voice for Kokoro {
     }
 
     fn speak(&self, text: &str, voice: &str, speed: f32) -> Result<Speech> {
+        self.act(text, voice, speed, &Manner::default())
+    }
+
+    fn act(&self, text: &str, voice: &str, speed: f32, how: &Manner) -> Result<Speech> {
         let sounds = self.reader.read(text, voice)?;
         let style = self.voices.style(voice, sounds.ids.len() - 2)?;
-        let said = self.engine.speak(&sounds, style, speed)?;
-        Ok(timing::speech(text, &sounds, &said))
+        if how.plain() {
+            return Ok(timing::speech(text, &sounds, &self.engine.speak(&sounds, style, speed, |p| p)?));
+        }
+        let colour = acting::colour(&how.mood);
+        let said = self.engine.speak(&sounds, style, speed * colour.speed, |p| acting::act(&p, &sounds, text, how))?;
+        let mut speech = timing::speech(text, &sounds, &said);
+        acting::tint(&mut speech.samples, speech.sample_rate as f32, &colour);
+        Ok(speech)
     }
 }

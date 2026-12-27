@@ -1,5 +1,6 @@
 //! The editor of one video: the script is the only truth. Every change goes to the server, which
 //! saves it in the database; then it is asked for the exact time of every word.
+mod acting;
 mod finish;
 mod languages;
 mod look;
@@ -56,6 +57,8 @@ pub struct Ed {
     turn: StoredValue<u32>,
     /// The version of the script that this page knows; None = save it in any case.
     version: StoredValue<Option<u64>>,
+    /// The script as the studio has it, as far as this page knows.
+    known: StoredValue<Script>,
     /// A change is on its way to the studio.
     sending: StoredValue<bool>,
     /// Somebody else changed this video, and the user has not said yet what to do about it.
@@ -154,12 +157,21 @@ impl Ed {
             gloo_timers::future::TimeoutFuture::new(40).await;
         }
         let Some(seen) = self.version.try_get_value() else { return Err("This page was closed.".into()) };
+        // who changed nothing sends nothing: a job may just be correcting this script, and that
+        // would look as if two people had changed it
+        let script = self.script.get_untracked();
+        if seen.is_some() && self.known.with_value(|k| *k == script) {
+            return Ok(());
+        }
         self.sending.set_value(true);
         let url = self.url(&seen.map_or(String::new(), |v| format!("?version={v}")));
-        let r = api::put::<u64>(&url, &self.script.get_untracked()).await;
+        let r = api::put::<u64>(&url, &script).await;
         self.sending.try_set_value(false);
         match &r {
-            Ok(v) => drop(self.version.try_set_value(Some(*v))),
+            Ok(v) => {
+                self.version.try_set_value(Some(*v));
+                self.known.try_set_value(script);
+            }
             Err(e) if api::others(e) => drop(self.clash.try_set(true)),
             Err(_) => {}
         }
@@ -174,6 +186,10 @@ impl Ed {
     /// Reads the video again: a job or somebody else changed it. "Undo" brings back what was here.
     fn renew(self) {
         spawn_local(async move {
+            // first what is on its way; otherwise this news would be lost
+            while self.saving.try_get_untracked() == Some(true) {
+                gloo_timers::future::TimeoutFuture::new(100).await;
+            }
             let Ok(v) = api::get::<Video>(&self.url("")).await else { return };
             // something was typed in the meantime: when it is saved, the studio finds out
             if self.turn.try_get_value().is_none() || !self.saved() && !self.clash.get_untracked() {
@@ -183,6 +199,7 @@ impl Ed {
             self.warnings.set(v.warnings);
             if let Some(s) = v.script.filter(|_| self.version.get_value() != Some(v.version)) {
                 self.version.set_value(Some(v.version));
+                self.known.set_value(s.clone());
                 self.past.update(|p| p.push(self.script.get_untracked()));
                 self.future.update(Vec::clear);
                 self.script.set(s);
@@ -356,6 +373,7 @@ pub fn Editor(channel: String, slug: String) -> impl IntoView {
         future: RwSignal::default(),
         turn: StoredValue::new(0),
         version: StoredValue::new(None),
+        known: StoredValue::default(),
         sending: StoredValue::new(false),
         clash: RwSignal::new(false),
     };
@@ -374,6 +392,7 @@ pub fn Editor(channel: String, slug: String) -> impl IntoView {
                     if let Some(s) = v.script {
                         ed.wide.set(s.get("formats") == "wide");
                         ed.version.set_value(Some(v.version));
+                        ed.known.set_value(s.clone());
                         ed.script.set(s);
                         ed.save();
                         ready.set(true);
@@ -393,7 +412,7 @@ pub fn Editor(channel: String, slug: String) -> impl IntoView {
         let _ = written.get();
         if !ready.get_untracked() {
             load();
-        } else if ed.saved() {
+        } else if !ed.failed.get_untracked() {
             // the job corrects the script, and the finished video belongs to it
             ed.renew();
         }

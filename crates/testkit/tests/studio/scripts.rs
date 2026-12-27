@@ -8,6 +8,7 @@ use studio_domain::review::plain;
 use studio_domain::script::{Script, parse, print};
 use studio_domain::storyboard::Aspect;
 use studio_domain::truth::Truth;
+use studio_testkit::writer::{ScriptedWriter, ask};
 use studio_testkit::{CHANNEL, Kit, case, list, project};
 
 /// example/*/videos/*.vs and tests/scripts/*.vs
@@ -187,4 +188,47 @@ fn an_experiment_needs_no_writer() {
     // what it cannot work out it says, and offers what it can
     let no = write("why do cats purr").unwrap_err().to_string();
     assert!(no.contains("Try: "), "{no}");
+}
+
+/// A new story knows how it is said, from the ideas of the writer and from the rules.
+#[test]
+fn a_new_story_is_acted() {
+    let k = Kit::new().unwrap();
+    let all = |s: &Script| s.scenes.iter().flat_map(|x| x.lines.clone()).collect::<Vec<_>>();
+    let rules = all(&k.studio.stage(GOOD, &k.channel().unwrap(), &[]).unwrap());
+    assert!(rules.iter().all(|l| studio_domain::acting::is_mood(&l.mood)), "every line has a mood");
+    assert!(rules.iter().any(|l| l.words.iter().any(|w| w.stress)));
+    // the second sentence is said as the writer wants it
+    let k = Kit::written_by(ScriptedWriter::new().on(ask::HINTS, "2 | nobody | happy | hips | none | sad | the")).unwrap();
+    let hints = k.studio.hints(GOOD, &|_| true);
+    assert_eq!((hints[1].mood.as_str(), hints[1].word.as_str(), hints[0].mood.as_str()), ("sad", "the", ""));
+    let wanted = all(&k.studio.stage(GOOD, &k.channel().unwrap(), &hints).unwrap());
+    let said = studio_domain::stage::sentences(GOOD)[1].1.replace('*', "");
+    let (was, is) = (rules.iter().find(|l| said.contains(&l.caption_text())).unwrap(), wanted.iter().find(|l| said.contains(&l.caption_text())).unwrap());
+    assert!(was.mood != "sad" && is.mood == "sad", "{said}");
+}
+
+/// The same for a story that was written before the voices could act.
+#[test]
+fn the_writer_directs_an_old_story() {
+    let old = parse("title: T\n---\n== paper\nThe birds won.\nNobody was ready for that.\n").unwrap();
+    let k = Kit::written_by(ScriptedWriter::new().on("direct voice storyteller birds", "1 | dry | won\n2 | Sad | *Nobody*").then("I would say it slowly.")).unwrap();
+    let t = k.studio.thoughts(&old).unwrap();
+    let mut new = old.clone();
+    studio_domain::acting::direct(&mut new, &t);
+    assert!(print(&new).contains("(dry) The birds ^won.\n(sad) ^Nobody was ready"), "{}", print(&new));
+    assert!(k.studio.thoughts(&old).is_err(), "an answer without the form directs nothing");
+}
+
+/// A sentence with another mood is spoken again, and only this one.
+#[test]
+fn a_mood_is_another_recording() {
+    let k = Kit::new().unwrap();
+    let sound = |body: &str| {
+        let e = k.open("moods", &format!("title: T\n---\n== paper\n{body}\nGood night.\n")).unwrap();
+        k.studio.speak(&e.script).unwrap().into_iter().map(|t| t.file).collect::<Vec<_>>()
+    };
+    let (plain, sad, heavy) = (sound("It never came."), sound("(sad) It never came."), sound("(sad) It ^never came."));
+    assert!(plain[0] != sad[0] && sad[0] != heavy[0] && plain[0] != heavy[0]);
+    assert!(plain[1] == sad[1] && sad[1] == heavy[1]);
 }

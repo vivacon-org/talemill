@@ -14,7 +14,38 @@ pub struct Sounds {
     pub ids: Vec<i64>,
     /// For every sound the token it belongs to.
     pub owner: Vec<usize>,
+    /// The sign of every sound, a space for the silence.
+    pub signs: Vec<char>,
     pub tokens: Vec<MToken>,
+}
+
+impl Sounds {
+    /// Part of a word: no silence, no comma.
+    pub fn letter(&self, i: usize) -> bool {
+        self.signs.get(i).is_some_and(|c| c.is_alphabetic() || matches!(c, 'ˈ' | 'ˌ' | 'ː'))
+    }
+
+    /// Vowels can be held.
+    pub fn vowel(&self, i: usize) -> bool {
+        self.signs.get(i).is_some_and(|c| "AIOQWYaeiouæɑɐɒɔəɛɜɚɪʊʌᵊᵻː".contains(*c))
+    }
+
+    /// For every token the word of the text it belongs to, by counting characters.
+    pub fn words(&self, text: &str) -> Vec<Option<usize>> {
+        let input: Vec<usize> = text.split_whitespace().map(|w| w.chars().count()).collect();
+        let (mut w, mut used) = (0usize, 0usize);
+        self.tokens
+            .iter()
+            .map(|t| {
+                while w < input.len() && used >= input[w] {
+                    used -= input[w];
+                    w += 1;
+                }
+                used += t.text.chars().filter(|c| !c.is_whitespace()).count();
+                (w < input.len()).then_some(w)
+            })
+            .collect()
+    }
 }
 
 pub struct Reader {
@@ -36,21 +67,23 @@ impl Reader {
     pub fn read(&self, text: &str, voice: &str) -> Result<Sounds> {
         let g2p = if voice.starts_with('b') { &self.gb } else { &self.us };
         let (_, tokens) = g2p.lock().map_err(|e| anyhow!("{e}"))?.g2p(text).map_err(|x| anyhow!("{x:?}"))?;
-        let (mut ids, mut owner) = (vec![0i64], vec![NOBODY]);
+        let (mut ids, mut owner, mut signs) = (vec![0i64], vec![NOBODY], vec![' ']);
         for (i, t) in tokens.iter().enumerate() {
             let ph = t.phonemes.clone().unwrap_or_default();
             for c in ph.chars().chain(t.whitespace.chars()) {
                 if let Some(id) = self.vocab.get(&c) {
                     ids.push(*id);
                     owner.push(i);
+                    signs.push(c);
                 }
             }
         }
         ids.push(0);
         owner.push(NOBODY);
+        signs.push(' ');
         if ids.len() > MOST {
             bail!("line too long for the voice: '{text}'");
         }
-        Ok(Sounds { ids, owner, tokens })
+        Ok(Sounds { ids, owner, signs, tokens })
     }
 }

@@ -3,7 +3,7 @@ use crate::api;
 use crate::app::{Page, app, portrait};
 use crate::home::Formats;
 use crate::parts::*;
-use crate::kinds::KindCards;
+use crate::kinds::{KindCards, kind_of};
 use crate::settings::{absent, put_away, renew};
 use crate::styles::StyleCards;
 use leptos::prelude::*;
@@ -17,6 +17,11 @@ const COLORS: [Named; 10] = [
     ("ffc93c", "Yellow"), ("f28c38", "Orange"), ("e4483b", "Red"), ("e86a92", "Pink"), ("9b6bd3", "Purple"), ("4b6bff", "Blue"), ("3fa7d6", "Light blue"), ("2a9d8f", "Teal"), ("6aa84f", "Green"), ("8a7f73", "Grey"),
 ];
 
+/// The parts of this page: only one of them is open.
+const PARTS: [Named; 5] = [("what", "What it is"), ("look", "Face and style"), ("way", "Way of telling"), ("sound", "Voice and music"), ("video", "Formats and subtitles")];
+/// So many faces are on one page.
+const FACES: usize = 24;
+
 #[component]
 pub fn Settings(id: Option<String>) -> impl IntoView {
     let app = app();
@@ -26,12 +31,25 @@ pub fn Settings(id: Option<String>) -> impl IntoView {
         return absent(app, id);
     }
     app.title(&known.as_ref().map_or("New channel".to_string(), |c| format!("Settings of {}", c.name)));
-    let mut ways = app.boot.with_untracked(|b| b.free.clone());
-    if new && ways.is_empty() {
+    let free = app.boot.with_untracked(|b| b.free.clone());
+    if new && free.is_empty() {
         return view! { <Empty title="Every way of telling has its channel" text="Two channels that tell in the same way would look alike. Change a channel, or delete one for good in the settings: then its way is free." button="Open the settings" act=Callback::new(move |()| app.go(Page::Space(What::Channels, false))) /> }.into_any();
     }
-    let first = known.unwrap_or_else(|| Channel { name: String::new(), kind: ways[0].clone(), ..Default::default() });
-    ways.push(first.kind.clone());
+    let first = known.unwrap_or_else(|| Channel { name: String::new(), kind: free[0].clone(), ..Default::default() });
+    // a new channel gets a free way; one that is there can also swap with another one
+    let ways: Vec<String> = if new { free.clone() } else { app.boot.with_untracked(|b| b.kinds.iter().map(|k| k.id.clone()).collect()) };
+    let own_way = first.kind.clone();
+    let whose = StoredValue::new({
+        let me = first.id.clone();
+        move |k: &str| {
+            if free.iter().any(|f| f == k) || k == own_way {
+                return None;
+            }
+            // a channel in the archive keeps its way as well
+            Some(app.boot.with_untracked(|b| b.channels.iter().find(|c| c.kind == k && c.id != me).map(|c| c.name.clone())).unwrap_or_else(|| "a channel in the archive".into()))
+        }
+    });
+    let whose = move |k: &str| whose.with_value(|f| f(k));
     let c = RwSignal::new(first.clone());
     let formats = RwSignal::new(first.formats.clone());
     let start = StoredValue::new(first.clone());
@@ -42,12 +60,14 @@ pub fn Settings(id: Option<String>) -> impl IntoView {
     let nameless = move || c.with(|c| c.name.trim().is_empty());
     let text = move |f: fn(&Channel) -> &String| Signal::derive(move || c.with(|c| f(c).clone()));
     let set = move |f: fn(&mut Channel) -> &mut String| Callback::new(move |v: String| c.update(|c| *f(c) = v.trim().to_string()));
-    let save = move |_| {
+    // the name of the channel that has the chosen way now
+    let sure = RwSignal::new(None::<String>);
+    let send = move |swap: bool| {
         let mut v = c.get_untracked();
         v.formats = formats.get_untracked();
         saving.set(true);
         spawn_local(async move {
-            match api::put::<Channel>("/api/channels", &v).await {
+            match api::put::<Channel>(if swap { "/api/channels?swap=true" } else { "/api/channels" }, &v).await {
                 Ok(c) => {
                     // also the order of the channels and the free ways are different now
                     renew(app).await;
@@ -59,6 +79,11 @@ pub fn Settings(id: Option<String>) -> impl IntoView {
             saving.try_set(false);
         });
     };
+    let save = move |_| match c.with_untracked(|c| whose(&c.kind)) {
+        Some(name) => sure.set(Some(name)),
+        None => send(false),
+    };
+    let way_name = |id: &str| kind_of(id).name;
     let archive = move |_| {
         if changed.get_untracked() {
             app.oops("Save your changes first, or take them back.");
@@ -68,7 +93,15 @@ pub fn Settings(id: Option<String>) -> impl IntoView {
         }
     };
     let moods: Vec<String> = app.boot.with_untracked(|b| b.tunes.iter().flat_map(|t| t.tags.clone()).collect::<BTreeSet<_>>().into_iter().collect());
-    let faces: Vec<String> = app.boot.with_untracked(|b| b.cast.keys().cloned().collect());
+    // the chosen face comes first
+    let faces = StoredValue::new({
+        let mut v: Vec<String> = app.boot.with_untracked(|b| b.cast.keys().cloned().collect());
+        v.sort_by_key(|f| *f != first.face);
+        v
+    });
+    let pages = Pages::new(FACES, move || faces.with_value(Vec::len));
+    let tab = RwSignal::new("what");
+    let away = move |t: &'static str| move || tab.get() != t;
     view! {
         <div class="settings">
             <header class="top">
@@ -76,8 +109,9 @@ pub fn Settings(id: Option<String>) -> impl IntoView {
                 <p>"Every channel has its own videos, look, voice and way of talking. You can change all of this later."</p>
                 {(!new).then(|| view! { <button class="second" on:click=archive>"Move to the archive"</button> })}
             </header>
-            <div class="cols">
-                <section class="panel">
+            <Sections names=&PARTS open=tab />
+            <div class="cols one">
+                <section class="panel" class:hidden=away("what")>
                     <h2>"What is it?"</h2>
                     <Line label="Name" value=text(|c| &c.name) set=set(|c| &mut c.name) hint="Weird Little History" />
                     <Area label="What is it about? The writer reads this." value=text(|c| &c.about) set=set(|c| &mut c.about) hint="Short, true and funny stories from history." />
@@ -88,23 +122,21 @@ pub fn Settings(id: Option<String>) -> impl IntoView {
                     <Area label="Text at the end of every description" value=text(|c| &c.footer) set=set(|c| &mut c.footer) hint="New video every Tuesday." />
                     <Line label="Tags for every video" value=text(|c| &c.tags) set=set(|c| &mut c.tags) hint="history, funny, facts" />
                 </section>
-                <section class="panel">
+                <section class="panel" class:hidden=away("look")>
                     <h2>"Its face and colour"</h2>
                     <div class="faces">
-                        {faces.into_iter().map(|f| { let (a, b) = (f.clone(), f.clone()); view! {
+                        {move || pages.cut(faces.get_value()).into_iter().map(|f| { let (a, b) = (f.clone(), f.clone()); view! {
                             <button class="mini" class:on=move || c.with(|c| c.face == a) title=name_of(&f) on:click=move |_| c.update(|c| c.face = b.clone())><img loading="lazy" src=portrait(&f, "", "sticker", 160) alt=name_of(&f) /></button>
                         }}).collect_view()}
                     </div>
+                    <Turn pages=pages what="faces" />
                     <div class="swatches">
                         {COLORS.iter().map(|(x, name)| view! { <button style:background=format!("#{x}") class:on=move || c.with(|c| c.color == *x) title=*name on:click=move |_| c.update(|c| c.color = x.to_string())></button> }).collect_view()}
                         <label class="own" class:on=move || c.with(|c| !COLORS.iter().any(|x| x.0 == c.color)) title="Any other colour">
                             <input type="color" aria-label="Any other colour" prop:value=move || c.with(|c| format!("#{}", c.color)) on:input=move |e| c.update(|c| c.color = event_target_value(&e).trim_start_matches('#').to_string()) />
                         </label>
                     </div>
-                    <h2>"How new videos start"</h2>
-                    <div class="label">"Way of telling: every way has one channel, so only the free ones are here"</div>
-                    <KindCards only=ways value=Signal::derive(move || c.with(|c| c.kind.clone())) pick=Callback::new(move |k| c.update(|c| c.kind = k)) />
-                    <div class="label">"Style"</div>
+                    <h2>"The style of new videos"</h2>
                     <StyleCards value=Signal::derive(move || c.with(|c| c.style.clone())) pick=Callback::new(move |s| c.update(|c| c.style = s)) />
                     <div class="label">"Other looks: they take turns with the style above, so that the videos do not look alike"</div>
                     <div class="chips">
@@ -113,6 +145,15 @@ pub fn Settings(id: Option<String>) -> impl IntoView {
                                 pick=Callback::new(move |()| c.update(|c| if c.looks.contains(&b) { c.looks.retain(|x| *x != b) } else { c.looks.push(b.clone()) }))>{s.name.clone()}</Chip>
                         }}).collect_view()}
                     </div>
+                </section>
+                <section class="panel" class:hidden=away("way")>
+                    <h2>"How it tells its stories"</h2>
+                    <p class="hint">{if new { "Every new video of this channel starts like this. Every way has one channel, so only the free ones are here." } else { "Every new video of this channel starts like this. You can choose another way for one single video where you order it. Every way has one channel: when you take the one of another channel, the two swap." }}</p>
+                    <KindCards only=ways value=Signal::derive(move || c.with(|c| c.kind.clone())) pick=Callback::new(move |k| c.update(|c| c.kind = k))
+                        note=Callback::new(move |k: String| whose(&k).unwrap_or_default()) />
+                </section>
+                <section class="panel" class:hidden=away("sound")>
+                    <h2>"The sound of new videos"</h2>
                     <div class="label">"Voice"</div>
                     <Voices value=Signal::derive(move || c.with(|c| c.voice.clone())) pick=Callback::new(move |v| c.update(|c| c.voice = v)) />
                     <Slide label="Speed" min=0.8 max=1.4 step=0.02 value=Signal::derive(move || c.with(|c| c.speed)) set=Callback::new(move |v| c.update(|c| c.speed = v)) />
@@ -122,6 +163,9 @@ pub fn Settings(id: Option<String>) -> impl IntoView {
                             <Chip on=Signal::derive(move || c.with(|c| c.music.contains(&a))) pick=Callback::new(move |()| c.update(|c| if c.music.contains(&b) { c.music.retain(|x| *x != b) } else { c.music.push(b.clone()) }))>{m.clone()}</Chip>
                         }}).collect_view()}
                     </div>
+                </section>
+                <section class="panel" class:hidden=away("video")>
+                    <h2>"What is made of every new video"</h2>
                     <Formats value=formats />
                     <p class="label">"Subtitles for every new video"</p>
                     <div class="chips">
@@ -133,6 +177,13 @@ pub fn Settings(id: Option<String>) -> impl IntoView {
                     </div>
                 </section>
             </div>
+            {move || sure.get().map(|other| {
+                let (mine, theirs) = (start.with_value(|s| way_name(&s.kind)), c.with_untracked(|c| way_name(&c.kind)));
+                view! {
+                    <Sure title="Swap the ways of telling?" yes="Swap and save" close=Callback::new(move |()| sure.set(None)) act=Callback::new(move |()| send(true))
+                        text=format!("\u{201c}{theirs}\u{201d} belongs to {other}. That one gets \u{201c}{mine}\u{201d} instead. The topics that wait go with their way; all videos stay where they are, as they are.") />
+                }
+            })}
             <div class="go sticky">
                 <button class="big" disabled=move || saving.get() || !changed.get() || nameless() on:click=save>{move || if saving.get() { "Saving\u{2026}" } else if new { "Create the channel" } else { "Save" }}</button>
                 {move || (changed.get() && !new).then(|| view! { <button class="second" on:click=move |_| { let s = start.get_value(); formats.set(s.formats.clone()); c.set(s) }>"Take the changes back"</button> })}
@@ -157,7 +208,7 @@ pub fn Voices(#[prop(into)] value: Signal<String>, pick: Callback<String>) -> im
         <div class="voices">
             {voices.into_iter().map(|v| {
                 let (a, b) = (v.id.clone(), v.id.clone());
-                let url = StoredValue::new(format!("/api/voice/{}", v.id));
+                let url = StoredValue::new(format!("/api/voice/{}?v=2", v.id));
                 view! {
                     <div class="voice" class:on=move || value.get() == a>
                         <button class="round" title="Listen" on:click=move |_| app.hear(url.get_value())>{move || if app.hearing.get() == url.get_value() { "\u{25a0}" } else { "\u{25b6}" }}</button>

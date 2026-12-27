@@ -47,25 +47,14 @@ fn of_tokens(s: &Sounds, durations: &[f32]) -> (Vec<Span>, f32) {
     (spans, at)
 }
 
-/// Tokens -> the words of the input, by counting characters.
+/// Tokens -> the words of the input.
 fn of_words(text: &str, s: &Sounds, spans: &[Span]) -> Vec<Span> {
-    let input: Vec<usize> = text.split_whitespace().map(|w| w.chars().count()).collect();
-    let mut words: Vec<Span> = vec![None; input.len()];
-    let (mut w, mut used) = (0usize, 0usize);
-    for (t, span) in s.tokens.iter().zip(spans) {
-        let len = t.text.chars().filter(|c| !c.is_whitespace()).count();
-        while w < input.len() && used >= input[w] {
-            used -= input[w];
-            w += 1;
-        }
-        if w >= input.len() {
-            break;
-        }
+    let mut words: Vec<Span> = vec![None; text.split_whitespace().count()];
+    for ((t, span), w) in s.tokens.iter().zip(spans).zip(s.words(text)) {
         let spoken = t.phonemes.as_deref().is_some_and(|p| p.chars().any(char::is_alphabetic));
-        if let (Some(x), true) = (*span, spoken) {
+        if let (Some(x), Some(w), true) = (*span, w, spoken) {
             words[w] = join(words[w], x);
         }
-        used += len;
     }
     words
 }

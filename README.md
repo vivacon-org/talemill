@@ -41,7 +41,7 @@ You can change everything at every step, also while the video is being made:
 |---|---|
 | **1 Story** | Change, cut, join and remove sentences. *Rewrite* offers three other versions. *Is it boring?* shows the sentences where somebody who does not know the story would leave. |
 | **2 Pictures** | Pick a word, then change what happens there: faces, poses, clothes, things, words, sounds, camera, place. Or click on something in the picture and pull it. Moving drawings have their own settings: month, cities, planets, formation. |
-| **3 Sound** | 11 voices, speed, 54 tunes, volumes. |
+| **3 Sound** | 11 voices, speed, 54 tunes, volumes. *Feeling*: the voice acts the story: joyful, sad, tense, dry and ten more, with weight on the words that matter. New stories have it; for an older one press *Let the voice act*. To change one sentence, click its mood in step 1. |
 | **4 Style** | Your video in every style. *Make my own* changes lines, colours, letters and paper. |
 | **5 Finish** | Thumbnail, files, text for the upload, subtitles in 18 languages, quality check. |
 
@@ -114,7 +114,9 @@ away, because it stands in when another style is missing.
 
 ## Ways of telling
 
-Each has one channel, so that no two channels look alike.
+Each has one channel, so that no two channels look alike. *Channel settings* changes the way of a
+channel; if another channel has it, the two swap. One single video can be told in another way: *Way of
+telling*, below the idea, shows how the channel tells and changes it for this video only.
 
 | Way | What it is |
 |---|---|

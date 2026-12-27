@@ -1,7 +1,7 @@
 //! What everybody shares, in the same file: channels, topics, videos, subtitles, small things, deeds.
 use crate::Sqlite;
 use anyhow::{Context, Result, bail};
-use rusqlite::{OptionalExtension, Row, params};
+use rusqlite::{Connection, OptionalExtension, Row, params};
 use studio_domain::channel::Channel;
 use studio_domain::library::{Deed, Past, State, Topic, Written};
 use studio_domain::ports::Library;
@@ -56,6 +56,18 @@ fn add_topic(db: &rusqlite::Connection, t: &Topic) -> rusqlite::Result<usize> {
     db.execute(ADD_TOPIC, params![t.kind, t.topic, t.hook, t.spirit, t.origin, t.country, word(t.state), t.video, t.script, t.invented])
 }
 
+fn put_channel(db: &Connection, c: &Channel) -> Result<()> {
+    let done = db.execute(
+        "INSERT INTO channels (id, name, kind, settings) VALUES (?1, ?2, ?3, ?4)
+         ON CONFLICT (id) DO UPDATE SET name = excluded.name, kind = excluded.kind, settings = excluded.settings, changed_at = unixepoch()",
+        params![c.id, c.name, c.kind, settings(c)?],
+    );
+    match done {
+        Err(e) if e.to_string().contains("channels.kind") => bail!("another channel tells its stories in this way already"),
+        done => Ok(done.map(|_| ())?),
+    }
+}
+
 impl Library for Sqlite {
     fn channels(&self) -> Result<Vec<Channel>> {
         let db = self.db();
@@ -65,15 +77,17 @@ impl Library for Sqlite {
     }
 
     fn save_channel(&self, c: &Channel) -> Result<()> {
-        let done = self.db().execute(
-            "INSERT INTO channels (id, name, kind, settings) VALUES (?1, ?2, ?3, ?4)
-             ON CONFLICT (id) DO UPDATE SET name = excluded.name, kind = excluded.kind, settings = excluded.settings, changed_at = unixepoch()",
-            params![c.id, c.name, c.kind, settings(c)?],
-        );
-        match done {
-            Err(e) if e.to_string().contains("channels.kind") => bail!("another channel tells its stories in this way already"),
-            done => Ok(done.map(|_| ())?),
-        }
+        put_channel(&self.db(), c)
+    }
+
+    fn swap_channels(&self, a: &Channel, b: &Channel) -> Result<()> {
+        let mut db = self.db();
+        let t = db.transaction()?;
+        // no two may have the same way, not even for a moment
+        t.execute("UPDATE channels SET kind = '~' || id WHERE id IN (?1, ?2)", params![a.id, b.id])?;
+        put_channel(&t, a)?;
+        put_channel(&t, b)?;
+        Ok(t.commit()?)
     }
 
     fn retire_channel(&self, p: &Past, topics: &[Topic]) -> Result<()> {
@@ -287,6 +301,12 @@ mod tests {
         // the same channel again is a change
         l.save_channel(&Channel { tone: "dry".into(), ..way("c", "story") }).unwrap();
         assert_eq!(l.channels().unwrap(), [Channel { tone: "dry".into(), ..way("c", "story") }, way("d", "quiz")]);
+        // two can swap, but nobody can take what a third one has
+        l.swap_channels(&way("c", "quiz"), &way("d", "story")).unwrap();
+        assert_eq!(l.channels().unwrap(), [way("c", "quiz"), way("d", "story")]);
+        l.save_channel(&way("e", "talk")).unwrap();
+        assert!(l.swap_channels(&way("c", "talk"), &way("d", "quiz")).is_err());
+        assert_eq!(l.channels().unwrap(), [way("c", "quiz"), way("d", "story"), way("e", "talk")], "all or nothing");
     }
 
     #[test]

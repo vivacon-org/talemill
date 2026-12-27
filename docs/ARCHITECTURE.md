@@ -249,6 +249,20 @@ steps of 15 per second like hand-made animation, while the camera and captions r
 at 30. Sticker edges, shadows and paper grain are integer loops (`raster.rs`).
 Changed sentences only are spoken again (`.cache/voice`).
 
+## How the voice acts
+
+`acting.rs` in `domain` gives every sentence a mood and the words with the weight. It uses rules
+(words, faces, place, punctuation, what came before), so it costs no tokens; if a writer is there, its
+answer to the question about the pictures brings moods too. Both stand in the script, where the user
+can change them. A line that is marked already is never changed.
+
+A voice gets them through `Voice::act`; one that cannot act just speaks. Kokoro has no moods, so
+`voice-kokoro` cuts its model in two (`cut.rs` in `onnx`). The first half says how long, how high and
+how loud every sound is, `acting.rs` in the plug-in changes these curves, and the second half
+makes the voice from them. Unchanged curves give exactly the sound of the whole model.
+`cargo run --release -p voice-kokoro --example moods` says one sentence in all moods, and
+`hear` in `asr-whisper` writes down what can be understood.
+
 **More cores, or the graphics chip?** Measured on an M5 with 10 cores, 60 s of tall film:
 
 | | |

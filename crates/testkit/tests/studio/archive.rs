@@ -124,3 +124,32 @@ fn every_way_of_telling_has_one_channel() {
     new("A chat", "chat").unwrap();
     assert_eq!(s.channels().into_iter().map(|c| c.name).collect::<Vec<_>>(), ["Test", "A chat", "Riddles"]);
 }
+
+#[test]
+fn two_channels_swap_their_ways() {
+    let k = Kit::new().unwrap();
+    let s = &k.studio;
+    let quiz = s.save_channel(Channel { name: "Riddles".into(), kind: "quiz".into(), ..Default::default() }).unwrap();
+    s.save_script(CHANNEL, "one", &script("")).unwrap();
+    let way = |id: &str| s.channel(id).unwrap().kind;
+    // the way of the other one, and everything else that was changed on the page
+    s.swap_ways(Channel { kind: "quiz".into(), about: "Now with questions".into(), ..k.channel().unwrap() }).unwrap();
+    assert_eq!((way(CHANNEL).as_str(), way(&quiz.id).as_str()), ("quiz", "story"));
+    assert_eq!(s.channel(CHANNEL).unwrap().about, "Now with questions");
+    assert_eq!(s.open_video(CHANNEL, "one").unwrap().script.get("title"), "One");
+    // a free way needs no swap, and nobody loses theirs
+    s.swap_ways(Channel { kind: "chat".into(), ..k.channel().unwrap() }).unwrap();
+    assert_eq!((way(CHANNEL).as_str(), way(&quiz.id).as_str()), ("chat", "story"));
+}
+
+#[test]
+fn one_video_is_told_in_another_way() {
+    let k = Kit::new().unwrap();
+    let s = &k.studio;
+    let usual = k.channel().unwrap().kind;
+    assert_eq!(s.channel_as(CHANNEL, "").unwrap().kind, usual, "nothing chosen: as always here");
+    let other = s.channel_as(CHANNEL, "quiz").unwrap();
+    assert_eq!((other.id.as_str(), other.kind.as_str()), (CHANNEL, "quiz"));
+    assert_eq!(s.channel(CHANNEL).unwrap().kind, usual, "the channel stays as it is");
+    assert!(s.channel_as(CHANNEL, "opera").is_err());
+}

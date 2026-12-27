@@ -3,14 +3,14 @@
 use crate::api;
 use crate::app::{Page, Step, app};
 use crate::kinds::kind_of;
-use crate::parts::Switch;
+use crate::parts::{Find, Pages, Switch, Turn};
 use leptos::prelude::*;
 use leptos::task::spawn_local;
 use studio_api::Topic;
 use studio_api::domain::channel::Channel;
 use studio_api::domain::truth::Truth;
 
-/// So many are shown at first: two rows on a big screen.
+/// So many are on one page: two rows on a big screen.
 const FEW: usize = 8;
 
 /// Where a topic comes from, in words.
@@ -35,15 +35,17 @@ fn from(t: &Topic) -> String {
 }
 
 #[component]
-pub fn Topics(channel: Channel, truth: RwSignal<Truth>, pick: Callback<Topic>) -> impl IntoView {
+pub fn Topics(channel: Channel, /** The way of telling of the next video. */ way: RwSignal<String>, truth: RwSignal<Truth>, pick: Callback<Topic>) -> impl IntoView {
     let app = app();
     let list = RwSignal::new(None::<Vec<Topic>>);
-    let (busy, all, adding) = (RwSignal::new(false), RwSignal::new(false), RwSignal::new(false));
+    let (busy, adding) = (RwSignal::new(false), RwSignal::new(false));
     let look = RwSignal::new(String::new());
-    let url = StoredValue::new(format!("/api/channels/{}/topics", channel.id));
+    let (id, usual) = (StoredValue::new(channel.id.clone()), StoredValue::new(channel.kind.clone()));
+    // every way of telling has its own list
+    let url = move || format!("/api/channels/{}/topics?kind={}", id.get_value(), way.get());
     let load = move || {
         // read it now: the page may be gone when the question is sent
-        let url = url.get_value();
+        let url = url();
         spawn_local(async move {
             match api::get::<Vec<Topic>>(&url).await {
                 Ok(v) => drop(list.try_set(Some(v))),
@@ -52,17 +54,14 @@ pub fn Topics(channel: Channel, truth: RwSignal<Truth>, pick: Callback<Topic>) -
         })
     };
     // a video that is ordered takes its topic off the list
-    let over = Memo::new(move |_| app.jobs.with(|j| j.iter().filter(|j| j.over).count()));
     Effect::new(move |_| {
-        // read it: a memo that nobody ever read never tells of a change
-        let _ = over.get();
-        app.fresh.track();
+        app.news();
         load();
     });
     let invented = move || truth.get() == Truth::Invented;
     let find = move |_| {
         busy.set(true);
-        let url = format!("{}{}", url.get_value(), if truth.get_untracked() == Truth::Invented { "?truth=invented" } else { "" });
+        let url = format!("{}{}", untrack(url), if truth.get_untracked() == Truth::Invented { "&truth=invented" } else { "" });
         spawn_local(async move {
             match api::post::<Vec<Topic>>(&url, &()).await {
                 Ok(v) => drop(list.try_set(Some(v))),
@@ -103,23 +102,28 @@ pub fn Topics(channel: Channel, truth: RwSignal<Truth>, pick: Callback<Topic>) -
     });
     let count = move || list.with(|l| l.as_ref().map_or(0, Vec::len));
     // the physics engine has its own experiments: a writer cannot find more
-    let way = kind_of(&channel.kind);
-    let finds = app.boot.with_untracked(|b| b.writer) && !way.computed();
-    let tales = way.tale.is_some();
+    let told = Memo::new(move |_| kind_of(&way.get()));
+    let writer = app.boot.with_untracked(|b| b.writer);
+    let pages = Pages::new(FEW, move || shown.with(Vec::len));
+    Effect::new(move |_| {
+        look.track();
+        way.track();
+        pages.first();
+    });
     view! {
         <section class="ideas">
-            <h2>"Topics that wait"</h2>
+            <h2>{move || if way.with(|w| usual.with_value(|u| w == u)) { "Topics that wait".to_string() } else { format!("Topics that wait for \u{201c}{}\u{201d}", told.with(|k| k.name.clone())) }}</h2>
             <button class="second" aria-expanded=move || adding.get().to_string() on:click=move |_| adding.update(|a| *a = !*a)>"Add a topic"</button>
             <div class="tail">
-                {finds.then(|| view! { <button class="second" disabled=move || busy.get() on:click=find>{move || if busy.get() { "Thinking\u{2026}" } else if invented() { "Invent new ones" } else { "Find new ones" }}</button> })}
-                {move || (count() > 12).then(|| view! { <input type="search" aria-label="Look for a topic" placeholder="Look for a topic" prop:value=move || look.get() on:input=move |e| look.set(event_target_value(&e)) /> })}
+                {move || (writer && !told.with(|k| k.computed())).then(|| view! { <button class="second" disabled=move || busy.get() on:click=find>{move || if busy.get() { "Thinking\u{2026}" } else if invented() { "Invent new ones" } else { "Find new ones" }}</button> })}
+                {move || (count() > FEW).then(|| view! { <Find label="Look for a topic" text=look /> })}
             </div>
-            {move || adding.get().then(|| view! { <New url=url.get_value() tales=tales invented=truth.get_untracked() == Truth::Invented done=Callback::new(move |v: Option<Vec<Topic>>| { adding.set(false); if v.is_some() { list.set(v) } }) /> })}
+            {move || adding.get().then(|| view! { <New url=url() tales=told.with(|k| k.tale.is_some()) invented=truth.get_untracked() == Truth::Invented done=Callback::new(move |v: Option<Vec<Topic>>| { adding.set(false); if v.is_some() { list.set(v) } }) /> })}
             <div class="row">
-                {move || shown.get().into_iter().take(if all.get() { usize::MAX } else { FEW }).map(|t| view! { <Slip t=t pick=pick drop_it=drop_it again=again /> }).collect_view()}
+                {move || pages.cut(shown.get()).into_iter().map(|t| view! { <Slip t=t pick=pick drop_it=drop_it again=again /> }).collect_view()}
             </div>
             {move || (list.with(Option::is_some) && shown.with(Vec::is_empty)).then(|| view! { <p class="empty wide">{if count() == 0 { "No topic waits. Add one, or write an idea above." } else { "No topic fits." }}</p> })}
-            {move || shown.with(|s| s.len() > FEW).then(|| view! { <button class="quiet" aria-expanded=move || all.get().to_string() on:click=move |_| all.update(|a| *a = !*a)>{move || if all.get() { "Show fewer".to_string() } else { format!("Show all {} topics", shown.with(Vec::len)) }}</button> })}
+            <Turn pages=pages what="topics" />
         </section>
     }
 }

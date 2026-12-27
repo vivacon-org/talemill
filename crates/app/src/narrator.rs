@@ -1,8 +1,9 @@
 //! Speaks the lines of a script. A line that was spoken once is never spoken again: it lies
-//! in the cache under a name made of its words, its voice and its speed.
+//! in the cache under a name made of its words, its voice, its speed and its mood.
 use crate::store::{fnv, whole};
 use anyhow::{Context, Result, bail};
 use std::path::{Path, PathBuf};
+use studio_domain::acting::Manner;
 use studio_domain::compile::LineTiming;
 use studio_domain::ports::{Speech, Voice};
 use studio_domain::script::{Line, Script};
@@ -20,7 +21,11 @@ struct Take<'a> {
     text: String,
     voice: &'a str,
     speed: f32,
+    how: Manner,
 }
+
+/// When the voices learn to act in another way: what they said with feeling is said again.
+const ACTING: u32 = 4;
 
 impl Narrator<'_> {
     /// Every line of the script, in order, until "go_on" says no.
@@ -33,20 +38,43 @@ impl Narrator<'_> {
             if !go_on() {
                 bail!("stopped");
             }
-            let take = Take { text: line.spoken_text(), voice: s.voice_of(scene, &line.who).unwrap_or(teller), speed };
+            let take = Take { text: line.spoken_text(), voice: s.voice_of(scene, &line.who).unwrap_or(teller), speed, how: Manner::of(line) };
             let (file, duration, words) = self.recorded(&take)?;
             out.push(LineTiming { file, duration, words: as_shown(line, words) });
         }
         Ok(out)
     }
 
+    /// Some lines in one voice, one after the other in one file, to hear what it can do.
+    pub fn taste(&self, voice: &str, speed: f32, lines: &[Line]) -> Result<PathBuf> {
+        std::fs::create_dir_all(&self.dir)?;
+        let (mut all, mut rate, mut names) = (vec![], 24_000, String::new());
+        for l in lines {
+            let (file, ..) = self.recorded(&Take { text: l.spoken_text(), voice, speed, how: Manner::of(l) })?;
+            let mut r = hound::WavReader::open(self.dir.join(&file))?;
+            rate = r.spec().sample_rate;
+            for v in r.samples::<f32>() {
+                all.push(v?);
+            }
+            all.extend(std::iter::repeat_n(0.0, (l.pause * rate as f32) as usize));
+            names += &file;
+        }
+        let out = self.dir.join(format!("taste-{:016x}.wav", fnv(&names)));
+        if !out.exists() {
+            whole(&out, |f| save(f, &Speech { samples: all.clone(), sample_rate: rate, words: vec![] }))?;
+        }
+        Ok(out)
+    }
+
     /// The name of the sound, how long it is and the time of every word; from the cache if it is there.
     fn recorded(&self, t: &Take) -> Result<(String, f32, Vec<(f32, f32)>)> {
-        let key = format!("{:016x}", fnv(&format!("{}|{}|{}|{}", self.voice.name(), t.voice, t.speed, t.text)));
+        // a sentence without a mood keeps the name it always had
+        let how = if t.how.plain() { String::new() } else { format!("|{}{:?}|{ACTING}", t.how.mood, t.how.stress) };
+        let key = format!("{:016x}", fnv(&format!("{}|{}|{}|{}{how}", self.voice.name(), t.voice, t.speed, t.text)));
         let (name, meta) = (format!("{key}.wav"), self.dir.join(format!("{key}.json")));
         let wav = self.dir.join(&name);
         if !(wav.exists() && meta.exists()) {
-            let sp = self.voice.speak(&t.text, t.voice, t.speed).with_context(|| t.text.clone())?;
+            let sp = self.voice.act(&t.text, t.voice, t.speed, &t.how).with_context(|| t.text.clone())?;
             whole(&wav, |f| save(f, &sp))?;
             let seconds = sp.samples.len() as f32 / sp.sample_rate as f32;
             whole(&meta, |f| Ok(std::fs::write(f, serde_json::to_string(&(seconds, &sp.words))?)?))?;

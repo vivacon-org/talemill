@@ -3,11 +3,14 @@
 use crate::api;
 use crate::app::{Page, Step, app, portrait};
 use crate::kinds::kind_of;
-use crate::parts::{Chip, Line};
+use crate::parts::{Chip, Find, Line, Pages, Turn};
 use crate::settings::Tabs;
 use leptos::prelude::*;
 use leptos::task::spawn_local;
 use studio_api::{Deed, Past};
+
+/// So many changes are on one page.
+const MANY: usize = 25;
 
 /// "Sat 26 Dec, 14:05", in the time of this computer.
 fn moment(at: u64) -> (String, String) {
@@ -25,7 +28,7 @@ pub fn History() -> impl IntoView {
     let deeds = RwSignal::new(None::<Vec<Deed>>);
     let past = RwSignal::new(None::<Vec<Past>>);
     Effect::new(move |_| {
-        app.fresh.track();
+        app.news();
         spawn_local(async move {
             match api::get("/api/history").await {
                 Ok(v) => drop(deeds.try_set(Some(v))),
@@ -36,6 +39,18 @@ pub fn History() -> impl IntoView {
                 Err(e) => app.oops(e),
             }
         });
+    });
+    let find = RwSignal::new(String::new());
+    let fitting = Memo::new(move |_| {
+        let q = find.get().trim().to_lowercase();
+        let fits = |d: &Deed| q.is_empty() || [&d.who, &d.what, &d.thing, &d.channel].iter().any(|t| t.replace('-', " ").to_lowercase().contains(&q));
+        deeds.with(|d| d.iter().flatten().filter(|d| fits(d)).cloned().collect::<Vec<_>>())
+    });
+    let pages = Pages::new(MANY, move || fitting.with(Vec::len));
+    let old = Pages::new(12, move || past.with(|p| p.as_ref().map_or(0, Vec::len)));
+    Effect::new(move |_| {
+        find.track();
+        pages.first();
     });
     let name = RwSignal::new(api::who());
     view! {
@@ -51,7 +66,8 @@ pub fn History() -> impl IntoView {
                     Some(v) if v.is_empty() => view! { <p class="empty">"No channel was removed."</p> }.into_any(),
                     Some(v) => view! {
                         <p class="hint">"Their films are deleted. Their topics wait in the channel with the same way of telling, with the words of every video that there was."</p>
-                        <div class="stock">{v.into_iter().map(|p| view! { <Gone p=p /> }).collect_view()}</div>
+                        <div class="stock">{old.cut(v).into_iter().map(|p| view! { <Gone p=p /> }).collect_view()}</div>
+                        <Turn pages=old what="channels" />
                     }.into_any(),
                 }
             } else {
@@ -62,7 +78,12 @@ pub fn History() -> impl IntoView {
                     {move || match deeds.get() {
                         None => view! { <div class="wait">"One moment\u{2026}"</div> }.into_any(),
                         Some(v) if v.is_empty() => view! { <p class="empty">"Nothing was changed yet."</p> }.into_any(),
-                        Some(v) => days(v).into_any(),
+                        Some(_) => view! {
+                            <div class="row tight"><Find label="Look for a name, a video or a channel" text=find /></div>
+                            {move || fitting.with(Vec::is_empty).then(|| view! { <p class="empty">"Nothing fits these words."</p> })}
+                            {move || days(pages.cut(fitting.get()))}
+                            <Turn pages=pages what="changes" />
+                        }.into_any(),
                     }}
                 }.into_any()
             }}

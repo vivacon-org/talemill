@@ -5,8 +5,8 @@ use crate::parts::*;
 use leptos::prelude::*;
 use std::collections::BTreeSet;
 
-/// So many tunes are shown at first.
-const MANY: usize = 18;
+/// So many tunes are on one page.
+const MANY: usize = 12;
 
 #[component]
 pub fn Sound(next: Callback<()>) -> impl IntoView {
@@ -16,7 +16,6 @@ pub fn Sound(next: Callback<()>) -> impl IntoView {
     let mood = RwSignal::new(String::new());
     let music = ed.get("music");
     let find = RwSignal::new(String::new());
-    let all = RwSignal::new(false);
     // what is used now comes first, but nothing jumps when another one is clicked
     let first = RwSignal::new(music.get_untracked());
     let list = Memo::new(move |_| {
@@ -25,6 +24,12 @@ pub fn Sound(next: Callback<()>) -> impl IntoView {
         v.retain(|t| (m.is_empty() || t.tags.contains(&m)) && (q.is_empty() || t.title.to_lowercase().contains(&q) || t.tags.iter().any(|x| x.contains(&q))));
         v.sort_by_key(|t| first.with(|f| t.id != *f));
         v
+    });
+    let pages = Pages::new(MANY, move || list.with(Vec::len));
+    Effect::new(move |_| {
+        mood.track();
+        find.track();
+        pages.first();
     });
     let level = move |k: &'static str| Signal::derive(move || ed.script.with(|s| s.get(k).parse::<f32>().unwrap_or(100.0)));
     let set = move |k: &'static str| Callback::new(move |v: f32| ed.meta(k, if (v - 100.0).abs() < 0.5 { String::new() } else { format!("{v:.0}") }));
@@ -38,6 +43,7 @@ pub fn Sound(next: Callback<()>) -> impl IntoView {
             <Voices value=voice pick=Callback::new(move |v| ed.meta("voice", v)) />
             <Slide label="Speed" min=0.8 max=1.4 step=0.02 value=speed set=Callback::new(move |v: f32| ed.meta("speed", format!("{v:.2}"))) />
         </div>
+        <super::acting::Acting />
         <div class="panel">
             <h3>"Music"</h3>
             <Slide label="Music" min=0.0 max=200.0 step=5.0 unit="%" value=level("music_level") set=set("music_level") />
@@ -51,7 +57,7 @@ pub fn Sound(next: Callback<()>) -> impl IntoView {
                 </div>
             </div>
             <div class="tunes">
-                {move || list.get().into_iter().take(if all.get() { usize::MAX } else { MANY }).map(|t| {
+                {move || pages.cut(list.get()).into_iter().map(|t| {
                     let (a, b) = (t.id.clone(), t.id.clone());
                     let url = StoredValue::new(format!("/api/music/{}", t.id));
                     view! {
@@ -62,7 +68,7 @@ pub fn Sound(next: Callback<()>) -> impl IntoView {
                     }
                 }).collect_view()}
             </div>
-            {move || (!all.get() && list.with(|l| l.len() > MANY)).then(|| view! { <button class="quiet" on:click=move |_| all.set(true)>{format!("Show all {} tunes", list.with(Vec::len))}</button> })}
+            <Turn pages=pages what="tunes" />
             {move || list.with(Vec::is_empty).then(|| view! { <p class="hint">"No music fits these words."</p> })}
         </div>
         <div class="go"><span class="grow"></span><button class="big" on:click=move |_| next.run(())>"Next: the style"</button></div>

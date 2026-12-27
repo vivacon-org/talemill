@@ -12,6 +12,8 @@ pub fn Languages(busy: Signal<bool>) -> impl IntoView {
     let ed = expect_context::<Ed>();
     let all = RwSignal::new(Vec::<Subtitles>::new());
     let shown = RwSignal::new(None::<String>);
+    // which of its lines are open: it stays when a line is corrected
+    let page = RwSignal::new((false, 0usize));
     // the language that is being translated right now
     let working = RwSignal::new(None::<String>);
     let key = Memo::new(move |_| (ed.plan.with(|p| p.key.clone()), busy.get()));
@@ -118,7 +120,7 @@ pub fn Languages(busy: Signal<bool>) -> impl IntoView {
                 let c = StoredValue::new(code.clone());
                 let wrong = s.lines.iter().filter(|x| !x.to.is_empty() && !x.mistakes.is_empty()).count();
                 let text = s.lines.iter().filter(|x| !x.what.is_empty()).map(|x| x.to.clone()).collect::<Vec<_>>().join("\n\n");
-                let film = ed.url(&format!("/file/{}-tall-{code}.mp4?save=true", ed.slug.get_value()));
+                let film = ed.url(&format!("/file/{}-tall-{code}.mp4?save=true&v={}", ed.slug.get_value(), s.made));
                 Some(view! {
                     <div class="tongue">
                         <p>{match (s.open, wrong) {
@@ -134,9 +136,7 @@ pub fn Languages(busy: Signal<bool>) -> impl IntoView {
                             {s.video.then(|| view! { <a class="quiet" href=film.clone() download>{if s.old { "Download the old one" } else { "Download the tall video" }}</a> })}
                             <button class="quiet danger" on:click=move |_| remove(c.get_value())>"Remove"</button>
                         </div>
-                        <ol class="sublines">
-                            {s.lines.iter().cloned().map(|x| view! { <OneLine line=x lang=l.tag set=Callback::new(move |n: NewLine| correct(c.get_value(), n)) /> }).collect_view()}
-                        </ol>
+                        <Lines lines=s.lines.clone() lang=l.tag page=page set=Callback::new(move |n: NewLine| correct(c.get_value(), n)) />
                     </div>
                 })
             }}
@@ -152,6 +152,37 @@ fn translator(parts: &[Part]) -> Option<(String, bool, String)> {
         p = of("writer")?;
     }
     p.plugs.iter().find(|x| x.id == p.chosen).map(|x| (x.name.clone(), x.online, x.cost.clone()))
+}
+
+/// The lines, page by page; or only those that somebody should look at.
+#[component]
+fn Lines(lines: Vec<SubLine>, lang: &'static str, /** Whether only the doubtful ones are shown, and the page. */ page: RwSignal<(bool, usize)>, set: Callback<NewLine>) -> impl IntoView {
+    const MANY: usize = 10;
+    let doubt = |x: &SubLine| x.to.is_empty() || !x.mistakes.is_empty();
+    let n = lines.iter().filter(|x| doubt(x)).count();
+    let total = lines.len();
+    let lines = StoredValue::new(lines);
+    let few = move || page.with(|p| p.0) && n > 0;
+    let pages = Pages::new(MANY, move || if few() { n } else { total });
+    // a corrected line comes back with the whole list, and the page stays
+    pages.show(page.with_untracked(|p| p.1) * MANY);
+    Effect::new(move |_| { let at = pages.open(); page.update_untracked(|p| p.1 = at) });
+    let choose = move |only: bool| {
+        page.set((only, 0));
+        pages.first();
+    };
+    view! {
+        {(n > 0 && n < total).then(|| view! {
+            <div class="chips">
+                <Chip on=Signal::derive(move || !few()) pick=Callback::new(move |()| choose(false))>"All lines "<small>{total}</small></Chip>
+                <Chip on=Signal::derive(few) pick=Callback::new(move |()| choose(true))>"To look at "<small>{n}</small></Chip>
+            </div>
+        })}
+        <ol class="sublines">
+            {move || pages.cut(lines.with_value(|l| l.iter().filter(|x| !few() || doubt(x)).cloned().collect())).into_iter().map(|x| view! { <OneLine line=x lang=lang set=set /> }).collect_view()}
+        </ol>
+        <Turn pages=pages what="lines" />
+    }
 }
 
 /// English on the left, the other language on the right, ready to be changed.

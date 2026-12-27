@@ -43,7 +43,7 @@ pub fn write(s: &Server, d: &Desk, o: &Order, again: bool) -> Result<Next> {
 /// Writes the chapters and the video that joins them.
 fn script(s: &Server, d: &Desk, o: &Order) -> Result<()> {
     let st = &s.studio;
-    let mut channel = in_spirit(st.channel(&o.channel)?, &o.spirit);
+    let mut channel = in_spirit(st.channel_as(&o.channel, &o.kind)?, &o.spirit);
     for (to, v) in [(&mut channel.style, &o.style), (&mut channel.voice, &o.voice)] {
         if !v.is_empty() {
             to.clone_from(v);

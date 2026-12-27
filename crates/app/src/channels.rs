@@ -82,6 +82,27 @@ impl Studio {
         Ok(c)
     }
 
+    /// Saves a channel that tells in the way of another one from now on: that one gets the way it had.
+    /// Every way keeps its one channel, and the topics stay with their way.
+    pub fn swap_ways(&self, mut c: Channel) -> Result<Channel> {
+        c.kind = self.kind(&c.kind).id;
+        let all = self.library.channels()?;
+        let was = all.iter().find(|o| o.id == c.id).context("only a channel that is there can swap its way of telling")?;
+        let Some(other) = all.iter().find(|o| o.kind == c.kind && o.id != c.id) else { return self.save_channel(c) };
+        ensure!(!c.name.trim().is_empty(), "a channel needs a name");
+        self.library.swap_channels(&c, &Channel { kind: was.kind.clone(), ..other.clone() })?;
+        Ok(c)
+    }
+    /// The channel for one video that is told in another way than the others; "" = as always.
+    pub fn channel_as(&self, id: &str, kind: &str) -> Result<Channel> {
+        let c = self.channel(id)?;
+        if kind.is_empty() {
+            return Ok(c);
+        }
+        ensure!(self.kind(kind).id == kind, "there is no way of telling '{kind}'");
+        Ok(Channel { kind: kind.into(), ..c })
+    }
+
     /// The videos of a channel, the one changed last first.
     pub fn videos(&self, channel: &str) -> Result<Vec<String>> {
         Ok(self.library.videos(channel)?.into_iter().map(|w| w.slug).collect())

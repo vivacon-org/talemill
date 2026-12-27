@@ -20,6 +20,8 @@ pub fn Story(next: Callback<()>) -> impl IntoView {
     let scenes = Memo::new(move |_| ed.script.with(|s| s.scenes.len()));
     let quick = Memo::new(move |_| ed.script.with(|s| s.get("length") == "quick"));
     let made_up = Memo::new(move |_| ed.script.with(|s| s.get("own") == FICTION));
+    // a scene shows its tools when it is chosen; all others are text to read
+    let wide_open = RwSignal::new(false);
     let verdict = move || {
         let s = seconds();
         if s < 1.0 { "" } else if s < 58.0 && quick.get() { "Good to be found on Shorts and Reels. TikTok pays nothing under one minute." } else if s < 58.0 { "A little short. TikTok only pays for videos over one minute." } else if s <= 180.0 { "A good length: TikTok pays, and it is still a Short and a Reel." } else if s < 480.0 { "Too long for Shorts, too short for ads in the middle: YouTube allows those from 8 minutes on." } else { "Long enough for ads in the middle on YouTube." }
@@ -27,10 +29,12 @@ pub fn Story(next: Callback<()>) -> impl IntoView {
     view! {
         <div class="panel intro">
             <h2>"The story"</h2>
-            <p>"Change any sentence. Press Enter to cut a sentence in two. The voice and the pictures follow by themselves."</p>
+            <p>"Read it as a whole. Click a scene to change its sentences; the voice and the pictures follow by themselves. Enter cuts a sentence in two."</p>
             <div class="length">
                 <b>{move || clock(seconds())}</b>
                 <span>{move || if ed.script.with(|s| s.scenes.iter().any(|x| !x.include.is_empty())) { verdict().to_string() } else { format!("{} words. {}", words.get(), verdict()) }}</span>
+                <span class="grow"></span>
+                {move || (scenes.get() > 1).then(|| view! { <button class="quiet" aria-pressed=move || wide_open.get().to_string() on:click=move |_| wide_open.update(|w| *w = !*w)>{move || if wide_open.get() { "Only the chosen scene" } else { "Open all scenes" }}</button> })}
             </div>
         </div>
         {move || (!ed.warnings.with(Vec::is_empty)).then(|| view! {
@@ -41,7 +45,7 @@ pub fn Story(next: Callback<()>) -> impl IntoView {
             </div>
         })}
         <For each=move || 0..scenes.get() key=|i| *i let:i>
-            <SceneText i=i count=scenes />
+            <SceneText i=i count=scenes all=wide_open />
         </For>
         <div class="go">
             <button class="second" on:click=move |_| { let n = scenes.get_untracked(); add_scene(ed, n) }>"Add a scene at the end"</button>
@@ -67,7 +71,7 @@ pub fn add_scene(ed: Ed, at: usize) {
 }
 
 #[component]
-fn SceneText(i: usize, count: Memo<usize>) -> impl IntoView {
+fn SceneText(i: usize, count: Memo<usize>, /** Every scene is open. */ all: RwSignal<bool>) -> impl IntoView {
     let ed = expect_context::<Ed>();
     let lines = Memo::new(move |_| ed.script.with(|s| s.scenes.get(i).map_or(0, |s| s.lines.len())));
     let include = Memo::new(move |_| ed.script.with(|s| s.scenes.get(i).map(|s| s.include.clone()).unwrap_or_default()));
@@ -79,8 +83,10 @@ fn SceneText(i: usize, count: Memo<usize>) -> impl IntoView {
             })
         })
     };
+    let open = Memo::new(move |_| all.get() || ed.scene.get() == i || count.get() < 2);
+    let told = move || ed.script.with(|s| s.scenes.get(i).map_or(String::new(), |s| s.lines.iter().map(|l| l.caption_text()).collect::<Vec<_>>().join(" ")));
     view! {
-        <section class="panel scene" class:now=move || ed.scene.get() == i>
+        <section class="panel scene" class:now=move || ed.scene.get() == i class:folded=move || !open.get()>
             <header>
                 <b>{format!("Scene {}", i + 1)}</b>
                 <span>{place}</span>
@@ -97,10 +103,13 @@ fn SceneText(i: usize, count: Memo<usize>) -> impl IntoView {
                 let v = include.get();
                 (!v.is_empty()).then(|| view! { <p class="hint">{format!("The whole video \u{201c}{}\u{201d} is shown here. Change it in its own page.", v.rsplit('/').next().unwrap_or("").replace('-', " "))}</p> })
             }}
-            <For each=move || 0..lines.get() key=|l| *l let:l>
+            {move || (!open.get() && include.with(String::is_empty)).then(|| view! {
+                <button class="tale" aria-expanded="false" title="Change this scene" on:click=move |_| ed.look(i, Moment::Start)>{told}</button>
+            })}
+            <For each=move || 0..if open.get() { lines.get() } else { 0 } key=|l| *l let:l>
                 <SentenceBox i=i l=l />
             </For>
-            {move || include.get().is_empty().then(|| view! {
+            {move || (open.get() && include.with(String::is_empty)).then(|| view! {
                 <button class="plus" on:click=move |_| {
                     let n = lines.get_untracked();
                     ed.change(|s| if let Some(sc) = s.scenes.get_mut(i) { sc.lines.push(Sentence { pause: 0.12, ..Default::default() }) });
@@ -165,6 +174,8 @@ fn SentenceBox(i: usize, l: usize) -> impl IntoView {
             _ => None,
         }).collect::<Vec<_>>()).unwrap_or_default())
     });
+    let mood = Memo::new(move |_| ed.script.with(|s| s.scenes.get(i).and_then(|s| s.lines.get(l)).map(|l| l.mood.clone()).unwrap_or_default()));
+    let acts = RwSignal::new(false);
     let ways = RwSignal::new(false);
     let offers = RwSignal::new(None::<Vec<String>>);
     let busy = RwSignal::new(false);
@@ -218,7 +229,8 @@ fn SentenceBox(i: usize, l: usize) -> impl IntoView {
                 on:keydown=key
                 on:change=move |_| commit()></textarea>
             <div class="side">
-                <button class="quiet" title="Let the writer say it in another way" aria-expanded=move || ways.get().to_string() on:click=move |_| { ways.update(|w| *w = !*w); offers.set(None) }>"Rewrite"</button>
+                <button class="mood" class:set=move || !mood.with(String::is_empty) title="How the voice says this sentence" aria-expanded=move || acts.get().to_string() on:click=move |_| { acts.update(|a| *a = !*a); ways.set(false) }>{move || if mood.with(String::is_empty) { "Feeling" } else { super::acting::name_of(&mood.get()) }}</button>
+                <button class="quiet" title="Let the writer say it in another way" aria-expanded=move || ways.get().to_string() on:click=move |_| { ways.update(|w| *w = !*w); acts.set(false); offers.set(None) }>"Rewrite"</button>
                 <select title="Silence after this sentence" aria-label="Silence after this sentence" on:change=move |e| { let v = event_target_value(&e).parse().unwrap_or(0.12); with(&|sc| if let Some(x) = sc.lines.get_mut(l) { x.pause = v }) }>
                     {PAUSES.iter().map(|(v, n)| view! { <option value=v.to_string() selected=move || (line.get().1 - v).abs() < 0.08>{*n}</option> }).collect_view()}
                     {move || (!PAUSES.iter().any(|p| (p.0 - line.get().1).abs() < 0.08)).then(|| view! { <option selected=true value=line.get().1.to_string()>{format!("{:.1} seconds", line.get().1)}</option> })}
@@ -226,6 +238,7 @@ fn SentenceBox(i: usize, l: usize) -> impl IntoView {
                 <button class="round" title="Start a new scene here" disabled=l == 0 on:click=move |_| ed.change(|s| edit::split_scene(s, i, l))>"\u{2702}"</button>
                 <button class="round" title="Delete this sentence" on:click=move |_| with(&|sc| edit::remove_line(sc, l))>"\u{2715}"</button>
             </div>
+            {move || acts.get().then(|| view! { <super::acting::Mood i=i l=l /> })}
             {move || ways.get().then(|| view! {
                 <div class="ways">
                     <div class="chips">{WAYS.iter().map(|(n, how)| view! { <button class="chip" disabled=move || busy.get() on:click=move |_| ask(how)>{*n}</button> }).collect_view()}</div>

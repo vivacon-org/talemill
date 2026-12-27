@@ -4,6 +4,7 @@ use super::story::focus;
 use crate::api;
 use leptos::prelude::*;
 use leptos::task::spawn_local;
+use studio_api::domain::edit::Moment;
 use studio_api::domain::viewer::{Felt, View, heard};
 
 #[component]
@@ -11,10 +12,14 @@ pub fn Viewer() -> impl IntoView {
     let ed = expect_context::<Ed>();
     let view = RwSignal::new(None::<View>);
     let busy = RwSignal::new(false);
-    spawn_local(async move {
-        if let Ok(Some(v)) = api::get::<Option<View>>(&ed.url("/viewer")).await {
-            view.try_set(Some(v));
-        }
+    Effect::new(move |_| {
+        ed.app.news();
+        let url = ed.url("/viewer");
+        spawn_local(async move {
+            if let Ok(Some(v)) = api::get::<Option<View>>(&url).await {
+                view.try_set(Some(v));
+            }
+        });
     });
     let ask = move |_| {
         busy.set(true);
@@ -51,7 +56,11 @@ fn Said(v: View, now: Memo<Vec<String>>) -> impl IntoView {
     let ed = expect_context::<Ed>();
     let row = |i: usize, f: &Felt, why: String| {
         let (text, t) = (f.text.clone(), f.text.clone());
-        let go = move |_| if let Some((s, l)) = place(ed, &t) { focus(s, l, 0) };
+        let go = move |_| if let Some((s, l)) = place(ed, &t) {
+            // only the chosen scene is open
+            ed.look(s, Moment::Word(l, 0));
+            focus(s, l, 0)
+        };
         let gone = { let t = f.text.clone(); move || !now.with(|n| n.contains(&t)) };
         view! { <li class="bad" class:gone=gone><span>{format!("{}. {text}", i + 1)}<small>{why}</small></span><button class="quiet" on:click=go>"Go there"</button></li> }
     };

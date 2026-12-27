@@ -85,6 +85,8 @@ Moving drawings, worked out from real numbers. In plain narration a short name i
 | `{cam see="the rower in a small boat" shot=close}` | painted styles only: here a new picture begins, and this is what it shows. `shot=wide\|medium\|close`; `take=2` paints it another time ([painted](PAINTED.md)) |
 | `(0.4)` | a pause. The pause before the joke is the joke |
 | `IBM~eye_bee_em` | shown one way, spoken another |
+| `(sad) The dog left.` | how the sentence is said, at its start: `lively joy excited wow warm sad serious tense scary whisper afraid angry dry curious`. Without a mood the voice only reads |
+| `The dog ^never left.` | the word with the weight |
 
 **Places:** `ll l cl c cr r rr`, plus `.floor .low .mid .air .top`; then `dx= dy=`.
 **On anything:** `s=1.4` size, `z=-1` behind, `shake spin float pulse hop flip`,
