@@ -170,8 +170,15 @@ pub fn draw(g: &Pen, s: &State) {
     // lying down turns around the feet: keep the body over its place
     let (body, big) = if g.look.chibi { (0.80, 1.62) } else { (1.0, 1.0) };
     g.at(p.rot / -88.0 * 235.0, p.dy, p.rot, body, body, |g| {
-        // ---- legs ----
         let hip = -122.0;
+        // a cape hangs behind everything, the legs too
+        if s.has("cape") {
+            g.at(0.0, hip, p.lean, 1.0, 1.0, |g| {
+                let w = (s.now * 2.0).sin() * 8.0;
+                g.shape(&curve(&[(-46.0, -300.0 - hip), (46.0, -300.0 - hip), (96.0 + w, -40.0 - hip), (0.0, -28.0 - hip), (-96.0 + w, -40.0 - hip)], true), s.color("cape", RED));
+            });
+        }
+        // ---- legs ----
         let foot_y = -p.dy;
         let bare = outfit == "toga" || outfit == "gown" || outfit == "tunic" || s.has("shorts");
         for (hx, f, side) in [(-26.0, p.fl, -1.0), (26.0, p.fr, -1.0)] {
@@ -234,10 +241,6 @@ pub fn draw(g: &Pen, s: &State) {
                     let hold2 = s.s("holdl", "").to_string();
                     g.at(e.0, e.1, 0.0, 0.5, 0.5, |g| g.pack.held(g, &hold2, s));
                 }
-            }
-            if s.has("cape") {
-                let w = (s.now * 2.0).sin() * 8.0;
-                g.shape(&curve(&[(-46.0, -300.0 + y0), (46.0, -300.0 + y0), (96.0 + w, -40.0 + y0), (0.0, -28.0 + y0), (-96.0 + w, -40.0 + y0)], true), s.color("cape", RED));
             }
             if g.look.chibi { g.at(0.0, (-305.0 + y0) * (1.0 - big), 0.0, big, big, |g| hair_back(g, s, y0, p.tilt)) } else { hair_back(g, s, y0, p.tilt) }
             if stick { stick_body(g, s, &outfit, top, fat, y0, long_skirt) } else { torso(g, s, &outfit, top, skin, fat, y0, long_skirt) }

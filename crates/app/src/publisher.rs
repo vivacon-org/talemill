@@ -5,6 +5,7 @@ use crate::store::Workroom;
 use anyhow::Result;
 use studio_domain::ports::{Artist, Files, ImageFiles, SoundMixer};
 use studio_domain::storyboard::{Aspect, Storyboard};
+use studio_domain::truth::FICTION;
 
 pub struct Publisher<'a> {
     pub artist: &'a dyn Artist,
@@ -32,6 +33,10 @@ impl Publisher<'_> {
     pub fn description(&self, e: &Episode, b: &Storyboard) -> String {
         let s = &e.script;
         let mut t = format!("{}\n", s.get("about"));
+        // nobody shall believe it: that is the price for telling what no source knows
+        if s.get("own") == FICTION {
+            t += if s.sources.is_empty() { "\nThis story is invented. Its people and events are not real.\n" } else { "\nSome of this is invented. What is true has its source below.\n" };
+        }
         let marks: Vec<_> = b.scenes.iter().filter_map(|s| s.args.get("chapter").map(|c| (s.start as u32, c))).collect();
         if !marks.is_empty() {
             t += "\n0:00 Intro\n";

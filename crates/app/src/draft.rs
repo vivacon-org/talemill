@@ -14,12 +14,29 @@ use studio_domain::improve::{Limits, Loop, Record, mark};
 use studio_domain::kind::Kind;
 use studio_domain::plan::{Wish, open_with};
 use studio_domain::ports::Writer;
+use studio_domain::truth::Truth;
 use studio_domain::variety::Recipe;
 
 pub(crate) const SYSTEM: &str = "You write narration for short, funny, true animated videos for an American audience. \
 You sound like a dry, clever friend telling a story in a bar: short sentences, simple words, surprising facts, deadpan jokes. \
 You never invent facts, names, dates, numbers or quotes: everything comes from the FACTS you are given. \
 You never write stage directions, emojis, markdown, or phrases like 'buckle up', 'little did they know', 'did you know' or 'in this video'.";
+
+/// The same friend, when the story is made up.
+const TALES: &str = "You write narration for short, invented stories in animated videos for an American audience. \
+You sound like a dry, clever friend who tells an impossible story in a bar as if it were normal: short sentences, simple words, surprising turns, deadpan jokes. \
+Everything is invented, but it fits together: one impossible thing, and then only what would really follow from it. \
+You never use real persons, and never people, names or worlds from films, comics, books or games: you make your own. \
+You never write stage directions, emojis, markdown, or phrases like 'buckle up', 'little did they know', 'what if I told you' or 'in this video'.";
+
+/// Who the writer is for this way of telling.
+pub(crate) fn voice(kind: &Kind) -> &str {
+    match kind.system.trim() {
+        "" if kind.invented() => TALES,
+        "" => SYSTEM,
+        own => own,
+    }
+}
 
 /// What to write about, for whom, and how.
 pub struct Brief<'a> {
@@ -58,8 +75,15 @@ impl Studio {
         to.scenes(&text);
         let mut d = Draft { text, invented: 0.0, records: vec![record], warnings: bad.into_iter().filter(|f| f.cost > 0.5).map(|f| f.text).collect() };
         let drafted = d.text.clone();
-        if desk.strict() {
-            desk.verify(&mut d)?;
+        if desk.strict()
+            && let Err(e) = desk.verify(&mut d)
+        {
+            // somebody who also takes an invented story does not lose this one because nobody could check it
+            if b.kind.truth == Truth::Only || format!("{e:#}").ends_with("stopped") {
+                return Err(e);
+            }
+            d.text.clone_from(&drafted);
+            d.warnings.push(format!("I could not compare the story with the articles ({e:#}). Please read it yourself."));
         }
         // after the check: what it put in must fit, and nothing may destroy a good beginning
         desk.edit(&mut d, &drafted)?;
@@ -96,8 +120,7 @@ impl<'a> Desk<'a> {
         }
         let all = [b.facts.all(), b.wish.own.join("\n"), b.wish.opening.clone()].into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join("\n");
         let known = if b.kind.fun() { String::new() } else { claims::known(&format!("{told}{}", b.wish.own.join("\n"))) };
-        let system = if b.kind.system.trim().is_empty() { SYSTEM } else { b.kind.system.trim() };
-        Self { studio, writer, brief: b, to, system, told, all, known, recipe: studio.recipe(b.channel, b.kind) }
+        Self { studio, writer, brief: b, to, system: voice(b.kind), told, all, known, recipe: studio.recipe(b.channel, b.kind) }
     }
 
     fn note(&self, what: &str) -> Result<()> {
@@ -110,7 +133,8 @@ impl<'a> Desk<'a> {
         let (channel, kind) = (self.brief.channel, self.brief.kind);
         let mut who = String::new();
         for (name, value) in [("THE CHANNEL", &channel.about), ("HOW IT TALKS", &channel.tone)] {
-            if !value.is_empty() {
+            // most channels promise true stories; this one is none
+            if !value.is_empty() && !(kind.invented() && name == "THE CHANNEL") {
                 who += &format!("\n{name}: {value}");
             }
         }
@@ -163,7 +187,7 @@ impl<'a> Desk<'a> {
                 // while single sentences are corrected, the page goes on showing the story
                 Some(old) => {
                     let answer = self.writer.write_live(self.system, &prompt, &|_| self.to.typed(old))?;
-                    let raw = faults::apply(old, &answer, &self.all);
+                    let raw = faults::apply(old, &answer, &self.all, kind);
                     (answer, raw)
                 }
                 None => {
@@ -254,7 +278,7 @@ impl<'a> Desk<'a> {
     /// With the sources in the header.
     fn finished(&self, text: &str) -> Result<String> {
         let Some((head, body)) = text.split_once("\n---") else { bail!("the writer did not follow the format; try again") };
-        let own = if self.brief.kind.fun() { "own: fun\n" } else { "" };
+        let own = Some(self.brief.kind.own()).filter(|o| !o.is_empty()).map_or(String::new(), |o| format!("own: {o}\n"));
         let sources: String = self.brief.facts.used(body).into_iter().map(|(title, url, _)| format!("source: {title} {url}\n")).collect();
         Ok(format!("{}\n{own}{sources}---{body}\n", head.trim()))
     }

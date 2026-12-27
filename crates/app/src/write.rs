@@ -8,15 +8,16 @@ use studio_domain::improve::Record;
 use studio_domain::plan::Wish;
 use studio_domain::stage::unsupported;
 use studio_domain::storyboard::Aspect;
+use studio_domain::truth::Truth;
 
 impl Studio {
     /// Topic -> script in a channel, all in one go. Answers the name of the video and what a person
     /// should look at. "spirit": how this one should feel.
-    pub fn write(&self, topic: &str, spirit: &str, channel: &str, rounds: usize) -> Result<(String, Vec<String>)> {
+    pub fn write(&self, topic: &str, spirit: &str, channel: &str, truth: Truth, rounds: usize) -> Result<(String, Vec<String>)> {
         let c = self.channel(channel)?;
-        let kind = self.kind(&c.kind);
-        // a topic of the list brings its own spirit
-        let known = self.topics(&kind.id)?.into_iter().find(|t| t.topic.eq_ignore_ascii_case(topic.trim())).unwrap_or_default();
+        // a topic of the list brings its own spirit, and knows whether it is invented
+        let known = self.topics(&c.kind)?.into_iter().find(|t| t.topic.eq_ignore_ascii_case(topic.trim())).unwrap_or_default();
+        let kind = self.kind(&c.kind).with(if known.invented { Truth::Invented } else { truth });
         let c = in_spirit(c, if spirit.is_empty() { &known.spirit } else { spirit });
         let say = |s: &str| {
             eprintln!("{s}");
@@ -26,7 +27,10 @@ impl Studio {
             let (text, warnings) = self.tell(topic, &c)?;
             Draft { text: self.recipe(&c, &kind).dress(&text), warnings, ..Default::default() }
         } else {
-            self.draft(&Brief { topic, facts: &self.facts_for(topic, &kind)?, wish: &Wish::default(), channel: &c, kind: &kind, rounds }, &say)?
+            let on = self.basis(topic, &kind, &[])?;
+            let mut d = self.draft(&Brief { topic, facts: &on.facts, wish: &Wish::default(), channel: &c, kind: &on.kind, rounds }, &say)?;
+            d.warnings.splice(0..0, on.note);
+            d
         };
         let hints = if kind.play == "story" && !kind.computed() { self.hints(&d.text, &|_| true) } else { vec![] };
         let pictures = self.pictures_for(&d.text, &say)?;

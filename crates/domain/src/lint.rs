@@ -28,8 +28,8 @@ pub fn lint(s: &Script, actors: &[String], backgrounds: &[String]) -> Vec<Findin
             add(Level::Warn, format!("header has no '{key}'"));
         }
     }
-    // jokes and made-up talks claim nothing, so they need no source
-    if s.sources.is_empty() && s.get("own") != "fun" {
+    // jokes and invented stories claim nothing, so they need no source
+    if s.sources.is_empty() && !crate::truth::claims_nothing(s.get("own")) {
         // an own story is its own source; a story from the internet is not
         add(if s.get("own").is_empty() { Level::Error } else { Level::Warn }, "no 'source:' line: every video needs a source for its facts".into());
     }

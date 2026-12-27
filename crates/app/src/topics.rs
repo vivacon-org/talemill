@@ -7,6 +7,7 @@ use std::collections::BTreeSet;
 use studio_domain::channel::Channel;
 use studio_domain::library::{Past, State, Topic};
 use studio_domain::script::{self, Script};
+use studio_domain::truth::{FICTION, Truth};
 
 /// Who brings a topic, when it is no channel that is gone.
 pub const FOUND: &str = "found";
@@ -23,7 +24,7 @@ impl Studio {
     /// Somebody has an idea for later.
     pub fn add_topic(&self, channel: &Channel, t: Topic) -> Result<()> {
         let line = |t: &str| t.split_whitespace().collect::<Vec<_>>().join(" ");
-        let t = Topic { id: 0, kind: channel.kind.clone(), topic: line(&t.topic), hook: line(&t.hook), spirit: line(&t.spirit), origin: TEAM.into(), country: t.country, ..Default::default() };
+        let t = Topic { id: 0, kind: channel.kind.clone(), topic: line(&t.topic), hook: line(&t.hook), spirit: line(&t.spirit), origin: TEAM.into(), country: t.country, invented: t.invented, ..Default::default() };
         ensure!(!t.topic.is_empty(), "write a few words about the topic first");
         ensure!([&t.topic, &t.hook, &t.spirit].iter().all(|x| x.len() < 600) && t.country.len() < 20, "this is too long for a topic");
         if self.library.add_topics(std::slice::from_ref(&t))? == 0 {
@@ -36,12 +37,12 @@ impl Studio {
     }
 
     /// Asks for new ones and puts them on the list.
-    pub fn find_topics(&self, channel: &Channel) -> Result<Vec<Topic>> {
-        let kind = self.kind(&channel.kind);
+    pub fn find_topics(&self, channel: &Channel, truth: Truth) -> Result<Vec<Topic>> {
+        let kind = self.kind(&channel.kind).with(truth);
         let (mut have, used) = self.told(&channel.id);
         // also those that nobody wanted: they are not offered twice
         have.extend(self.library.topics(&kind.id)?.into_iter().map(|t| t.topic));
-        let new: Vec<Topic> = self.ideas(channel, &kind, &have, &used)?.into_iter().map(|i| Topic { kind: kind.id.clone(), topic: i.topic, hook: i.hook, origin: FOUND.into(), ..Default::default() }).collect();
+        let new: Vec<Topic> = self.ideas(channel, &kind, &have, &used)?.into_iter().map(|i| Topic { kind: kind.id.clone(), topic: i.topic, hook: i.hook, origin: FOUND.into(), invented: kind.invented(), ..Default::default() }).collect();
         ensure!(self.library.add_topics(&new)? > 0, "No new ideas this time. Try again.");
         self.topics(&kind.id)
     }
@@ -115,10 +116,11 @@ pub(crate) fn topics_of(c: &Channel, videos: Vec<Script>) -> Vec<Topic> {
         let article = s.sources.first().and_then(|x| x.split('"').nth(1)).unwrap_or(&title).to_string();
         let topic = [article, title.clone()].into_iter().find(|t| !t.is_empty() && seen.insert((kind.clone(), t.clone())));
         let Some(topic) = topic else { continue };
+        let invented = s.get("own") == FICTION;
         // a video that is made of others cannot come back without them
         let whole = s.scenes.iter().all(|x| x.include.is_empty());
         let script = if whole { script::print(&pinned(s, c)) } else { String::new() };
-        out.push(Topic { kind, topic, hook: title, spirit: spirit(c), origin: c.name.clone(), script, ..Default::default() });
+        out.push(Topic { kind, topic, hook: title, spirit: spirit(c), origin: c.name.clone(), script, invented, ..Default::default() });
     }
     out
 }

@@ -9,6 +9,7 @@ mod languages;
 mod library;
 mod painted;
 mod scripts;
+mod tales;
 mod trash;
 
 use studio_testkit::Kit;

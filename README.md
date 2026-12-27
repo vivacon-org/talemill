@@ -16,11 +16,24 @@ Written in Rust only, the web pages too.
    one channel with its own videos, style, voice and way of talking.
 2. **Type an idea**, or take one from *Topics that wait*. A topic has a **spirit**: how the
    video should feel. Choose how long it is and how it looks.
+   Under **True or invented?** you decide whether it has to be true (see below).
 3. Press **Make the video** and it does the rest, or **Write it, then let me
    look** to stop before drawing. *My own text* skips the writer.
    **Plan it with me** lets you decide before a word is written: tick the facts,
    choose the first sentence, put the steps in order. For a long video you choose the
    chapters: tick the proposals, add your own, change the order.
+
+**True or invented?** is chosen for every video:
+
+| Choice | What happens |
+|---|---|
+| **Only true** | It looks everything up and checks every sentence. No source: it stops and tells you. This is how it begins |
+| **True if I find it** | It looks first. If there is nothing, or nobody can be asked, it invents the story and goes on |
+| **Invented** | Superpowers, aliens, an IQ of 500: nothing is looked up, all is made up. *Invent new ones* fills the list of topics |
+
+An invented story has no sources, and its description says that it is invented. *Told story*,
+*You are there* and *Countdown* have this choice. The others explain how something is, ask for a right
+answer or show real pictures, so they stay true.
 
 You can change everything at every step, also while the video is being made:
 
@@ -105,7 +118,7 @@ Each has one channel, so that no two channels look alike.
 
 | Way | What it is |
 |---|---|
-| Told story | a true story with a storyteller |
+| Told story | a true story with a storyteller, or an invented one |
 | What if | something falls, flies, topples or bounces, on Earth or on Mars. The studio works it out and tells it with real numbers and sources. **No AI writes a word**, so it takes no tokens and cannot invent anything ([docs/PHYSICS.md](docs/PHYSICS.md)) |
 | How it works | moving drawings worked out from real numbers: Earth, planets, moon, rivers, gravity, slopes, doubling, soccer, strings and notes |
 | Side by side, Then and now | a split screen with points |
@@ -213,7 +226,7 @@ A video is `<channel>/<video>`, as in the address of its page, or a file with a 
 | Command | Does |
 |---|---|
 | `channels`, `topics [channel]` | what there is, and what waits |
-| `write "<topic>" --channel <channel>` | facts, story, pictures: a new video (`--spirit "like a war report"`) |
+| `write "<topic>" --channel <channel>` | facts, story, pictures: a new video (`--spirit "like a war report"`, `--truth found` or `--truth invented`) |
 | `again <number>` | brings back the video of a topic whose words were kept |
 | `import <folders>`, `export <folder>` | the database from and to text files, as in [example/](example/README.md) |
 | `move <video> <channel>`, `retire <channel> --why "..."` | a video to another channel; a channel goes, its topics stay |

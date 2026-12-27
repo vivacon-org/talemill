@@ -99,6 +99,14 @@ fn person(g: &Pen, s: &State) {
     let cloth = Tone::of(s.color("top", 0x4a7c94));
     let legs = Tone::of(s.color("legs", 0x4b4453));
     at(c, p.rot / -88.0 * 250.0, dy, p.rot, 1.0, 1.0, |c| {
+        // a cape hangs behind everything, the legs too
+        if s.has("cape") {
+            at(c, 0.0, HIP, p.lean, 1.0, 1.0, |c| {
+                let (w, y) = ((s.now * 2.0).sin() * 9.0, |v: f32| v - HIP);
+                let t = Tone::of(s.color("cape", crate::gfx::RED));
+                cel(c, &blob(&[(-34.0, y(-380.0)), (34.0, y(-380.0)), (70.0 + w * 0.5, y(-200.0)), (92.0 + w, y(-40.0)), (10.0 + w, y(-26.0)), (-84.0 + w, y(-38.0)), (-62.0, y(-200.0))]), &t, W, 14.0);
+            });
+        }
         // ---- legs ----
         let mut knees = vec![];
         for (side, f) in [(-1.0f32, p.fl), (1.0, p.fr)] {
@@ -204,11 +212,6 @@ fn person(g: &Pen, s: &State) {
             let over_face = matches!(cur.as_str(), "facepalm" | "drink" | "think" | "salute");
             let head_at = (3.0, y(NECK) + 2.0);
             // ---- behind the body ----
-            if s.has("cape") {
-                let w = (s.now * 2.0).sin() * 9.0;
-                let t = Tone::of(s.color("cape", crate::gfx::RED));
-                cel(c, &blob(&[(-34.0, y(-380.0)), (34.0, y(-380.0)), (70.0 + w * 0.5, y(-200.0)), (92.0 + w, y(-40.0)), (10.0 + w, y(-26.0)), (-84.0 + w, y(-38.0)), (-62.0, y(-200.0))]), &t, W, 14.0);
-            }
             at(c, head_at.0, head_at.1, p.tilt, 1.0, 1.0, |c| head::behind(c, s, &who));
             if !left_in_front {
                 let e = arm(c, -1.0, p.hl, p.el, true);

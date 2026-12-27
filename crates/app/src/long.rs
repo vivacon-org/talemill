@@ -3,20 +3,23 @@
 //! YouTube and a Short from every chapter.
 use crate::Studio;
 use crate::audience::{self, Audience};
-use crate::draft::Brief;
-use crate::research::Facts;
+use crate::draft::{Brief, voice};
+use crate::research::{Basis, made_up};
 use crate::wording::{about, clean_name, stems};
 use anyhow::{Context, Result, bail, ensure};
 use studio_domain::channel::Channel;
 use studio_domain::kind::Kind;
 use studio_domain::length::{LONG, estimate};
 use studio_domain::script::{Script, parse};
+use studio_domain::truth::{FICTION, Truth, claims_nothing};
 
 pub struct Chapter {
     pub slug: String,
     pub title: String,
     pub about: String,
     pub seconds: f32,
+    /// It is made up, or a part of it.
+    pub invented: bool,
     /// The addresses of its articles: no other chapter may use them.
     pages: Vec<String>,
 }
@@ -66,6 +69,15 @@ impl Studio {
     pub fn chapters(&self, idea: &str, channel: &Channel, kind: &Kind, have: &[String]) -> Result<Vec<Subject>> {
         let writer = self.writer.as_ref().context("no writer plug-in is set up")?;
         let not = if have.is_empty() { String::new() } else { format!("\nNOT THESE, THEY EXIST: {}", have.join("; ")) };
+        if kind.invented() {
+            let ask = format!(
+                "An invented story of ten minutes needs chapters. The same hero is in all of them.\nTHE IDEA: {idea}\nTHE KIND OF VIDEO: {} {}\nHOW IT TALKS: {}{not}\n\nName 8 chapters in the order in which they happen. In each one something else goes wrong, and it is worse than before; the last one turns everything around. Give the people names, and use the same names in all chapters. Everything is made up: no real persons, nothing from films, comics, books or games.\nOne per line in this form:\nthe chapter in 3 to 9 words | what happens in it, under 25 words",
+                kind.name, kind.about, channel.tone
+            );
+            let list: Vec<Subject> = writer.write(voice(kind), &ask)?.lines().map(subject).map(|(t, why)| (clean_name(&t), why)).filter(|(t, _)| (2..=14).contains(&t.split_whitespace().count()) && studio_domain::earning::unkind(t).is_none()).collect();
+            ensure!(list.len() >= 4, "I found too few chapters for this idea. Try a wider one.");
+            return Ok(list);
+        }
         if kind.fun() {
             let ask = format!(
                 "A comedy video of ten minutes needs chapters. The same people are in all of them.\nTHE IDEA: {idea}\nTHE KIND OF VIDEO: {} {}{not}\n\nName 10 chapters: everyday situations that belong to this idea, in an order that tells one day or one week and gets worse and worse. Every situation is really different from the others. Kind jokes about habits.\nOne per line, 3 to 9 words, nothing else.",
@@ -110,8 +122,23 @@ impl Studio {
 
     /// Writes chapter after chapter as a video of its own, until the long one is long enough.
     /// "chosen": the chapters of the user, "name | what is strange about it"; then only these, all of them.
+    /// When there are too few true stories and the user allowed it, the whole video is invented.
     pub fn write_chapters(&self, idea: &str, channel: &Channel, kind: &Kind, chosen: &[String], to: &dyn Audience) -> Result<(Vec<Chapter>, Vec<String>)> {
+        match (self.all_chapters(idea, channel, kind, chosen, to), kind.instead()) {
+            (Err(e), Some(tale)) if chosen.is_empty() && !format!("{e:#}").ends_with("stopped") => {
+                let (chapters, mut warnings) = self.all_chapters(idea, channel, tale, &[], to)?;
+                warnings.insert(0, made_up(&e));
+                Ok((chapters, warnings))
+            }
+            (told, _) => told,
+        }
+    }
+
+    fn all_chapters(&self, idea: &str, channel: &Channel, kind: &Kind, chosen: &[String], to: &dyn Audience) -> Result<(Vec<Chapter>, Vec<String>)> {
         let own = !chosen.is_empty();
+        // a chapter that I proposed and that no article tells makes room for the next one;
+        // the user's own ones are all told
+        let kind = &if own { kind.clone() } else { kind.with(if kind.invented() { Truth::Invented } else { Truth::Only }) };
         ensure!(!own || chosen.len() >= 3, "a long video needs 3 chapters or more");
         ensure!(to.note("Choosing the chapters"), "stopped");
         let list = if own { chosen.iter().map(|c| subject(c)).collect() } else { self.propose_chapters(idea, channel, kind, &[])? };
@@ -160,16 +187,15 @@ impl Studio {
         ensure!(done.len() >= 3, "too few chapters worked out; try a wider idea");
         let seconds: f32 = done.iter().map(|c| c.seconds + 7.0).sum::<f32>() + 25.0;
         if seconds < 480.0 {
-            warnings.insert(0, format!("I found true stories for {:.0} minutes only. YouTube shows ads in the middle from 8 minutes on. Add chapters, or take a wider idea.", seconds / 60.0));
+            warnings.insert(0, format!("{} {:.0} minutes only. YouTube shows ads in the middle from 8 minutes on. Add chapters, or take a wider idea.", if kind.fun() { "The chapters fill" } else { "I found true stories for" }, seconds / 60.0));
         }
         Ok((done, warnings))
     }
 
     fn chapter(&self, (topic, why): (&str, &str), idea: &str, channel: &Channel, kind: &Kind, (who, told): (&str, &[Chapter]), to: &dyn Audience) -> Result<(Chapter, String, Vec<String>)> {
-        let mut facts = if kind.fun() { Facts::default() } else { self.find_facts(topic)? };
+        let Basis { mut facts, mut kind, note } = self.or_invented(kind, || self.find_facts(topic))?;
         facts.pages.retain(|p| !told.iter().any(|c| c.pages.contains(&p.1)));
         ensure!(kind.fun() || !facts.pages.is_empty(), "this was told already");
-        let mut kind = kind.clone();
         if !who.is_empty() {
             kind.rules += &format!("\n- Use exactly these people, with this line in the header: {who}");
         }
@@ -180,13 +206,17 @@ impl Studio {
         if kind.fun() {
             kind.rules += &format!("\n- It is one part of a longer story: {idea}. It must also work alone.");
         }
+        if kind.invented() && !told.is_empty() {
+            kind.rules += "\n- The people, their names and the rules of this world stay as they are in the chapters before.";
+        }
         // the reason to choose this article must be in the article
         let read: String = facts.pages.iter().map(|p| p.2.as_str()).collect();
-        ensure!(why.is_empty() || about(why, &read) >= 0.6, "the articles do not say that {why}");
+        ensure!(why.is_empty() || kind.fun() || about(why, &read) >= 0.6, "the articles do not say that {why}");
         // the article alone would lead to any story about it
-        let subject = if why.is_empty() { topic.to_string() } else { format!("{topic}, as an example of \"{idea}\". If the FACTS say so, tell this: {why}. Leave out what has nothing to do with \"{idea}\".") };
-        let d = self.draft(&Brief { topic: &subject, facts: &facts, wish: &Default::default(), channel, kind: &kind, rounds: 3 }, to)?;
+        let subject = if why.is_empty() { topic.to_string() } else if kind.fun() { format!("{topic}: {why}") } else { format!("{topic}, as an example of \"{idea}\". If the FACTS say so, tell this: {why}. Leave out what has nothing to do with \"{idea}\".") };
+        let mut d = self.draft(&Brief { topic: &subject, facts: &facts, wish: &Default::default(), channel, kind: &kind, rounds: 3 }, to)?;
         ensure!(d.invented < 0.35, "the articles do not tell this story");
+        d.warnings.splice(0..0, note);
         let say = |t: &str| to.note(t);
         let hints = if kind.play == "story" { self.hints(&d.text, &say) } else { vec![] };
         let s = self.stage_as(&kind, &d.text, channel, &hints, &self.pictures_for(&d.text, &say)?)?;
@@ -194,18 +224,21 @@ impl Studio {
         self.save_script(&channel.id, &slug, &s)?;
         to.part(&self.open_video(&channel.id, &slug)?.script);
         let who = d.text.lines().find(|l| l.starts_with("who:")).unwrap_or("").to_string();
-        Ok((Chapter { slug, title: s.get("title").to_string(), about: s.get("about").to_string(), seconds: estimate(&s), pages: facts.pages.into_iter().map(|p| p.1).collect() }, who, d.warnings))
+        Ok((Chapter { slug, title: s.get("title").to_string(), about: s.get("about").to_string(), seconds: estimate(&s), invented: kind.invented(), pages: facts.pages.into_iter().map(|p| p.1).collect() }, who, d.warnings))
     }
 
     /// The long video around the chapters.
     pub fn join_chapters(&self, idea: &str, channel: &Channel, kind: &Kind, chapters: &[Chapter]) -> Result<Script> {
         let writer = self.writer.as_ref().context("no writer plug-in is set up")?;
         let list: Vec<String> = chapters.iter().enumerate().map(|(i, c)| format!("{}. {}: {}", i + 1, c.title, c.about)).collect();
+        // one invented chapter is enough: then the long video says it too
+        let own = if chapters.iter().any(|c| c.invented) { FICTION } else { kind.own() };
         let ask = format!(
-            "A long video tells {} stories one after the other.\nTHE IDEA: {idea}\nHOW IT TALKS: {}\n\nTHE STORIES\n{}\n\nWrite the words that hold them together. Answer with exactly these lines and nothing else:\ntitle: <under 55 characters, makes people curious, true>\nabout: <two sentences>\ntags: <8 tags, separated by commas>\nthumb: <2 to 4 words>|<1 to 3 words>\nINTRO: <three short sentences: the hook, what connects the stories, and a promise about the last one>\nLINK 2: <one or two short sentences after story 1 that lead to story 2>\n{}\nEND: <two short sentences: what all stories have in common, and a small joke>\n\nRules: 5 to 13 words per sentence. Add no facts, names or numbers that are not in the list. No semicolons, no emojis. Never say subscribe.",
+            "A long video tells {} stories one after the other.\nTHE IDEA: {idea}\nHOW IT TALKS: {}\n\nTHE STORIES\n{}\n\nWrite the words that hold them together. Answer with exactly these lines and nothing else:\ntitle: <under 55 characters, makes people curious{}>\nabout: <two sentences>\ntags: <8 tags, separated by commas>\nthumb: <2 to 4 words>|<1 to 3 words>\nINTRO: <three short sentences: the hook, what connects the stories, and a promise about the last one>\nLINK 2: <one or two short sentences after story 1 that lead to story 2>\n{}\nEND: <two short sentences: what all stories have in common, and a small joke>\n\nRules: 5 to 13 words per sentence. Add no facts, names or numbers that are not in the list. No semicolons, no emojis. Never say subscribe.",
             chapters.len(),
             channel.tone,
             list.join("\n"),
+            if claims_nothing(own) { "" } else { ", true" },
             (3..=chapters.len()).map(|n| format!("LINK {n}: ...")).collect::<Vec<_>>().join("\n")
         );
         let mut f = frame(&writer.write("You write the narration of long, entertaining videos. Short sentences, simple words, dry humor.", &ask)?, chapters.len());
@@ -228,7 +261,7 @@ impl Studio {
             }
             s.meta.insert("music".into(), tune);
         }
-        for (k, v) in [("ambience", "yes"), ("kind", kind.id.as_str()), ("voice", &channel.voice), ("speed", &channel.speed.to_string()), ("style", &channel.style), ("length", "long"), ("formats", "wide"), ("own", if kind.fun() { "fun" } else { "" })] {
+        for (k, v) in [("ambience", "yes"), ("kind", kind.id.as_str()), ("voice", &channel.voice), ("speed", &channel.speed.to_string()), ("style", &channel.style), ("length", "long"), ("formats", "wide"), ("own", own)] {
             if !v.is_empty() {
                 s.meta.insert(k.into(), v.to_string());
             }
@@ -292,7 +325,7 @@ mod tests {
     fn a_long_video_holds_its_chapters_together() {
         let f = frame("title: Bad Ideas\nabout: Two.\ntags: a, b\nthumb: BAD|IDEAS\nINTRO: Three ideas. All of them were bad! Wait for the last one.\n**LINK 2:** Now a worse one.\nLINK 3: And now the worst.\nEND: Ideas are free. Now you know why.", 3);
         assert_eq!(f.links, ["Now a worse one.", "And now the worst."]);
-        let c = |s: &str| Chapter { slug: s.into(), title: s.into(), about: String::new(), seconds: 80.0, pages: vec![] };
+        let c = |s: &str| Chapter { slug: s.into(), title: s.into(), about: String::new(), seconds: 80.0, invented: false, pages: vec![] };
         let s = parse(&assemble(&f, "you", &[c("one"), c("two"), c("three")])).unwrap();
         let order: Vec<&str> = s.scenes.iter().map(|x| x.include.as_str()).collect();
         assert_eq!(order, ["", "one", "", "two", "", "three", ""]);

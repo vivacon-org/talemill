@@ -28,6 +28,10 @@ that has no paths, as a bucket has none, so code that goes past the port `Files`
 `files.rs` holds the promises that every plug-in for files must keep. Every script in `example` is
 read, printed, checked and timed as well. The database of the tests is in memory; yours is never touched.
 
+`tales.rs` tests invented stories: nothing is looked up or checked, a missing article or a broken
+network does not stop them, the description says that they are invented, and a story that must be
+true is as strict as before.
+
 The physics is tested against the formulas of the textbook, and the data of every world against
 itself: gravity, size and escape speed must fit together. The 3D engine is tested with real
 pictures: the same moment is the same picture from every thread, and the other styles are

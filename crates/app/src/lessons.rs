@@ -13,7 +13,9 @@ const MOST: usize = 3;
 
 fn file(root: &Path, writer: &str, kind: &Kind) -> PathBuf {
     let safe = |t: &str| t.chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '-' }).collect::<String>();
-    root.join(".cache/lessons").join(format!("{}-{}.json", safe(writer), safe(&kind.id)))
+    // what is wrong in a true story may be right in an invented one
+    let made_up = if kind.invented() { "-invented" } else { "" };
+    root.join(".cache/lessons").join(format!("{}-{}{made_up}.json", safe(writer), safe(&kind.id)))
 }
 
 fn read(f: &Path) -> Vec<Vec<Sort>> {
@@ -72,6 +74,7 @@ fn advice(s: Sort, kind: &Kind) -> Option<String> {
         Sort::Unkind => "There was a joke about a whole group of people. Joke about habits.".into(),
         Sort::WornOut => "There were worn-out phrases that every video uses. Say it plainly.".into(),
         Sort::SameStart => "Many sentences in a row began with the same word (They, He). Begin them in different ways.".into(),
+        Sort::Bookish if kind.invented() => "There were difficult words. Use the words of a talk with a friend.".into(),
         Sort::Bookish => "There were difficult words copied from the FACTS. Use the words of a talk with a friend.".into(),
         // code or the staging corrects these
         Sort::Header | Sort::Places | Sort::Play => return None,

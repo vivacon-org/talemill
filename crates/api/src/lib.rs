@@ -14,6 +14,7 @@ pub use studio_domain::ports::{Field, Part, Plug};
 use studio_domain::script::Script;
 use studio_domain::storyboard::Storyboard;
 use studio_domain::style::Style;
+use studio_domain::truth::Truth;
 
 /// Everything there is to choose from; loaded once.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -77,6 +78,10 @@ pub struct Video {
     pub version: u64,
 }
 
+/// Two steps of a job by which the page knows what the writer is doing before there are words.
+pub const FACTS: &str = "Finding facts";
+pub const STORY: &str = "Writing the story";
+
 /// What the user asks for on the first page.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -89,6 +94,8 @@ pub struct Order {
     /// The topic of the list that it is about, and how it should feel; 0 and "" = none.
     pub topic: u64,
     pub spirit: String,
+    /// Must it be true?
+    pub truth: Truth,
     /// What the user decided while planning.
     pub wish: Wish,
     pub style: String,

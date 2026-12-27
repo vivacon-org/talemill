@@ -1,12 +1,11 @@
 //! The steps of a job, as the page shows them.
 use super::queue::Work;
 use studio_api::Order;
+pub use studio_api::{FACTS, STORY};
 use studio_domain::storyboard::Aspect;
 
 pub const CHAPTERS: &str = "Writing the chapters";
 pub const LINKS: &str = "Joining the chapters";
-pub const FACTS: &str = "Finding facts";
-pub const STORY: &str = "Writing the story";
 pub const WORKED: &str = "Working it out";
 pub const PICTURES: &str = "Choosing the pictures";
 pub const VOICE: &str = "Recording the voice";

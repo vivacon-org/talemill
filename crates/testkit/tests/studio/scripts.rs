@@ -7,6 +7,7 @@ use studio_domain::lint::Level;
 use studio_domain::review::plain;
 use studio_domain::script::{Script, parse, print};
 use studio_domain::storyboard::Aspect;
+use studio_domain::truth::Truth;
 use studio_testkit::{CHANNEL, Kit, case, list, project};
 
 /// example/*/videos/*.vs and tests/scripts/*.vs
@@ -101,11 +102,13 @@ fn every_kind_can_stage_its_own_example() {
     let k = Kit::new().unwrap();
     let kinds = k.studio.kinds();
     assert_eq!(kinds.len(), list(&project().join("packs/kinds")).len(), "a kind cannot be read");
-    for kind in kinds {
+    let tales: Vec<_> = kinds.iter().filter(|k| k.tale.is_some()).map(|k| k.with(Truth::Invented)).collect();
+    assert_eq!(tales.len(), list(&project().join("packs/tales")).len(), "a tale belongs to no kind");
+    for kind in kinds.into_iter().chain(tales) {
         let pictures = k.studio.pictures_for(&kind.example, &|_| true).unwrap();
         assert!(kind.play != "photos" || !pictures.is_empty() && pictures.iter().all(Option::is_some));
         let s = k.studio.stage_as(&kind, &kind.example, &k.channel().unwrap(), &[], &pictures).unwrap();
-        let mut e = k.open(&kind.id, &print(&s)).unwrap();
+        let mut e = k.open(&format!("{}{}", kind.id, kind.own()), &print(&s)).unwrap();
         // only the sources come from somewhere else
         e.script.sources.push("test".into());
         let b = k.studio.plan(&e).unwrap_or_else(|x| panic!("{}: {x:#}", kind.id));
@@ -173,7 +176,7 @@ fn a_correction_can_be_stopped() {
 fn an_experiment_needs_no_writer() {
     let k = Kit::new().unwrap();
     k.studio.save_channel(studio_domain::channel::Channel { kind: "experiment".into(), ..k.channel().unwrap() }).unwrap();
-    let write = |idea: &str| k.studio.write(idea, "", CHANNEL, 1);
+    let write = |idea: &str| k.studio.write(idea, "", CHANNEL, Truth::Only, 1);
     let (f, _) = write("Drop a piano from the Eiffel Tower on Mars").unwrap();
     let s = k.studio.open_video(CHANNEL, &f).unwrap().script;
     assert!(s.scenes.iter().any(|x| x.bg == "sim") && s.sources.len() >= 2, "{}", print(&s));

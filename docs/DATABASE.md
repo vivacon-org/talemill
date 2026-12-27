@@ -11,7 +11,7 @@ keeps 14. Copy one to another disk from time to time.
 | Table | One row is | Good to know |
 |---|---|---|
 | `channels` | a channel | `kind` is its way of telling and can be there only once: one channel for each way |
-| `topics` | something to make a video about | with its `spirit` (how it should feel), `origin` (who brought it), `country` (for whom), `state` (open, made, dropped). `script`: it was a video once, and its words were kept |
+| `topics` | something to make a video about | with its `spirit` (how it should feel), `origin` (who brought it), `country` (for whom), `state` (open, made, dropped), `invented` (1 = a made-up story, nothing is looked up). `script`: it was a video once, and its words were kept |
 | `videos` | a video as text ([script format](SCRIPT-FORMAT.md)) | `version` goes up with every change; `removed_at` = in the trash |
 | `subtitles` | one video in one language | |
 | `notes` | what the studio found out about a video | `made` (quality), `report` (every measurement), warnings, what a first viewer said |
@@ -68,16 +68,16 @@ and the commands work with the same database, but the jobs of a second one are f
 
 ## Changing the tables
 
-Never change a file in `migrations/` that was used. Add `0003_name.sql` and one line to
+Never change a file in `migrations/` that was used. Add `0004_name.sql` and one line to
 `MIGRATIONS` in `plugins/ledger-sqlite/src/lib.rs`. Before the studio applies it, it copies the
-old file to `data/studio.before-0003.db`.
+old file to `data/studio.before-0004.db`.
 
 ## Moving to Cloudflare D1
 
 This is how a team without a common computer could share it. D1 is SQLite at Cloudflare; it needs
 an account. The rules at the top of `0001_start.sql` keep it possible. The tables and statements of
-`0001` were tried with D1 on this computer (Wrangler 4.177, `--local`); those of `0002` follow the
-same rules but were **not** tried, and nothing was tried at Cloudflare itself. What is left to do:
+`0001` were tried with D1 on this computer (Wrangler 4.177, `--local`); those of `0002` and `0003`
+follow the same rules but were **not** tried, and nothing was tried at Cloudflare itself. What is left to do:
 
 1. Create the database and run `wrangler d1 migrations apply <name> --remote` in this folder. The
    list of what was applied has the same name and form there (`d1_migrations`).

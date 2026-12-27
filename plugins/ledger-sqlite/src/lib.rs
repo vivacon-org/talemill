@@ -15,7 +15,11 @@ use studio_domain::ledger::{Job, Kept, Mark, Numbers, Post, STOPPED, Snapshot, S
 use studio_domain::ports::Ledger;
 
 /// The tables, step by step. A file that was used once is never changed; a new one is added.
-const MIGRATIONS: [(&str, &str); 2] = [("0001_start.sql", include_str!("../../../migrations/0001_start.sql")), ("0002_library.sql", include_str!("../../../migrations/0002_library.sql"))];
+const MIGRATIONS: [(&str, &str); 3] = [
+    ("0001_start.sql", include_str!("../../../migrations/0001_start.sql")),
+    ("0002_library.sql", include_str!("../../../migrations/0002_library.sql")),
+    ("0003_invented.sql", include_str!("../../../migrations/0003_invented.sql")),
+];
 
 /// Which of them were done. The table is the one of Cloudflare's own tools, so they go on from here.
 const DONE: &str = "CREATE TABLE IF NOT EXISTS d1_migrations (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE, applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL)";

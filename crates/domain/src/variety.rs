@@ -268,6 +268,8 @@ pub struct Recipe {
     pub music: String,
     /// The first sentences of the last videos.
     pub said: Vec<String>,
+    /// There are no facts: the story is made up.
+    pub invented: bool,
 }
 
 /// The ones that were not used for the longest time first. "used": the newest first.
@@ -301,6 +303,7 @@ pub fn next(before: &[Print], channel: &Channel, kind: &Kind, tunes: &[String], 
         style: if looks.len() > 1 { rested(&looks, &used(|p| &p.style), seed, |s| s).swap_remove(0) } else { String::new() },
         music: rested(tunes, &used(|p| &p.music), seed, |s| s).into_iter().next().unwrap_or_default(),
         said: before.iter().take(4).map(|p| p.first.clone()).filter(|f| !f.is_empty()).collect(),
+        invented: kind.invented(),
     }
 }
 
@@ -312,8 +315,8 @@ impl Recipe {
             return t;
         }
         let ways = |l: &[Way]| l.iter().map(|w| w.2).collect::<Vec<_>>().join("; or ");
-        t += "\nHOW TO TELL THIS ONE. It must not look like the last videos of the channel.\n- Choose the ONE shape that fits the FACTS best, and add its name to the header as a line of its own, like this: shape: ";
-        let _ = writeln!(t, "{}", self.shapes[0].0);
+        let what = if self.invented { "this story" } else { "the FACTS" };
+        let _ = writeln!(t, "\nHOW TO TELL THIS ONE. It must not look like the last videos of the channel.\n- Choose the ONE shape that fits {what} best, and add its name to the header as a line of its own, like this: shape: {}", self.shapes[0].0);
         for w in &self.shapes {
             let _ = writeln!(t, "  {}: {}.", w.0, w.2);
         }

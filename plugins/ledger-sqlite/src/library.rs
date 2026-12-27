@@ -38,6 +38,7 @@ fn topic(r: &Row) -> rusqlite::Result<Topic> {
         spirit: r.get("spirit")?,
         origin: r.get("origin")?,
         country: r.get("country")?,
+        invented: r.get("invented")?,
         state: STATES.iter().find(|s| s.1 == state).map_or(State::Open, |s| s.0),
         video: r.get("video")?,
         script: r.get("script")?,
@@ -45,14 +46,14 @@ fn topic(r: &Row) -> rusqlite::Result<Topic> {
 }
 
 /// One that is known stays as it is, but what only the new one knows is not lost: a spirit, a script.
-const ADD_TOPIC: &str = "INSERT INTO topics (kind, topic, hook, spirit, origin, country, state, video, script)
-    VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
+const ADD_TOPIC: &str = "INSERT INTO topics (kind, topic, hook, spirit, origin, country, state, video, script, invented)
+    VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
     ON CONFLICT (kind, topic) DO UPDATE SET hook = coalesce(nullif(excluded.hook, ''), hook), spirit = coalesce(nullif(excluded.spirit, ''), spirit),
-      origin = excluded.origin, country = coalesce(nullif(excluded.country, ''), country), script = excluded.script, changed_at = unixepoch()
+      origin = excluded.origin, country = coalesce(nullif(excluded.country, ''), country), script = excluded.script, invented = excluded.invented, changed_at = unixepoch()
     WHERE state = 'open' AND script = '' AND (excluded.script <> '' OR (spirit = '' AND excluded.spirit <> ''))";
 
 fn add_topic(db: &rusqlite::Connection, t: &Topic) -> rusqlite::Result<usize> {
-    db.execute(ADD_TOPIC, params![t.kind, t.topic, t.hook, t.spirit, t.origin, t.country, word(t.state), t.video, t.script])
+    db.execute(ADD_TOPIC, params![t.kind, t.topic, t.hook, t.spirit, t.origin, t.country, word(t.state), t.video, t.script, t.invented])
 }
 
 impl Library for Sqlite {
@@ -194,7 +195,7 @@ impl Library for Sqlite {
         let db = self.db();
         // a list does not need the scripts, only whether there is one
         let mut q = db.prepare(
-            "SELECT id, kind, topic, hook, spirit, origin, country, state, video, CASE WHEN script = '' THEN '' ELSE 'kept' END AS script
+            "SELECT id, kind, topic, hook, spirit, origin, country, invented, state, video, CASE WHEN script = '' THEN '' ELSE 'kept' END AS script
              FROM topics WHERE ?1 = '' OR kind = ?1 ORDER BY id DESC",
         )?;
         Ok(q.query_map([kind], topic)?.collect::<rusqlite::Result<_>>()?)
@@ -368,6 +369,10 @@ mod tests {
         let all = l.topics("story").unwrap();
         let get = |n: &str| l.topic(all.iter().find(|t| t.topic == n).unwrap().id).unwrap().unwrap();
         assert_eq!([get("A").script, get("B").spirit, get("C").script], ["", "dry", "x"]);
+        // an invented one stays invented
+        l.add_topics(&[Topic { invented: true, ..t("D") }]).unwrap();
+        let all = l.topics("story").unwrap();
+        assert!(all[0].invented && !all[1].invented && l.topic(all[0].id).unwrap().unwrap().invented);
     }
 
     #[test]

@@ -1,8 +1,9 @@
-//! Choosing the way of telling and how long a video is.
+//! Choosing the way of telling, how long a video is, and whether it must be true.
 use crate::app::app;
 use leptos::prelude::*;
 use studio_api::domain::kind::Kind;
 use studio_api::domain::length::LENGTHS;
+use studio_api::domain::truth::{TRUTHS, Truth};
 
 /// The kind with this name, or a told story.
 pub fn kind_of(id: &str) -> Kind {
@@ -44,6 +45,21 @@ pub fn LengthCards(#[prop(into)] value: Signal<String>, pick: Callback<String>) 
             {[1, 0, 2].map(|i| LENGTHS[i]).into_iter().map(|l| view! {
                 <button class="length-card" class:on=move || value.get() == l.id aria-pressed=move || (value.get() == l.id).to_string() on:click=move |_| pick.run(l.id.into())>
                     <b>{l.name}</b><span>{l.about}</span><small>{l.good_for}</small>
+                </button>
+            }).collect_view()}
+        </div>
+    }
+}
+
+/// Only true, true if something is found, or invented.
+#[component]
+pub fn TruthCards(#[prop(into)] value: Signal<Truth>, pick: Callback<Truth>) -> impl IntoView {
+    view! {
+        <div class="lengths">
+            {TRUTHS.map(|(t, _, name, about)| view! {
+                <button class="length-card" class:on=move || value.get() == t aria-pressed=move || (value.get() == t).to_string() on:click=move |_| pick.run(t)>
+                    <b>{name}</b><span>{about}</span>
+                    {(t != Truth::Only).then_some(view! { <small>"The description of the video says openly when it is invented."</small> })}
                 </button>
             }).collect_view()}
         </div>

@@ -2,6 +2,7 @@
 use anyhow::{Context, Result, ensure};
 use std::path::{Path, PathBuf};
 use studio_app::Studio;
+use studio_domain::truth::Truth;
 
 /// A studio without channels begins with the examples.
 pub fn begin(s: &Studio) -> Result<()> {
@@ -32,7 +33,7 @@ pub fn topics(s: &Studio, only: Option<&str>) -> Result<()> {
         println!("{} ({})", c.name, s.kind(&c.kind).name);
         for t in s.topics(&c.kind)? {
             let place = if t.country.is_empty() { String::new() } else { format!(", for {}", t.country) };
-            println!("  {:>4}  {}   [{}{place}{}]", t.id, t.topic, t.origin, if t.script.is_empty() { "" } else { ", script kept: studio again" });
+            println!("  {:>4}  {}   [{}{place}{}]", t.id, t.topic, if t.invented { format!("{}, invented", t.origin) } else { t.origin.clone() }, if t.script.is_empty() { "" } else { ", script kept: studio again" });
             for x in [&t.hook, &t.spirit].into_iter().filter(|x| !x.is_empty()) {
                 println!("        {x}");
             }
@@ -93,7 +94,7 @@ pub fn variety(s: &Studio, only: Option<&str>) -> Result<()> {
     Ok(())
 }
 
-pub fn ideas(s: &Studio, channel: &str) -> Result<()> {
-    s.find_topics(&s.channel(channel)?)?;
+pub fn ideas(s: &Studio, channel: &str, truth: Truth) -> Result<()> {
+    s.find_topics(&s.channel(channel)?, truth)?;
     topics(s, Some(channel))
 }

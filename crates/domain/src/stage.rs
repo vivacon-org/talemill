@@ -102,6 +102,7 @@ const THINGS: &[(&str, &[&str])] = &[
     ("icon:airplane", &["plane", "planes", "flight"]),
     ("icon:automobile", &["car", "cars"]),
     ("icon:ship", &["ship", "ships"]),
+    ("icon:flying-saucer", &["ufo", "ufos", "saucer", "spaceship", "spaceships", "starship"]),
     ("icon:locomotive", &["train", "trains", "railway"]),
     ("icon:envelope", &["letter", "mail"]),
     ("icon:globe-showing-americas", &["world", "earth", "planet"]),
@@ -224,6 +225,12 @@ pub fn sentences(outline: &str) -> Vec<(String, String)> {
 
 pub(crate) fn bare(w: &str) -> String {
     w.chars().filter(|c| c.is_alphanumeric()).collect::<String>().to_lowercase()
+}
+
+/// "1932" and "(1932)" are years; "11:20", "1,200" and "$1500" are not.
+fn year_of(w: &str) -> Option<u32> {
+    let w = w.trim_matches(|c: char| !c.is_alphanumeric() && c != '$');
+    if w.len() == 4 { w.parse().ok().filter(|y| (1000..2100).contains(y)) } else { None }
 }
 
 fn find<'t>(table: &'t [(&'t str, &'t [&'t str])], w: &str) -> Option<&'t str> {
@@ -731,8 +738,14 @@ pub(crate) fn header(head: &str, music: &[String]) -> String {
 /// scene that asks for a real one, "[photo: Ida Lewis 1869]".
 pub fn direct(outline: &str, v: &Words, music: &[String], hints: &[Hint], pictures: &[Option<Shown>]) -> String {
     let out = act_out(outline, v, music, hints, pictures);
-    // the oil of the Romans did not come in a steel barrel
-    if is_roman(outline) { out.replace("icon:oil-drum", "icon:amphora") } else { out }
+    // the oil of the Romans did not come in a steel barrel, and visitors from space do not swim here
+    if is_roman(outline) {
+        out.replace("icon:oil-drum", "icon:amphora")
+    } else if v.actors.contains("icon:flying-saucer") && parts(outline).iter().any(|s| s.0.is_some_and(|t| t.1.to_lowercase().contains("alien"))) {
+        ["icon:passenger-ship", "icon:ship", "manowar"].iter().fold(out, |o, s| o.replace(&format!("+{s}#"), "+icon:flying-saucer#"))
+    } else {
+        out
+    }
 }
 
 fn is_roman(outline: &str) -> bool {
@@ -782,7 +795,7 @@ fn act_out(outline: &str, v: &Words, music: &[String], hints: &[Hint], pictures:
     let mut same = 0usize;
     let mut alone = 0usize; // scenes with only the same person
     // the year of the story, for the scenes before it is said
-    let told: Option<u32> = scenes.iter().flat_map(|s| s.1.split_whitespace()).find_map(|w| bare(w).parse::<u32>().ok().filter(|y| (1000..2100).contains(y)));
+    let told: Option<u32> = scenes.iter().flat_map(|s| s.1.split_whitespace()).find_map(year_of);
     let mut shown_before: BTreeSet<String> = BTreeSet::new(); // things of the last scenes
     let cats = scenes.iter().any(|s| s.1.split_whitespace().any(|w| ["cat", "cats", "kitten"].contains(&bare(w).as_str())));
     let mut drawn: std::collections::BTreeMap<String, usize> = Default::default();
@@ -830,7 +843,7 @@ fn act_out(outline: &str, v: &Words, music: &[String], hints: &[Hint], pictures:
             continue;
         }
         let words: Vec<String> = text.split_whitespace().map(bare).collect();
-        year = words.iter().find_map(|w| w.parse::<u32>().ok().filter(|y| w.len() == 4 && (1000..2100).contains(y))).or(year);
+        year = text.split_whitespace().find_map(year_of).or(year);
         let mut who: Vec<String> = tag.map(|t| t.1.split(',').filter(|s| !s.trim().is_empty()).filter_map(|p| {
             let pet = p.split_whitespace().map(bare).find_map(|w| pets.iter().find(|x| x.0 == w));
             person(pet.map_or(p, |x| x.1.as_str()), v)
@@ -1327,6 +1340,20 @@ mod tests {
         assert!(opening.contains("{cam on=a zoom=1.15}"), "{opening}");
         // the main person stays in every scene
         assert_eq!(s.matches("@ clerk#a").count() + s.matches("{+clerk#a").count(), 4, "{s}");
+    }
+    #[test]
+    fn a_clock_is_no_year_and_an_alien_has_no_sails() {
+        for (w, y) in [("1932,", Some(1932)), ("(1850)", Some(1850)), ("11:20,", None), ("1,200", None), ("$1500", None), ("600", None)] {
+            assert_eq!(year_of(w), y, "{w}");
+        }
+        let (a, b, c) = (set(&["person", "icon:ship", "manowar", "icon:flying-saucer"]), set(&["city", "road"]), set(&["alien", "clerk"]));
+        let v = Words { actors: &a, backgrounds: &b, cast: &c };
+        let s = direct("title: T\n---\n[road] alien\nAt 11:20 the ship lands.\n\n[city] alien, clerk\nThe ship needs 1,200 spaces.", &v, &[], &[], &[]);
+        assert!(s.contains("city era=modern") || s.contains("era=modern"), "{s}");
+        assert!(s.contains("+icon:flying-saucer#") && !s.contains("manowar") && !s.contains("icon:ship"), "{s}");
+        // without them a ship is a ship
+        let s = direct("title: T\n---\n[road] clerk\nThe ship lands.", &v, &[], &[], &[]);
+        assert!(s.contains("+icon:ship#"), "{s}");
     }
     #[test]
     fn a_title_has_things_too() {

@@ -49,7 +49,7 @@ fn script(s: &Server, d: &Desk, o: &Order) -> Result<()> {
             to.clone_from(v);
         }
     }
-    let kind = st.kind(&channel.kind);
+    let kind = st.kind(&channel.kind).with(o.truth);
     // the looks of a channel take turns from video to video, not from chapter to chapter
     if o.style.is_empty() {
         let look = st.recipe(&channel, &kind).style;

@@ -1,6 +1,7 @@
 //! Kinds of video: what happens on the screen, not how it is drawn. A kind is a
 //! small file (packs/kinds/*.toml) with the rules for the writer; "play" names
 //! the way it is staged (see play.rs), so most new kinds need no code.
+use crate::truth::{FICTION, FUN, Truth};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -18,7 +19,8 @@ pub struct Kind {
     /// "many": the same, but from several articles that belong to one theme;
     /// "any": one article if there is one with this name, otherwise several.
     /// "none": a joke or a made-up talk that must not claim anything as true;
-    /// "computed": numbers and words come from the physics engine, not from a writer.
+    /// "computed": numbers and words come from the physics engine, not from a writer;
+    /// "invented": a story that is made up from the beginning to the end (packs/tales).
     pub facts: String,
     /// Fewest and most words of the narration.
     pub words: (usize, usize),
@@ -36,6 +38,13 @@ pub struct Kind {
     /// The ways of telling that fit (domain/variety.rs). They take turns; empty = the rules
     /// above say how it is told.
     pub shapes: Vec<String>,
+    /// The same way for an invented story, with rules of its own (packs/tales/*.toml). None: this
+    /// way only tells what is true, or it is a joke anyway.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tale: Option<Box<Kind>>,
+    /// What the user decided for the video that is made now.
+    #[serde(skip)]
+    pub truth: Truth,
 }
 
 impl Default for Kind {
@@ -56,14 +65,35 @@ impl Default for Kind {
             rules: String::new(),
             example: String::new(),
             shapes: vec![],
+            tale: None,
+            truth: Truth::Only,
         }
     }
 }
 
 impl Kind {
-    /// Nothing in it is claimed to be true.
+    /// Nothing in it is claimed to be true: a joke, or an invented story.
     pub fn fun(&self) -> bool {
-        self.facts == "none"
+        self.facts == "none" || self.invented()
+    }
+    /// It is made up. Unlike a joke it has events, names and numbers of its own.
+    pub fn invented(&self) -> bool {
+        self.facts == "invented"
+    }
+    /// What the header of its scripts says behind "own:"; "" = it needs sources.
+    pub fn own(&self) -> &'static str {
+        if self.invented() { FICTION } else if self.fun() { FUN } else { "" }
+    }
+    /// This way of telling for one video, as the user wants it.
+    pub fn with(&self, truth: Truth) -> Kind {
+        match (truth, &self.tale) {
+            (Truth::Invented, Some(t)) => Kind { truth, ..(**t).clone() },
+            _ => Kind { truth, ..self.clone() },
+        }
+    }
+    /// How the story is told when nothing is found about it; None = then there is no story.
+    pub fn instead(&self) -> Option<&Kind> {
+        self.tale.as_deref().filter(|_| self.truth == Truth::Found)
     }
     /// No writer is needed: code works out what happens and tells it.
     pub fn computed(&self) -> bool {

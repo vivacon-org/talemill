@@ -11,7 +11,9 @@ use studio_domain::kind::Kind;
 use studio_domain::library::records;
 use studio_domain::play::{Shown, wanted_pictures};
 use studio_domain::ports::Picture;
+use studio_domain::script::Script;
 use studio_domain::storyboard::Storyboard;
+use studio_domain::truth::{FICTION, Truth};
 use studio_domain::variety::{Print, beside};
 use studio_domain::style::Style;
 
@@ -31,6 +33,11 @@ impl Studio {
         let id = if crate::channels::safe(id).is_ok() { id } else { "story" };
         let file = |id: &str| read(&self.root.join("packs/kinds").join(format!("{id}.toml")));
         file(id).or_else(|_| file("story")).unwrap_or_default()
+    }
+    /// How a finished script was told. An invented story says so in its header.
+    pub fn kind_of(&self, s: &Script) -> Kind {
+        let kind = self.kind(s.get("kind"));
+        if s.get("own") == FICTION { Kind { facts: "invented".into(), ..kind.with(Truth::Invented) } } else { kind }
     }
 
     pub fn find_pictures(&self, words: &str) -> Result<Vec<Picture>> {
@@ -164,7 +171,7 @@ impl Studio {
             }
             others.push(Other { title: s.get("title").into(), words: s.narration(), kind: s.get("kind").into(), style: s.get("style").into() });
         }
-        let kind = self.kind(e.script.get("kind"));
+        let kind = self.kind_of(&e.script);
         let mut out = earning(&e.script, seconds, &kind, &others, &e.channel);
         // what somebody notices who sees the last videos one after the other
         let shared = beside(&Print::of(&e.script, &e.channel), &self.prints(&e.channel, &e.slug));
@@ -190,5 +197,28 @@ pub fn credit(p: &Picture) -> String {
 fn read(f: &Path) -> Result<Kind> {
     let mut k: Kind = toml::from_str(&std::fs::read_to_string(f)?).with_context(|| f.display().to_string())?;
     k.id = f.file_stem().and_then(|n| n.to_str()).unwrap_or("").to_string();
+    // packs/kinds/story.toml -> packs/tales/story.toml; a way without this file only tells what is true
+    let tale = f.parent().and_then(Path::parent).map(|packs| packs.join("tales").join(format!("{}.toml", k.id)));
+    if let Some(t) = tale.filter(|t| t.exists()) {
+        k.tale = Some(Box::new(invented(&k, &t)?));
+    }
     Ok(k)
+}
+
+/// What is different when the story is invented; everything else stays as in the way of telling.
+#[derive(Default, serde::Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct Tale {
+    about: String,
+    hint: String,
+    topics: Vec<String>,
+    shapes: Vec<String>,
+    system: String,
+    rules: String,
+    example: String,
+}
+
+fn invented(k: &Kind, f: &Path) -> Result<Kind> {
+    let t: Tale = toml::from_str(&std::fs::read_to_string(f)?).with_context(|| f.display().to_string())?;
+    Ok(Kind { facts: "invented".into(), about: t.about, hint: t.hint, topics: t.topics, shapes: t.shapes, system: t.system, rules: t.rules, example: t.example, ..k.clone() })
 }

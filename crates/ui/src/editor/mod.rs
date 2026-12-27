@@ -24,7 +24,7 @@ use studio_api::domain::edit::Moment;
 use studio_api::domain::script::Script;
 use studio_api::domain::shots::is_painted;
 use studio_api::domain::storyboard::Scene;
-use studio_api::{Job, Plan, Video};
+use studio_api::{FACTS, Job, Plan, STORY, Video};
 
 /// What all parts of the editor share.
 #[derive(Clone, Copy)]
@@ -550,7 +550,10 @@ fn Live(job: Memo<Option<Job>>) -> impl IntoView {
     view! {
         <div class="live">
             {move || if text.with(String::is_empty) {
-                view! { <p>"First I look up the facts, then I write. You can watch, and change everything afterwards."</p> }.into_any()
+                let has = |step: &str| job.with(|j| j.as_ref().is_some_and(|j| j.steps.iter().any(|s| s.name == step)));
+                // an invented story or a joke has no step for the facts
+                let now = if has(FACTS) { "First I look up the facts, then I write." } else if has(STORY) { "I am making up the story." } else { "I am working on it." };
+                view! { <p>{now}" You can watch, and change everything afterwards."</p> }.into_any()
             } else {
                 view! {
                     <h2>{title}</h2>

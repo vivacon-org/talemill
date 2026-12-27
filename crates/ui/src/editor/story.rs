@@ -9,6 +9,7 @@ use studio_api::Rewrite;
 use studio_api::domain::catalog::{self, PAUSES};
 use studio_api::domain::edit::{self, Moment};
 use studio_api::domain::script::{Cue, Line as Sentence, SceneSrc, Script, narration};
+use studio_api::domain::truth::FICTION;
 use wasm_bindgen::JsCast;
 
 #[component]
@@ -18,6 +19,7 @@ pub fn Story(next: Callback<()>) -> impl IntoView {
     let seconds = move || ed.plan.with(|p| p.board.duration);
     let scenes = Memo::new(move |_| ed.script.with(|s| s.scenes.len()));
     let quick = Memo::new(move |_| ed.script.with(|s| s.get("length") == "quick"));
+    let made_up = Memo::new(move |_| ed.script.with(|s| s.get("own") == FICTION));
     let verdict = move || {
         let s = seconds();
         if s < 1.0 { "" } else if s < 58.0 && quick.get() { "Good to be found on Shorts and Reels. TikTok pays nothing under one minute." } else if s < 58.0 { "A little short. TikTok only pays for videos over one minute." } else if s <= 180.0 { "A good length: TikTok pays, and it is still a Short and a Reel." } else if s < 480.0 { "Too long for Shorts, too short for ads in the middle: YouTube allows those from 8 minutes on." } else { "Long enough for ads in the middle on YouTube." }
@@ -33,8 +35,8 @@ pub fn Story(next: Callback<()>) -> impl IntoView {
         </div>
         {move || (!ed.warnings.with(Vec::is_empty)).then(|| view! {
             <div class="panel check">
-                <h3>"Please check these facts"</h3>
-                <p>"The writer could not prove them with the sources."</p>
+                <h3>{move || if made_up.get() { "Good to know" } else { "Please check these facts" }}</h3>
+                <p>{move || if made_up.get() { "This story is invented, so nothing in it was checked." } else { "The writer could not prove them with the sources." }}</p>
                 <ul>{ed.warnings.get().into_iter().map(|w| view! { <li>{w}</li> }).collect_view()}</ul>
             </div>
         })}
@@ -274,9 +276,19 @@ fn Restage() -> impl IntoView {
 fn Sources() -> impl IntoView {
     let ed = expect_context::<Ed>();
     let value = Signal::derive(move || ed.script.with(|s| s.sources.join("\n")));
+    // "own: 1" are the user's own words; that comes back when the switch goes off
+    let before = ed.script.with_untracked(|s| s.get("own").to_string());
+    let before = StoredValue::new(if before == FICTION { String::new() } else { before });
+    let made_up = Memo::new(move |_| ed.script.with(|s| s.get("own") == FICTION));
     view! {
         <div class="panel">
             <h3>"Sources"</h3>
+            <Switch label="This story is invented. The description of the video says so, and it needs no sources" on=made_up set=Callback::new(move |v| ed.change(|s| {
+                match if v { FICTION.to_string() } else { before.get_value() } {
+                    o if o.is_empty() => drop(s.meta.remove("own")),
+                    o => drop(s.meta.insert("own".into(), o)),
+                }
+            })) />
             <Area label="One per line. They go into the description, so that people can check the facts." rows=4 value=value set=Callback::new(move |v: String| ed.change(|s| s.sources = v.lines().map(str::trim).filter(|l| !l.is_empty()).map(str::to_string).collect())) />
         </div>
     }

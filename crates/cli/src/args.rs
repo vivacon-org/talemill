@@ -2,6 +2,7 @@
 //! loose file.
 use clap::{Parser, Subcommand};
 use std::path::PathBuf;
+use studio_domain::truth::Truth;
 
 #[derive(Parser)]
 #[command(about = "Turns a script into a finished video")]
@@ -39,6 +40,9 @@ pub enum Cmd {
         /// How it should feel; a topic of the list brings its own
         #[arg(long, default_value = "")]
         spirit: String,
+        /// Must it be true? only: no source, no video; found: invented when nothing is found; invented
+        #[arg(long, default_value = "only")]
+        truth: Truth,
         /// How many times the model may correct itself
         #[arg(long, default_value_t = 3)]
         rounds: usize,
@@ -171,7 +175,12 @@ pub enum Cmd {
         channel: Option<String>,
     },
     /// Look for new topics, strange true things that people collected, and put them on the list
-    Ideas { channel: String },
+    Ideas {
+        channel: String,
+        /// Make up stories instead: powers, visitors from space
+        #[arg(long)]
+        invented: bool,
+    },
     /// The channels, one for each way of telling, and those that were removed
     Channels,
     /// What the next videos could be about, and in which spirit

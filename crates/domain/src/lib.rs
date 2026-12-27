@@ -30,5 +30,6 @@ pub mod stage;
 pub mod storyboard;
 pub mod style;
 pub mod subtitle;
+pub mod truth;
 pub mod variety;
 pub mod viewer;

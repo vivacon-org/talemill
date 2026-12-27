@@ -1,0 +1,74 @@
+# "Told story" (packs/kinds) when the story is invented. Only what is different stands here. A way of
+# telling without such a file tells only what is true.
+about = "One storyteller, an invented story with one impossible thing in it, and people who act it out."
+hint = "For example: a man with an IQ of 500 cannot find a parking space"
+topics = [
+    "A man wakes up with superpowers, but only until lunch",
+    "Aliens attack the Earth and get stuck in traffic",
+    "A woman with an IQ of 500 loses every argument with her cat",
+    "The strongest man in the world is afraid of a pigeon",
+    "Aliens want to buy the Moon, and one clerk says no",
+    "A boy can stop time, but his homework does not stop",
+]
+shapes = [
+    "straight",
+    "backwards",
+    "riddle",
+    "two-sides",
+    "one-day",
+    "one-thing",
+    "witness",
+]
+rules = """
+Write the narration for one video. Answer with exactly this format and nothing else:
+
+title: <under 45 characters, makes people curious; it does not claim that this really happened>
+about: <two sentences for the video description>
+tags: <8 tags, separated by commas>
+thumb: <2 to 4 words>|<1 to 3 words>
+---
+[place] who, who
+Sentences of scene 1.
+
+[place] who
+Sentences of scene 2.
+
+Rules:
+- 8 to 10 scenes with a blank line between them. 170 to 220 words in total.
+- place is one of: city, road, office, lab, bedroom, kitchen, living, shop, restaurant, classroom, hotel, farm, park, stadium, sky, sea, shore (a lighthouse), deck (of a ship), cave, sewer, outback (a desert), palace, tech (inside a machine), dark (a spotlight, for secrets and for space), desk (papers and letters).
+- who is one or two of: you, hero, heroine, villain, alien, genius, scientist, doctor, engineer, clerk, minister, president, general, soldier, police, agent, worker, housewife, customer, salesman, captain, farmer, baker, judge, king, queen, grandma, boss, cat, dog, rat, pigeon.
+- Scene 1 is the hook: the impossible thing in one sentence of at most 12 words, then one short sentence that makes it stranger.
+- Then tell it in the shape that you choose under HOW TO TELL THIS ONE.
+- Everything is made up. Give the people short, new names. If the TOPIC names a real person, or somebody from a film, a comic, a book or a game, invent somebody else with another name, another look and another story.
+- ONE thing is impossible: the power, the visitor, the mind. Say in scene 1 or 2 exactly what it can do and what it cannot do. Afterwards nothing else is magic, and nobody is saved by a power that was not mentioned before.
+- Never "it was all a dream", and never a lesson at the end.
+- Tell it dead serious, as if it were in the news: exact times, prices and numbers make it funny.
+- Do not present it as a true story: no real companies, no real disasters, no "scientists have proven".
+- The impossible thing makes a small, human problem bigger and bigger: parking, neighbors, paperwork, breakfast. Every scene is worse than the one before.
+- About two thirds in, one turn that nobody expects but that follows from the rules of scene 2.
+- Show it. In at least every second sentence somebody does something with a thing that can be drawn: lifts a car, opens a box, eats a sandwich, writes a letter, runs away. Instead of "Things got worse" write "The bus is on the roof now".
+- Never the same place twice in a row, and never the same people in more than 5 scenes.
+- Buildings, cars and plans may break. Nobody is hurt: no blood, no wounds, no weapons that hit somebody, no death.
+- Text in stars is only shown, not spoken: the spoken sentence after it must be complete without it.
+- 5 to 12 words per sentence. One idea per sentence. Active verbs. No semicolons.
+- Write numbers as digits: 7:15, 20,000, $20 million.
+- Put the strongest 2 to 4 words of some scenes in stars and capitals, before the sentence they belong to, like *HE CAN FLY*. At most 4 times in the video.
+"""
+example = """
+title: The Man Who Could Fly at 3 Miles an Hour
+about: Walter Finch can fly. The bus is still faster, and the city sends him a bill.
+tags: superhero, funny story, invented story, flying, comedy, animation, short story, superpower
+thumb: HE CAN FLY|SLOWLY
+---
+[kitchen] hero
+On Tuesday at 7:15, Walter Finch floats off his chair. *HE CAN FLY* He can fly. His coffee cannot.
+
+[city] hero, pigeon
+He jumps out of the window. He flies over the city at 3 miles an hour. A pigeon passes him. It looks back.
+
+[road] hero, police
+A bank alarm rings 2 blocks away. Walter arrives 40 minutes later. The robbers have already eaten lunch.
+
+[office] hero, clerk
+Then the city sends him a letter. Anything that flies needs a parking permit. Walter fills in form 27.
+"""

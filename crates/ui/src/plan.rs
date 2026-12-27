@@ -6,6 +6,7 @@ use leptos::prelude::*;
 use leptos::task::spawn_local;
 use studio_api::Order;
 use studio_api::domain::plan::{Sheet, Thoughts, Wish};
+use studio_api::domain::truth::Truth;
 
 /// Enter in a line adds what is written there.
 #[component]
@@ -28,7 +29,7 @@ fn Add(hint: &'static str, add: Callback<String>) -> impl IntoView {
 }
 
 #[component]
-pub fn PlanBox(channel: String, idea: RwSignal<String>, wish: RwSignal<Wish>, #[prop(into)] fun: Signal<bool>) -> impl IntoView {
+pub fn PlanBox(channel: String, idea: RwSignal<String>, wish: RwSignal<Wish>, #[prop(into)] fun: Signal<bool>, truth: Truth) -> impl IntoView {
     let app = app();
     let id = StoredValue::new(channel);
     let sheet = RwSignal::new(Sheet::default());
@@ -37,7 +38,7 @@ pub fn PlanBox(channel: String, idea: RwSignal<String>, wish: RwSignal<Wish>, #[
     let thinking = RwSignal::new(false);
     // the idea these facts belong to
     let about = RwSignal::new(String::new());
-    let order = move || Order { channel: id.get_value(), idea: idea.get_untracked(), wish: wish.get_untracked(), ..Default::default() };
+    let order = move || Order { channel: id.get_value(), idea: idea.get_untracked(), wish: wish.get_untracked(), truth, ..Default::default() };
     let look = move || {
         let o = order();
         about.set(o.idea.clone());
@@ -98,6 +99,7 @@ pub fn PlanBox(channel: String, idea: RwSignal<String>, wish: RwSignal<Wish>, #[
                     <h3><i>"1"</i>"What is true"</h3>
                     <p class="hint">"Tick what the video must tell. The best ones are ticked already."</p>
                     {move || looking.get().then(|| view! { <p class="busy">"Reading what is known about it\u{2026}"</p> })}
+                    {move || (truth == Truth::Found && !looking.get() && sheet.with(|s| s.pages.is_empty()) && !about.with(String::is_empty)).then(|| view! { <p class="hint">"I found nothing about it. That is fine: I will invent the story, and the description of the video will say so."</p> })}
                     <div class="facts">
                         {move || sheet.get().facts.into_iter().map(|f| {
                             let (a, b) = (f.text.clone(), f.text.clone());
@@ -164,7 +166,7 @@ struct Choice {
 
 /// Planning a long video: which stories are in it, and in which order.
 #[component]
-pub fn ChapterBox(channel: String, idea: RwSignal<String>, wish: RwSignal<Wish>, #[prop(into)] fun: Signal<bool>) -> impl IntoView {
+pub fn ChapterBox(channel: String, idea: RwSignal<String>, wish: RwSignal<Wish>, #[prop(into)] fun: Signal<bool>, truth: Truth) -> impl IntoView {
     let app = app();
     let id = StoredValue::new(channel);
     let list = RwSignal::new(Vec::<Choice>::new());
@@ -182,7 +184,7 @@ pub fn ChapterBox(channel: String, idea: RwSignal<String>, wish: RwSignal<Wish>,
     let look = move || {
         // everything on the list is taken, ticked or not
         let points = list.with_untracked(|l| l.iter().map(line).collect());
-        let o = Order { channel: id.get_value(), idea: idea.get_untracked(), length: "long".into(), wish: Wish { points, ..Default::default() }, ..Default::default() };
+        let o = Order { channel: id.get_value(), idea: idea.get_untracked(), length: "long".into(), wish: Wish { points, ..Default::default() }, truth, ..Default::default() };
         if o.idea.trim().is_empty() {
             return;
         }
@@ -212,7 +214,7 @@ pub fn ChapterBox(channel: String, idea: RwSignal<String>, wish: RwSignal<Wish>,
         <div class="plan">
             <section>
                 <h3><i>"1"</i>"The chapters"</h3>
-                <p class="hint">{move || if fun.get() { "Every chapter is a small scene that also works alone. Tick what you like and put it in order." } else { "Every chapter is a true story that also works alone, as a Short. Tick what you like and put it in order." }}</p>
+                <p class="hint">{move || if truth == Truth::Invented { "Every chapter is a part of one invented story, with the same people. Tick what you like and put it in order." } else if fun.get() { "Every chapter is a small scene that also works alone. Tick what you like and put it in order." } else { "Every chapter is a true story that also works alone, as a Short. Tick what you like and put it in order." }}</p>
                 {move || looking.get().then(|| view! { <p class="busy">"Looking for chapters\u{2026} this takes a moment"</p> })}
                 <div class="chapters">
                     {move || { let n = list.with(Vec::len); list.get().into_iter().enumerate().map(|(i, c)| view! {

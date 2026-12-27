@@ -109,7 +109,9 @@ pub fn earning(s: &Script, seconds: f32, kind: &Kind, others: &[Other], channel:
 
     // ---- truth ----
     const SOURCES: &str = "Made-up facts cost trust, and misleading videos lose their ads.";
-    if kind.fun() {
+    if kind.invented() {
+        add(true, "It is an invented story, and the description says so.".into(), SOURCES);
+    } else if kind.fun() {
         let c = claims(&words);
         if c.is_empty() { add(true, "It is clearly a joke and claims no facts.".into(), SOURCES) } else { add(false, format!("It is a joke, but it sounds like research: {}. Take that out.", c.join(", ")), SOURCES) }
     } else if s.sources.is_empty() {

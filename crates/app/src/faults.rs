@@ -57,6 +57,11 @@ fn length(words: usize, (least, most): (usize, usize)) -> Option<(Sort, f32)> {
     }
 }
 
+/// Names and numbers that are not in the facts. In an invented story all of them are invented.
+pub(crate) fn unknown(text: &str, facts: &str, kind: &Kind) -> Vec<String> {
+    if kind.fun() { vec![] } else { unsupported(text, facts) }
+}
+
 /// What code can say about a draft without understanding it.
 pub fn find(text: &str, facts: &str, kind: &Kind) -> Vec<Fault> {
     let Some((head, body)) = text.split_once("\n---") else { return vec![fault(Sort::Format, 20.0, "the answer must have a header, then ---, then scenes")] };
@@ -95,14 +100,22 @@ pub fn find(text: &str, facts: &str, kind: &Kind) -> Vec<Fault> {
     for s in all.iter().skip(1).filter(|s| n(s) > 20).take(3) {
         out.push(Fault { sentences: vec![s.clone()], ..fault(Sort::LongSentence, 0.4, format!("split this long sentence: \"{s}\"")) });
     }
+    // nobody is protected by what really happened when everything is made up
+    if let Some(x) = studio_domain::earning::unkind(&plain).filter(|_| kind.invented()) {
+        out.push(unkind(&x));
+    }
     // from the whole text: a name at the start of a sentence is only seen there
-    let made_up = unsupported(&plain, facts);
+    let made_up = unknown(&plain, facts, kind);
     if !made_up.is_empty() {
         let has = |s: &str, w: &str| s.split(|c: char| !c.is_alphanumeric() && c != ',').any(|x| x.trim_matches(',').replace(',', "") == w.replace(',', "") || x == w) || s.contains(w);
         let sentences: Vec<String> = all.iter().filter(|s| made_up.iter().any(|w| has(s, w))).cloned().collect();
         out.push(Fault { sentences, ..fault(Sort::Invented, 2.0 * made_up.len() as f32, format!("these are not in the FACTS, remove or correct them: {}", made_up.join(", "))) });
     }
     out
+}
+
+fn unkind(sentence: &str) -> Fault {
+    fault(Sort::Unkind, 5.0, format!("this sentence is unkind to a whole group; joke about the habit, not about the people: \"{sentence}\""))
 }
 
 /// The same for talks, comparisons, quizzes and stories with real pictures.
@@ -148,9 +161,9 @@ fn of_play(out: &mut Vec<Fault>, text: &str, head: &str, facts: &str, kind: &Kin
         out.push(fault(Sort::LongSentence, 0.4, format!("split this long sentence: \"{}\"", l.trim())));
     }
     if let Some(x) = studio_domain::earning::unkind(&plain) {
-        out.push(fault(Sort::Unkind, 5.0, format!("this sentence is unkind to a whole group; joke about the habit, not about the people: \"{x}\"")));
+        out.push(unkind(&x));
     }
-    if kind.fun() {
+    if kind.fun() && !kind.invented() {
         let c = studio_domain::earning::claims(&plain);
         if !c.is_empty() {
             out.push(fault(Sort::Invented, 2.0, format!("this is a joke, so nothing may sound like research; remove: {}", c.join(", "))));
@@ -158,7 +171,7 @@ fn of_play(out: &mut Vec<Fault>, text: &str, head: &str, facts: &str, kind: &Kin
     } else {
         // wrong answers of a quiz are wrong on purpose
         let told: Vec<&str> = text.lines().filter(|l| !["A:", "B:", "C:"].iter().any(|k| l.trim_start().starts_with(k))).collect();
-        let made_up = unsupported(&strip_stars(&plain_text(&told.join("\n"))), facts);
+        let made_up = unknown(&strip_stars(&plain_text(&told.join("\n"))), facts, kind);
         if !made_up.is_empty() {
             out.push(fault(Sort::Invented, 2.0 * made_up.len() as f32, format!("these are not in the FACTS, remove or correct them: {}", made_up.join(", "))));
         }
@@ -312,8 +325,9 @@ pub fn small_ask(text: &str, faults: &[Fault], kind: &Kind) -> String {
     if cut {
         ways.push("number | DELETE");
     }
+    let from = if kind.fun() { "belongs to this story and moves it on" } else { "says only what the FACTS say or is an obvious joke" };
     format!(
-        "YOUR LAST DRAFT, every scene with a letter and every sentence with a number:\n{}\nFix these problems:{what}\n\n{many} Every new sentence says only what the FACTS say or is an obvious joke, has 5 to 12 words, keeps the tone and fits between its neighbours.\nDo not send the whole text. Answer only with lines in these forms:\n{}",
+        "YOUR LAST DRAFT, every scene with a letter and every sentence with a number:\n{}\nFix these problems:{what}\n\n{many} Every new sentence {from}, has 5 to 12 words, keeps the tone and fits between its neighbours.\nDo not send the whole text. Answer only with lines in these forms:\n{}",
         l.text,
         ways.join("\n")
     )
@@ -321,9 +335,9 @@ pub fn small_ask(text: &str, faults: &[Fault], kind: &Kind) -> String {
 
 /// Puts the sentences of such an answer into the text. A sentence that would bring a new
 /// mistake is not taken.
-pub fn apply(text: &str, answer: &str, facts: &str) -> String {
+pub fn apply(text: &str, answer: &str, facts: &str, kind: &Kind) -> String {
     let l = listed(text);
-    let known = |s: &str| unsupported(&format!("x {s}"), facts).is_empty();
+    let known = |s: &str| unknown(&format!("x {s}"), facts, kind).is_empty();
     let (mut change, mut wrong, mut add) = (vec![], vec![], BTreeMap::<usize, Vec<String>>::new());
     for line in answer.lines() {
         let Some((at, rest)) = line.trim().trim_start_matches(['-', '*', ' ']).split_once('|') else { continue };
@@ -420,13 +434,25 @@ mod tests {
         let ask = small_ask(DRAFT, &f, &k);
         assert!(ask.contains("A: [farm] emu\n1. Birds came in 1932.") && ask.contains("3. In 1999 it ended.") && ask.contains("(sentence 3)"), "{ask}");
         assert!(ask.contains("letter | a new sentence"), "it is too short, so scenes may grow: {ask}");
-        let t = apply(DRAFT, "3 | In 1932 it ended.\nA | Guns were used.\nB | In 2005 the birds came back.\n4 | Nobody was proud.\nblah", FACTS);
+        let t = apply(DRAFT, "3 | In 1932 it ended.\nA | Guns were used.\nB | In 2005 the birds came back.\n4 | Nobody was proud.\nblah", FACTS, &k);
         assert!(t.contains("*THEY WON* They won. Guns were used.") && t.contains("In 1932 it ended. Nobody was proud."), "{t}");
         assert!(!t.contains("2005"), "a new sentence with a new mistake is not taken");
         assert!(find(&t, FACTS, &k).is_empty(), "{:?}", find(&t, FACTS, &k));
-        assert_eq!(apply(DRAFT, "I am sorry, I cannot.", FACTS), DRAFT.to_string());
-        let t = apply(DRAFT, "4 | DELETE", FACTS);
+        assert_eq!(apply(DRAFT, "I am sorry, I cannot.", FACTS, &k), DRAFT.to_string());
+        let t = apply(DRAFT, "4 | DELETE", FACTS, &k);
         assert!(!t.contains("proud"), "{t}");
+    }
+
+    #[test]
+    fn an_invented_story_may_have_its_own_names_and_numbers() {
+        let k = Kind { facts: "invented".into(), ..kind((5, 60)) };
+        assert!(find(DRAFT, "", &k).is_empty(), "{:?}", find(DRAFT, "", &k));
+        assert!(!find(DRAFT, "", &kind((5, 60))).is_empty(), "without facts nothing else may say that");
+        assert!(apply(DRAFT, "3 | In 2450 it ended on Planet Bob.", "", &k).contains("Planet Bob"));
+        assert!(!small_ask(DRAFT, &find(DRAFT, "", &k), &k).contains("FACTS"));
+        // but it is not unkind
+        let bad = DRAFT.replace("Nobody was proud.", "All women are stupid.");
+        assert!(find(&bad, "", &k).iter().any(|f| f.sort == Sort::Unkind), "{:?}", find(&bad, "", &k));
     }
 
     #[test]

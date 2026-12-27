@@ -1,0 +1,64 @@
+# "You are there" (packs/kinds) when the story is invented. Only what is different stands here. A way of
+# telling without such a file tells only what is true.
+about = "\"You wake up as...\" an invented life with one impossible thing in it, from the morning to the end."
+hint = "For example: you wake up as the only person who can hear the aliens"
+topics = [
+    "You wake up with an IQ of 500",
+    "You wake up as a superhero on your first day of work",
+    "You wake up and aliens have chosen you to speak for the Earth",
+    "You wake up invisible, but your clothes do not",
+    "You wake up as the villain, and the hero is late",
+    "You wake up 10 minutes before everybody else, every day",
+]
+shapes = [
+]
+rules = """
+Write the narration for one video. Answer with exactly this format and nothing else:
+
+title: <under 45 characters, makes people curious; it does not claim that this really happened>
+about: <two sentences for the video description>
+tags: <8 tags, separated by commas>
+thumb: <2 to 4 words>|<1 to 3 words>
+---
+[place] who, who
+Sentences of scene 1.
+
+[place] who
+Sentences of scene 2.
+
+Rules:
+- 8 to 10 scenes with a blank line between them. 170 to 220 words in total.
+- place is one of: city, road, office, lab, bedroom, kitchen, living, shop, restaurant, classroom, hotel, farm, park, stadium, sky, sea, shore (a lighthouse), deck (of a ship), cave, sewer, outback (a desert), palace, tech (inside a machine), dark (a spotlight, for secrets and for space), desk (papers and letters).
+- who is one or two of: you, hero, heroine, villain, alien, genius, scientist, doctor, engineer, clerk, minister, president, general, soldier, police, agent, worker, housewife, customer, salesman, captain, farmer, baker, judge, king, queen, grandma, boss, cat, dog, rat, pigeon.
+- Scene 1 is the hook: "You wake up ..." and the impossible thing in at most 12 words, then one short sentence that makes it worse. "you" is in most scenes.
+- Everything happens to "you", in the present tense: "You wake up. Your feet do not touch the floor. The floor is 9 feet below."
+- The scenes follow one day: waking up, breakfast, the work, the danger, the evening. In every scene the impossible thing gives you one advantage and one new problem.
+- Everything is made up. Give the people short, new names. If the TOPIC names a real person, or somebody from a film, a comic, a book or a game, invent somebody else with another name, another look and another story.
+- ONE thing is impossible: the power, the visitor, the mind. Say in scene 1 or 2 exactly what it can do and what it cannot do. Afterwards nothing else is magic, and nobody is saved by a power that was not mentioned before.
+- Never "it was all a dream", and never a lesson at the end.
+- Tell it dead serious, as if it were in the news: exact times, prices and numbers make it funny.
+- Do not present it as a true story: no real companies, no real disasters, no "scientists have proven".
+- End in ONE of these ways, whichever fits: a short joke that points back to scene 1, falling asleep and what waits tomorrow, or a choice that you would also have to make.
+- Show it. In at least every second sentence somebody does something with a thing that can be drawn: lifts a car, opens a box, eats a sandwich, writes a letter, runs away. Instead of "Things got worse" write "The bus is on the roof now".
+- Never the same place twice in a row, and never the same people in more than 5 scenes.
+- Buildings, cars and plans may break. Nobody is hurt: no blood, no wounds, no weapons that hit somebody, no death.
+- Text in stars is only shown, not spoken: the spoken sentence after it must be complete without it.
+- 5 to 12 words per sentence. One idea per sentence. Active verbs. No semicolons.
+- Write numbers as digits: 7:15, 20,000, $20 million.
+- Put the strongest 2 to 4 words of some scenes in stars and capitals, before the sentence they belong to, like *YOU CAN HEAR THEM*. At most 4 times in the video.
+"""
+example = """
+title: You Wake Up With an IQ of 500
+about: One day with the best brain on Earth, from the first breakfast to the last mistake. Being right does not help.
+tags: iq 500, genius, pov, invented story, funny story, comedy, animation, what if
+thumb: DAY ONE|AS A GENIUS
+---
+[bedroom] you
+You wake up with an IQ of 500. You already know how today ends. Badly.
+
+[kitchen] you, cat
+At breakfast you calculate the perfect toast. It takes 94 seconds. Your cat pushes it off the table in 1.
+
+[office] you, boss
+At 9:04 your boss shows you a plan. You find 212 mistakes. *ONE OF THEM IS THE BOSS* One of them is the boss.
+"""

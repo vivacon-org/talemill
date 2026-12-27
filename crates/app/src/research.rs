@@ -1,7 +1,7 @@
 //! Finds out what is known about a topic, before anybody writes.
 use crate::Studio;
 use crate::wording::{about, clean_name, key_words};
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result, anyhow, bail};
 use std::collections::BTreeSet;
 use studio_domain::kind::Kind;
 use studio_domain::plan::{Sheet, pick};
@@ -44,12 +44,54 @@ impl Facts {
     }
 }
 
+/// What a story is made of, and how it is told then.
+pub struct Basis {
+    pub facts: Facts,
+    pub kind: Kind,
+    /// What the user should know about it.
+    pub note: Option<String>,
+}
+
+/// How the message begins when nobody knows the story.
+const NOTHING: &str = "I found no article that tells this story";
+
+/// Why a story is invented although it could have been true.
+pub(crate) fn made_up(why: &anyhow::Error) -> String {
+    let why = format!("{why:#}");
+    // that little is known about it is no surprise; that nobody could look is one
+    let why = if why.is_empty() || ["I found", "too few"].iter().any(|k| why.starts_with(k)) { String::new() } else { format!(" ({why})") };
+    format!("I found nothing about this{why}, so I invented the story. The description of the video says so.")
+}
+
 impl Studio {
+    /// The facts for a video of this kind, or the permission to do without them. "pages": the
+    /// articles that the user chose while planning.
+    pub fn basis(&self, topic: &str, kind: &Kind, pages: &[String]) -> Result<Basis> {
+        self.or_invented(kind, || if pages.is_empty() { self.facts_for(topic, kind) } else { self.facts_of(pages) })
+    }
+
+    /// When nothing is found, or nobody can look now, the story is invented if the user allowed
+    /// that: a missing article stops no video then.
+    pub(crate) fn or_invented(&self, kind: &Kind, find: impl FnOnce() -> Result<Facts>) -> Result<Basis> {
+        let same = |facts| Basis { facts, kind: kind.clone(), note: None };
+        if kind.fun() {
+            return Ok(same(Facts::default()));
+        }
+        match (find(), kind.instead()) {
+            (Ok(f), Some(_)) if !f.pages.is_empty() => Ok(same(f)),
+            (found, Some(tale)) => Ok(Basis { facts: Facts::default(), kind: tale.clone(), note: Some(made_up(&found.err().unwrap_or(anyhow!("")))) }),
+            (Err(e), None) if kind.tale.is_some() && e.to_string().starts_with(NOTHING) => bail!("{e:#} Or choose \"Invented\" for this video, and I make the story up."),
+            (found, None) => found.map(same),
+        }
+    }
+
     /// What a video of this kind needs: one story, or several small ones for a theme.
     pub fn facts_for(&self, topic: &str, kind: &Kind) -> Result<Facts> {
+        if kind.fun() {
+            return Ok(Facts::default());
+        }
         let source = self.facts.as_ref().context("no fact source plug-in is set up")?;
         let theme = match kind.facts.as_str() {
-            "none" => return Ok(Facts::default()),
             "many" => true,
             "any" => source.page(topic)?.is_none(),
             _ => false,
@@ -75,7 +117,6 @@ impl Studio {
 
     pub fn find_facts(&self, topic: &str) -> Result<Facts> {
         let source = self.facts.as_ref().context("no fact source plug-in is set up")?;
-        let none = "I found no article that tells this story, and I do not want to invent one. Name the event, the person or the thing, or write the story yourself.";
         if let Some(p) = source.page(topic)? {
             // the topic is the name of an article; a second one adds details
             let others = source.search(topic)?.into_iter().filter(|h| !p.0.contains(&format!("\"{}\"", h.0)));
@@ -128,7 +169,7 @@ impl Studio {
             }
         }
         if found.is_empty() {
-            bail!("{none}");
+            bail!("{NOTHING}, and I do not want to invent one. Name the event, the person or the thing, or write the story yourself.");
         }
         Ok(Facts { pages: found })
     }
@@ -145,7 +186,7 @@ impl Studio {
 
     /// What is known about an idea, sentence by sentence, for the user to choose from.
     pub fn look_up(&self, topic: &str, kind: &Kind) -> Result<Sheet> {
-        let facts = self.facts_for(topic, kind)?;
+        let facts = self.basis(topic, kind, &[])?.facts;
         let name = |line: &str| line.split('"').nth(1).unwrap_or(line).to_string();
         let texts: Vec<(String, String)> = facts.pages.iter().map(|p| (name(&p.0), p.2.clone())).collect();
         Ok(Sheet { pages: facts.pages.iter().map(|p| (name(&p.0), p.1.clone())).collect(), facts: pick(&texts, 26) })

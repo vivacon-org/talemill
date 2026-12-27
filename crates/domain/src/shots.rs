@@ -469,11 +469,12 @@ pub fn look(a: &Args) -> String {
         "headphones" => " and headphones",
         _ => "",
     };
+    let cape = if s("cape").is_empty() { String::new() } else { format!(" with a long {} cape", colour(s("cape"))) };
     let fat = a.get("fat").and_then(|f| f.parse::<f32>().ok()).unwrap_or(1.0) > 1.15;
     let glasses = if s("glasses").is_empty() { "" } else { ", glasses" };
     let old = matches!(s("hair"), "gray" | "white") && s("style") != "wild";
     let build = match (old, fat) { (true, true) => "an old heavy", (true, _) => "an old", (_, true) => "a heavy", _ => "a" };
-    format!("{build} {}{skin} with {cut}{beard}{glasses}, wearing {cloth}{hat}", if woman { "woman" } else { "man" }).replace(", with", " and")
+    format!("{build} {}{skin} with {cut}{beard}{glasses}, wearing {cloth}{cape}{hat}", if woman { "woman" } else { "man" }).replace(", with", " and")
 }
 
 #[cfg(test)]
@@ -481,6 +482,14 @@ mod tests {
     use super::*;
     use crate::compile::{LineTiming, compile};
     use crate::script::parse;
+
+    #[test]
+    fn a_hero_is_painted_with_the_cape() {
+        let who = |a: &[(&str, &str)]| look(&a.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect());
+        let hero = who(&[("top", "purple"), ("cape", "yellow"), ("hat", "crown")]);
+        assert!(hero.ends_with("wearing a purple shirt with a long yellow cape and a golden crown"), "{hero}");
+        assert!(!who(&[("top", "purple")]).contains("cape"));
+    }
 
     fn board(text: &str) -> Storyboard {
         let mut s = parse(&format!("title: T\ncast: rower = person wear=dress top=navy style=long hair=brown\ncast: soldier = person wear=military top=khaki hat=helmet\n---\n{text}")).unwrap();

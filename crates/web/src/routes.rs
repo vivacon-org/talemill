@@ -33,6 +33,7 @@ use studio_app::subtitles::known;
 use studio_app::topics::in_spirit;
 use studio_domain::style::Style;
 use studio_domain::subtitle;
+use studio_domain::truth::Truth;
 use studio_domain::variety::Variety;
 use studio_domain::viewer::View;
 use tower::ServiceExt;
@@ -240,7 +241,7 @@ async fn order(State(s): State<Srv>, Json(mut o): Json<Order>) -> Told<Job> {
         let channel = s.studio.channel(&o.channel)?;
         // better now than after the story is written
         s.studio.ready_for(&s.studio.style(if o.style.is_empty() { &channel.style } else { &o.style }))?;
-        let kind = s.studio.kind(&channel.kind);
+        let kind = s.studio.kind(&channel.kind).with(o.truth);
         (o.fun, o.computed) = (kind.fun(), kind.computed());
         if o.computed && o.text.trim().is_empty() {
             // it has one length; and what it cannot work out it says at once, not in the queue
@@ -261,7 +262,7 @@ async fn order(State(s): State<Srv>, Json(mut o): Json<Order>) -> Told<Job> {
 async fn plan_facts(State(s): State<Srv>, Json(o): Json<Order>) -> Answer<Json<Sheet>> {
     let v = slow(&s, move |s| {
         ensure!((1..2000).contains(&o.idea.trim().len()), "write your idea first");
-        s.studio.look_up(o.idea.trim(), &s.studio.kind(&s.studio.channel(&o.channel)?.kind))
+        s.studio.look_up(o.idea.trim(), &s.studio.kind(&s.studio.channel(&o.channel)?.kind).with(o.truth))
     });
     Ok(Json(v.await?))
 }
@@ -271,7 +272,7 @@ async fn plan_think(State(s): State<Srv>, Json(o): Json<Order>) -> Answer<Json<T
     let v = slow(&s, move |s| {
         ensure!((1..2000).contains(&o.idea.trim().len()), "write your idea first");
         let channel = in_spirit(s.studio.channel(&o.channel)?, &o.spirit);
-        let kind = s.studio.kind(&channel.kind);
+        let kind = s.studio.kind(&channel.kind).with(o.truth);
         s.studio.think(o.idea.trim(), &channel, &kind, &o.wish)
     });
     Ok(Json(v.await?))
@@ -282,7 +283,7 @@ async fn plan_chapters(State(s): State<Srv>, Json(o): Json<Order>) -> Answer<Jso
     let v = slow(&s, move |s| {
         ensure!((1..2000).contains(&o.idea.trim().len()), "write your idea first");
         let channel = in_spirit(s.studio.channel(&o.channel)?, &o.spirit);
-        let kind = s.studio.kind(&channel.kind);
+        let kind = s.studio.kind(&channel.kind).with(o.truth);
         let taken: Vec<String> = o.wish.points.iter().map(|p| studio_app::long::subject(p).0).collect();
         s.studio.propose_chapters(o.idea.trim(), &channel, &kind, &taken)
     });
@@ -346,8 +347,15 @@ async fn topics(State(s): State<Srv>, Path(c): Path<String>) -> Answer<Json<Vec<
     Ok(Json(slow(&s, move |s| s.studio.topics(&s.studio.channel(&c)?.kind)).await?))
 }
 
-async fn find_topics(State(s): State<Srv>, Path(c): Path<String>) -> Answer<Json<Vec<Topic>>> {
-    Ok(Json(slow(&s, move |s| s.studio.find_topics(&s.studio.channel(&c)?)).await?))
+/// True ones, or invented ones.
+#[derive(Deserialize)]
+struct Which {
+    #[serde(default)]
+    truth: Truth,
+}
+
+async fn find_topics(State(s): State<Srv>, Path(c): Path<String>, Query(q): Query<Which>) -> Answer<Json<Vec<Topic>>> {
+    Ok(Json(slow(&s, move |s| s.studio.find_topics(&s.studio.channel(&c)?, q.truth)).await?))
 }
 
 async fn add_topic(State(s): State<Srv>, Path(c): Path<String>, Json(t): Json<Topic>) -> Told<Vec<Topic>> {

@@ -53,6 +53,9 @@ pub struct Topic {
     /// The country whose people it is for, as "AU"; empty = everybody.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub country: String,
+    /// A story that is made up: nobody looks for an article about it.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub invented: bool,
     pub state: State,
     /// "channel/video", when it was made.
     #[serde(skip_serializing_if = "String::is_empty")]

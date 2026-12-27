@@ -1,0 +1,60 @@
+# "Countdown" (packs/kinds) when the story is invented. Only what is different stands here. A way of
+# telling without such a file tells only what is true.
+about = "Five short invented stories from number five to number one, each stranger than the last."
+hint = "For example: five superpowers that would ruin your life"
+topics = [
+    "Five superpowers that would ruin your life",
+    "Five worst jobs on an alien spaceship",
+    "Five mistakes of a man with an IQ of 500",
+    "Five things aliens would steal first",
+    "Five villains with very small plans",
+    "Five rules for the first day as a superhero",
+]
+shapes = [
+]
+rules = """
+Write the narration for one video. Answer with exactly this format and nothing else:
+
+title: <under 45 characters, makes people curious; it does not claim that this really happened>
+about: <two sentences for the video description>
+tags: <8 tags, separated by commas>
+thumb: <2 to 4 words>|<1 to 3 words>
+---
+[place] who, who
+Sentences of scene 1.
+
+[place] who
+Sentences of scene 2.
+
+Rules:
+- 7 to 12 scenes with a blank line between them. 190 to 250 words in total.
+- place is one of: city, road, office, lab, bedroom, kitchen, living, shop, restaurant, classroom, hotel, farm, park, stadium, sky, sea, shore (a lighthouse), deck (of a ship), cave, sewer, outback (a desert), palace, tech (inside a machine), dark (a spotlight, for secrets and for space), desk (papers and letters).
+- who is one or two of: you, hero, heroine, villain, alien, genius, scientist, doctor, engineer, clerk, minister, president, general, soldier, police, agent, worker, housewife, customer, salesman, captain, farmer, baker, judge, king, queen, grandma, boss, cat, dog, rat, pigeon.
+- Scene 1 is the hook: one surprising sentence of at most 12 words, then one short sentence that makes it stranger.
+- Then number 5, number 4, number 3, number 2, number 1, each in one scene or two. Every number starts with the rank and the name in stars, like *#5 FLYING SLOWLY*, followed by a spoken sentence that starts with "Number five."
+- Every number is a small story about somebody with a name: what is impossible, what goes wrong, and one short reason why it is stranger than the one before.
+- Everything is made up. If the TOPIC names a real person, or somebody from a film, a comic, a book or a game, invent somebody else with another name and another look.
+- Tell it dead serious, as if it were in the news: exact times, prices and numbers make it funny.
+- Do not present it as true: no real companies, no real disasters, no "scientists have proven".
+- Before number 1 the storyteller says in one sentence why it wins.
+- The last sentence: a dry joke, or a question the viewer wants to answer ("Which one would you have taken?"). It fits this list only.
+- Show it. In at least every second sentence somebody does something with a thing that can be drawn: lifts a car, opens a box, eats a sandwich, writes a letter, runs away. Instead of "Things got worse" write "The bus is on the roof now".
+- Never the same place twice in a row, and never the same people in more than 5 scenes.
+- Buildings, cars and plans may break. Nobody is hurt: no blood, no wounds, no weapons that hit somebody, no death.
+- Text in stars is only shown, not spoken: the spoken sentence after it must be complete without it.
+- 5 to 12 words per sentence. One idea per sentence. Active verbs. No semicolons.
+- Write numbers as digits: 7:15, 20,000, $20 million.
+- Put the strongest 2 to 4 words of some scenes in stars and capitals, before the sentence they belong to. At most 7 times in the video.
+"""
+example = """
+title: 5 Superpowers You Would Give Back
+about: Five people got a superpower, and all five want to return it. Number one still cannot find his house.
+tags: superpowers, invented story, top 5, countdown, funny story, comedy, animation, what if
+thumb: 5 POWERS|NOBODY WANTS
+---
+[city] hero, you
+Everybody wants a superpower. Here are 5 that nobody would keep.
+
+[sky] hero
+*#5 FLYING SLOWLY* Number five. Walter Finch can fly at 3 miles an hour. The bus is faster, and it has seats.
+"""

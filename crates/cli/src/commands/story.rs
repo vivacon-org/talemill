@@ -3,9 +3,10 @@ use crate::plugins;
 use anyhow::Result;
 use std::path::{Path, PathBuf};
 use studio_app::Studio;
+use studio_domain::truth::Truth;
 
-pub fn write(s: &Studio, topic: &str, spirit: &str, channel: &str, rounds: usize) -> Result<()> {
-    let (slug, warnings) = s.write(topic, spirit, channel, rounds)?;
+pub fn write(s: &Studio, topic: &str, spirit: &str, channel: &str, truth: Truth, rounds: usize) -> Result<()> {
+    let (slug, warnings) = s.write(topic, spirit, channel, truth, rounds)?;
     println!("{channel}/{slug}");
     for x in warnings {
         println!("  check: {x}");

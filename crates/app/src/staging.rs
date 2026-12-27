@@ -27,7 +27,7 @@ impl Studio {
             s.meta.insert("kind".into(), kind.id.clone());
         }
         if kind.fun() && s.get("own").is_empty() {
-            s.meta.insert("own".into(), "fun".into());
+            s.meta.insert("own".into(), kind.own().into());
         }
         // who made a real picture is said in the description
         for x in &s.scenes {

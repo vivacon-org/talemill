@@ -6,6 +6,7 @@ use studio_app::production::Watch;
 use studio_app::publisher::captions;
 use studio_domain::ports::Artist;
 use studio_domain::storyboard::{Aspect, Storyboard};
+use studio_domain::truth::Truth;
 use studio_testkit::{CHANNEL, Kit, case, fingerprint, sound};
 
 /// A few seconds with two scenes, people, words, sounds and a pause.
@@ -45,7 +46,7 @@ fn build(k: &Kit, e: &Episode, scale: f32) -> Storyboard {
 #[test]
 fn an_idea_becomes_files() {
     let k = studio(good());
-    let (slug, _) = k.studio.write(IDEA, "", CHANNEL, 3).unwrap();
+    let (slug, _) = k.studio.write(IDEA, "", CHANNEL, Truth::Only, 3).unwrap();
     let e = k.studio.open_video(CHANNEL, &slug).unwrap();
     let b = build(&k, &e, 0.1);
     let slug = &e.slug;

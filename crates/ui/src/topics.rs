@@ -3,10 +3,12 @@
 use crate::api;
 use crate::app::{Page, Step, app};
 use crate::kinds::kind_of;
+use crate::parts::Switch;
 use leptos::prelude::*;
 use leptos::task::spawn_local;
 use studio_api::Topic;
 use studio_api::domain::channel::Channel;
+use studio_api::domain::truth::Truth;
 
 /// So many are shown at first: two rows on a big screen.
 const FEW: usize = 8;
@@ -20,6 +22,11 @@ fn from(t: &Topic) -> String {
         "research" => "from research".into(),
         channel => format!("from {channel}"),
     };
+    let who = match (t.invented, who.is_empty()) {
+        (false, _) => who,
+        (true, true) => "invented".into(),
+        (true, false) => format!("invented, {who}"),
+    };
     match (who.is_empty(), t.country.is_empty()) {
         (_, true) => who,
         (true, false) => format!("for {}", t.country),
@@ -28,7 +35,7 @@ fn from(t: &Topic) -> String {
 }
 
 #[component]
-pub fn Topics(channel: Channel, pick: Callback<Topic>) -> impl IntoView {
+pub fn Topics(channel: Channel, truth: RwSignal<Truth>, pick: Callback<Topic>) -> impl IntoView {
     let app = app();
     let list = RwSignal::new(None::<Vec<Topic>>);
     let (busy, all, adding) = (RwSignal::new(false), RwSignal::new(false), RwSignal::new(false));
@@ -52,10 +59,12 @@ pub fn Topics(channel: Channel, pick: Callback<Topic>) -> impl IntoView {
         app.fresh.track();
         load();
     });
+    let invented = move || truth.get() == Truth::Invented;
     let find = move |_| {
         busy.set(true);
+        let url = format!("{}{}", url.get_value(), if truth.get_untracked() == Truth::Invented { "?truth=invented" } else { "" });
         spawn_local(async move {
-            match api::post::<Vec<Topic>>(&url.get_value(), &()).await {
+            match api::post::<Vec<Topic>>(&url, &()).await {
                 Ok(v) => drop(list.try_set(Some(v))),
                 Err(e) => app.oops(e),
             }
@@ -94,16 +103,18 @@ pub fn Topics(channel: Channel, pick: Callback<Topic>) -> impl IntoView {
     });
     let count = move || list.with(|l| l.as_ref().map_or(0, Vec::len));
     // the physics engine has its own experiments: a writer cannot find more
-    let finds = app.boot.with_untracked(|b| b.writer) && !kind_of(&channel.kind).computed();
+    let way = kind_of(&channel.kind);
+    let finds = app.boot.with_untracked(|b| b.writer) && !way.computed();
+    let tales = way.tale.is_some();
     view! {
         <section class="ideas">
             <h2>"Topics that wait"</h2>
             <button class="second" aria-expanded=move || adding.get().to_string() on:click=move |_| adding.update(|a| *a = !*a)>"Add a topic"</button>
             <div class="tail">
-                {finds.then(|| view! { <button class="second" disabled=move || busy.get() on:click=find>{move || if busy.get() { "Thinking\u{2026}" } else { "Find new ones" }}</button> })}
+                {finds.then(|| view! { <button class="second" disabled=move || busy.get() on:click=find>{move || if busy.get() { "Thinking\u{2026}" } else if invented() { "Invent new ones" } else { "Find new ones" }}</button> })}
                 {move || (count() > 12).then(|| view! { <input type="search" aria-label="Look for a topic" placeholder="Look for a topic" prop:value=move || look.get() on:input=move |e| look.set(event_target_value(&e)) /> })}
             </div>
-            {move || adding.get().then(|| view! { <New url=url.get_value() done=Callback::new(move |v: Option<Vec<Topic>>| { adding.set(false); if v.is_some() { list.set(v) } }) /> })}
+            {move || adding.get().then(|| view! { <New url=url.get_value() tales=tales invented=truth.get_untracked() == Truth::Invented done=Callback::new(move |v: Option<Vec<Topic>>| { adding.set(false); if v.is_some() { list.set(v) } }) /> })}
             <div class="row">
                 {move || shown.get().into_iter().take(if all.get() { usize::MAX } else { FEW }).map(|t| view! { <Slip t=t pick=pick drop_it=drop_it again=again /> }).collect_view()}
             </div>
@@ -141,12 +152,13 @@ fn Slip(t: Topic, pick: Callback<Topic>, drop_it: Callback<Topic>, again: Callba
 
 /// The form for a topic of the team.
 #[component]
-fn New(url: String, done: Callback<Option<Vec<Topic>>>) -> impl IntoView {
+fn New(url: String, tales: bool, invented: bool, done: Callback<Option<Vec<Topic>>>) -> impl IntoView {
     let app = app();
     let (topic, hook, spirit) = (RwSignal::new(String::new()), RwSignal::new(String::new()), RwSignal::new(String::new()));
+    let invented = RwSignal::new(invented);
     let url = StoredValue::new(url);
     let add = move |_| {
-        let t = Topic { topic: topic.get_untracked(), hook: hook.get_untracked(), spirit: spirit.get_untracked(), ..Default::default() };
+        let t = Topic { topic: topic.get_untracked(), hook: hook.get_untracked(), spirit: spirit.get_untracked(), invented: invented.get_untracked(), ..Default::default() };
         if t.topic.trim().is_empty() {
             app.oops("Write the topic first.");
             return;
@@ -163,6 +175,7 @@ fn New(url: String, done: Callback<Option<Vec<Topic>>>) -> impl IntoView {
             <label class="field"><span>"Topic"</span><input type="text" placeholder="The name of an article, or a few words" prop:value=move || topic.get() on:input=move |e| topic.set(event_target_value(&e)) /></label>
             <label class="field"><span>"Why would anybody watch it?"</span><input type="text" placeholder="You can leave this empty" prop:value=move || hook.get() on:input=move |e| hook.set(event_target_value(&e)) /></label>
             <label class="field"><span>"Its spirit: how should it feel?"</span><input type="text" placeholder="For example: dead serious about something silly" prop:value=move || spirit.get() on:input=move |e| spirit.set(event_target_value(&e)) /></label>
+            {tales.then(|| view! { <Switch label="It is an invented story: nobody looks for an article about it" on=invented set=Callback::new(move |v| invented.set(v)) /> })}
             <div class="go"><button class="big" on:click=add>"Add it for everybody"</button><button class="second" on:click=move |_| done.run(None)>"Cancel"</button></div>
         </div>
     }

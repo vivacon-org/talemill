@@ -48,6 +48,7 @@ pub fn quick(kind: &Kind) -> Kind {
         "chat" => "2 scenes, 6 to 9 messages",
         _ => "2 or 3 scenes",
     };
+    k.tale = k.tale.map(|t| Box::new(quick(&t)));
     k.rules += &format!("\n\nIMPORTANT: this video is very short. These numbers replace the ones above: 65 to 90 words in total. {what}. Only the strongest moment, no introduction. The last sentence is the surprise, and it leads back to the first one.");
     k
 }

@@ -87,5 +87,12 @@ prankster = person wear=vest top=orange hat=cap hair=ginger voice=am_puck
 rower = person wear=dress top=navy style=long hair=brown voice=af_sarah
 astronomer = person wear=dress top=teal style=bun hair=black glasses voice=bf_isabella
 
+# For invented stories: nobody from a film or a comic
+hero = person wear=plain top=purple legs=navy cape=f2a03d style=side hair=black skin=2 voice=am_michael
+heroine = person wear=plain top=teal legs=2f5d62 cape=f2c14e style=bun hair=c8602f skin=0 voice=af_bella
+villain = person wear=suit top=black cape=9a3fb5 style=slick hair=white beard=goatee voice=bm_george
+alien = person wear=creature top=7ed957 trim=e4ffc9 hair=3b8f3a style=bald voice=am_puck
+genius = person wear=vest top=6a4fb3 style=wild hair=c8602f glasses skin=1 voice=am_fenrir
+
 # A friend that can come back in every video of a channel: always the same, in every style
 fuzzle = person wear=creature top=3fa7a0 trim=f6e3c0 hair=1f5a58 style=bald voice=am_puck

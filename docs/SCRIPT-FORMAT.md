@@ -25,7 +25,7 @@ In {+year c.top text=1932} 1932, Australia went to {m pose=point face=yell} {!gu
 `title about tags style voice speed music formats thumb`, any number of `source:`
 lines, and `cast: name = person wear=suit hat=bowler`. Also possible: `music_level`
 and `sound_level` (percent), `watermark: @name`, `own: 1` (your own words, so no
-source is needed), `series`. The studio writes these itself, so that videos differ:
+source is needed) or `own: fiction` (an invented story, and the description says so), `series`. The studio writes these itself, so that videos differ:
 `shape` (the way of telling: straight, backwards, riddle, two-sides, one-day, one-thing,
 recipe, trial, myth, numbers, witness, then-today), `hand` (the camera: lively, calm, near,
 wide) and `ambience: yes` (quiet sounds of the place).

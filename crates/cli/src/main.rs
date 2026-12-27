@@ -17,6 +17,7 @@ use commands::{channel, film, paint, plan, profile, story, vocab, watch};
 use std::path::PathBuf;
 use studio_app::Studio;
 use studio_domain::storyboard::Aspect;
+use studio_domain::truth::Truth;
 
 fn root() -> Result<PathBuf> {
     if let Ok(r) = std::env::var("STUDIO_ROOT") {
@@ -43,7 +44,7 @@ fn main() -> Result<()> {
     match Cli::parse().cmd {
         Cmd::Serve { listen, open } => studio_web::serve(studio()?, studio_web::Options { listen, open, password: std::env::var("STUDIO_PASSWORD").ok() }),
         Cmd::Setup { no_writer, painter } => setup::run(&root()?, !no_writer, painter),
-        Cmd::Write { topic, spirit, channel, rounds } => story::write(&studio()?, &topic, &spirit, &channel, rounds),
+        Cmd::Write { topic, spirit, channel, truth, rounds } => story::write(&studio()?, &topic, &spirit, &channel, truth, rounds),
         Cmd::Stage { texts, kind } => story::stage(&studio()?, texts, &kind),
         Cmd::Bench { topic, writers, channel, out } => story::bench(&studio()?, topic, &writers, &channel, &out),
         Cmd::Lint { scripts } => plan::lint(&studio()?, scripts),
@@ -66,7 +67,7 @@ fn main() -> Result<()> {
         Cmd::Watch { scripts, prove: true } => watch::prove(&studio()?, scripts),
         Cmd::Watch { scripts, prove: false } => watch::watch(&studio()?, scripts),
         Cmd::Variety { channel } => channel::variety(&studio()?, channel.as_deref()),
-        Cmd::Ideas { channel } => channel::ideas(&studio()?, &channel),
+        Cmd::Ideas { channel, invented } => channel::ideas(&studio()?, &channel, if invented { Truth::Invented } else { Truth::Only }),
         Cmd::Channels => channel::channels(&studio()?),
         Cmd::Topics { channel } => channel::topics(&studio()?, channel.as_deref()),
         Cmd::Again { topic } => channel::again(&studio()?, topic),

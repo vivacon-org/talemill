@@ -83,7 +83,8 @@ frames in small groups ahead of the sound.
    chapters with a reason and the user chooses; without a plan it searches, up to three
    rounds, until the chapters are long enough. The reason must be in the article.
 1. The writer turns the idea into short searches; Wikipedia answers; the writer picks the
-   articles; code checks that they really speak about the idea. Nothing found: stop.
+   articles; code checks that they really speak about the idea. Nothing found: stop, or invent
+   the story, as the user chose for this video (`domain/truth.rs`).
 2. The writer writes; code checks length, form, and every number and name against the
    articles (`faults.rs`). What code can correct it corrects. Otherwise the writer gets only
    the sentences that are wrong; the whole text again only when that does not help.
@@ -109,6 +110,11 @@ frames in small groups ahead of the sound.
    every sentence 0 to 3 points. Rows of sentences without points are shown under *Story* and
    in the quality check. Nothing is changed by itself. How far this viewer can be trusted:
    [writers](WRITERS.md#is-it-boring).
+
+**An invented story** skips 1 and 3, and in 2 and 4 only the length, the form and the language are
+checked: its names and numbers are no mistakes. It is told by the same way with other rules
+(`packs/tales`), and `own: fiction` in its header puts "This story is invented" into the
+description. In a long video that may be invented, only the chapters without an article are.
 
 The kind *What if* skips 1 to 5: the port `Teller` (`crates/sim`) works out what happens and
 tells it. The same idea gives the same numbers; another video about it gets other sentences.
@@ -219,6 +225,10 @@ A file in `packs/kinds/`: what the writer must do, an example, topics, and `play
 the ways of staging in `crates/domain/src/play.rs` (`story`, `versus`, `talk`, `chat`,
 `quiz`, `photos`). Add its name to `WAYS` in `crates/app/src/kinds.rs`, which is the order on the
 left side. Then *New channel* appears: every way has exactly one channel.
+
+A file with the same name in `packs/tales/` lets this way tell invented stories too: other rules,
+another example, other topics. Then the page offers *True or invented?* for it. A way that teaches
+something should not have one.
 
 ## Add art without code
 

@@ -174,8 +174,8 @@ pub fn review(script: &Script, b: &Storyboard, aspect: Aspect, m: Option<&MediaF
     r.add("script", "sentence length", format!("{avg:.1} words"), &span(long), within(avg, long.0, long.1, long.0 - 2.0, 20.0), 2.0);
     let wpm = n as f32 / (b.words.last().map_or(1.0, |w| w.end) / 60.0);
     r.add("script", "speaking pace", format!("{wpm:.0} words/min"), &span(pace), within(wpm, pace.0, pace.1, pace.0 - 30.0, 220.0), 2.0);
-    // a joke claims nothing, so it needs no sources
-    if script.get("own") != "fun" || !script.sources.is_empty() {
+    // a joke or an invented story claims nothing, so it needs no sources
+    if !crate::truth::claims_nothing(script.get("own")) || !script.sources.is_empty() {
         r.add("script", "sources", script.sources.len().to_string(), "2 or more", match script.sources.len() { 0 => 0.0, 1 => 0.5, _ => 1.0 }, 3.0);
     }
     if let Some(heard) = heard {

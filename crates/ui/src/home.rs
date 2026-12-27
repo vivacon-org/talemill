@@ -1,7 +1,7 @@
 //! The page of a channel: say what the next video is about; see all videos.
 use crate::api;
 use crate::app::{App, Page, Step, app, portrait};
-use crate::kinds::{LengthCards, kind_of};
+use crate::kinds::{LengthCards, TruthCards, kind_of};
 use crate::parts::{Menu, Switch, clock};
 use crate::plan::{ChapterBox, PlanBox};
 use crate::settings::absent;
@@ -14,6 +14,7 @@ use leptos::task::spawn_local;
 use studio_api::domain::channel::Channel;
 use studio_api::domain::length;
 use studio_api::domain::plan::Wish;
+use studio_api::domain::truth::{TRUTHS, Truth};
 use studio_api::{Card, Job, Mark, Order, Topic, What};
 
 #[component]
@@ -84,6 +85,9 @@ fn Ask(channel: Channel) -> impl IntoView {
     let formats = RwSignal::new(channel.formats.clone());
     // every channel tells in one way
     let kind = StoredValue::new(kind_of(&channel.kind));
+    // some ways can also tell what never happened
+    let truth = RwSignal::new(Truth::Only);
+    let tells_tales = kind.with_value(|k| k.tale.is_some());
     // how it should feel, and the topic of the list that it came from: number and words
     let spirit = RwSignal::new(String::new());
     let chosen = RwSignal::new((0u64, String::new()));
@@ -103,6 +107,13 @@ fn Ask(channel: Channel) -> impl IntoView {
     // facts, first sentence and order, chosen by the user before anything is written
     let planning = RwSignal::new(false);
     let wish = RwSignal::new(Wish::default());
+    let pick_truth = move |t: Truth| {
+        // the facts of a true story are no plan for an invented one
+        if truth.get_untracked() != t {
+            wish.set(Wish::default());
+            truth.set(t);
+        }
+    };
     // code tells it: there is nothing to plan, it has one length, and it needs no writer
     let computed = Memo::new(move |_| kind.with_value(|k| k.computed()) && !own.get());
     let can_plan = Memo::new(move |_| !own.get() && !computed.get() && (length.get() == "long" || kind.with_value(|k| !matches!(k.play.as_str(), "quiz" | "photos"))));
@@ -117,6 +128,7 @@ fn Ask(channel: Channel) -> impl IntoView {
             // the topic only counts as told when the words are still its own
             topic: chosen.with_untracked(|(id, words)| if !own.get_untracked() && idea.with_untracked(|i| i.trim() == words) { *id } else { 0 }),
             spirit: if own.get_untracked() || computed.get_untracked() { String::new() } else { spirit.get_untracked() },
+            truth: truth.get_untracked(),
             length: length.get_untracked(),
             style: style.get_untracked(),
             voice: voice.get_untracked(),
@@ -187,7 +199,7 @@ fn Ask(channel: Channel) -> impl IntoView {
                     }.into_any()
                 } else {
                     view! {
-                        <textarea rows="2" class="idea" aria-labelledby="ask" node_ref=wide_box placeholder=kind.with_value(|k| k.hint.clone()) prop:value=move || idea.get()
+                        <textarea rows="2" class="idea" aria-labelledby="ask" node_ref=wide_box placeholder=move || kind.with_value(|k| k.with(truth.get()).hint) prop:value=move || idea.get()
                             on:input=move |e| idea.set(event_target_value(&e))
                             on:keydown=move |e| if e.key() == "Enter" && !e.shift_key() && !e.is_composing() { e.prevent_default(); send(false) }></textarea>
                         {move || (!computed.get()).then(|| view! {
@@ -196,14 +208,19 @@ fn Ask(channel: Channel) -> impl IntoView {
                     }.into_any()
                 }}
                 {move || (planning.get() && can_plan.get()).then(|| {
-                    let fun = Signal::stored(kind.with_value(|k| k.fun()));
+                    // another choice plans anew
+                    let truth = truth.get();
+                    let fun = Signal::stored(kind.with_value(|k| k.with(truth).fun()));
                     if long.get() {
-                        view! { <ChapterBox channel=id.get_value() idea=idea wish=wish fun=fun /> }.into_any()
+                        view! { <ChapterBox channel=id.get_value() idea=idea wish=wish fun=fun truth=truth /> }.into_any()
                     } else {
-                        view! { <PlanBox channel=id.get_value() idea=idea wish=wish fun=fun /> }.into_any()
+                        view! { <PlanBox channel=id.get_value() idea=idea wish=wish fun=fun truth=truth /> }.into_any()
                     }
                 })}
                 <div class="choices">
+                    {move || (tells_tales && !own.get()).then(|| view! {
+                        <Pick name="True or invented?" open=open now=Signal::derive(move || TRUTHS.iter().find(|t| t.0 == truth.get()).map_or("", |t| t.2).to_string()) picture=Signal::derive(String::new) />
+                    })}
                     {move || (!own.get() && !computed.get()).then(|| view! {
                         <Pick name="Length" open=open now=Signal::derive(move || { let l = length::length(&length.get()); format!("{}, {}", l.name, l.about.split(',').next().unwrap_or("").replace(" to ", "\u{2013}").replace("seconds", "s").replace("minutes", "min")) }) picture=Signal::derive(String::new) />
                     })}
@@ -212,6 +229,9 @@ fn Ask(channel: Channel) -> impl IntoView {
                     <Pick name="Voice and music" open=open now=Signal::derive(sound) picture=Signal::derive(String::new) />
                 </div>
                 {move || match open.get() {
+                    "True or invented?" => view! {
+                        <div class="choosing"><TruthCards value=truth pick=Callback::new(move |t| { pick_truth(t); picked() }) /></div>
+                    }.into_any(),
                     "Length" => view! {
                         <div class="choosing">
                             <LengthCards value=length pick=Callback::new(move |l: String| { let stay = l == "long"; pick_length.run(l); if !stay { picked() } }) />
@@ -267,7 +287,13 @@ fn Ask(channel: Channel) -> impl IntoView {
                 {move || (!writer && !computed.get() && !own.get()).then(|| view! { <p class="hint">"The writer is switched off, so please bring your own text, or "<a href=Page::Plugs.write()>"choose a writer"</a>"."</p> })}
             </div>
         </section>
-        <Topics channel=channel.clone() pick=Callback::new(move |t: Topic| {
+        <Topics channel=channel.clone() truth=truth pick=Callback::new(move |t: Topic| {
+            // a topic knows what it is
+            if t.invented {
+                pick_truth(Truth::Invented);
+            } else if truth.get_untracked() == Truth::Invented {
+                pick_truth(Truth::Only);
+            }
             spirit.set(t.spirit);
             chosen.set((t.id, t.topic.trim().to_string()));
             app.idea.set(t.topic);

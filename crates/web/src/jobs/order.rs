@@ -9,7 +9,6 @@ use anyhow::Result;
 use studio_api::Order;
 use studio_app::draft::{Brief, Draft};
 use studio_app::rehearsal::Rehearsal;
-use studio_app::research::Facts;
 use studio_app::topics::in_spirit;
 use studio_app::{Studio, story};
 use studio_domain::channel::Channel;
@@ -58,7 +57,7 @@ pub fn write(s: &Server, d: &Desk, o: &Order) -> Result<Next> {
 }
 
 fn kind(st: &Studio, o: &Order) -> Result<Kind> {
-    let kind = st.kind(&st.channel(&o.channel)?.kind);
+    let kind = st.kind(&st.channel(&o.channel)?.kind).with(o.truth);
     Ok(if o.length == "quick" { studio_domain::length::quick(&kind) } else { kind })
 }
 
@@ -99,7 +98,7 @@ impl Writing<'_> {
         Ok((script, draft))
     }
 
-    /// The narration: worked out, written from facts, or the user's own.
+    /// The narration: worked out, written from facts, invented, or the user's own.
     fn words(&self, voice: &Rehearsal) -> Result<Draft> {
         let (st, d, o, kind) = (self.st, self.d, self.o, &self.kind);
         if !o.text.trim().is_empty() {
@@ -111,23 +110,21 @@ impl Writing<'_> {
             let (text, warnings) = st.tell(&o.idea, &self.channel)?;
             return Ok(Draft { text: st.recipe(&self.channel, kind).dress(&text), warnings, ..Default::default() });
         }
-        let facts = &self.facts()?;
+        // a joke or an invented story claims nothing
+        if !kind.fun() {
+            d.step(FACTS)?;
+        }
+        let on = st.basis(&o.idea, kind, &o.wish.pages)?;
+        let name = |title: &str| title.trim_start_matches("Wikipedia, ").split(" (CC").next().unwrap_or("").to_string();
+        match &on.note {
+            Some(_) => d.note("I found nothing, so I invent the story"),
+            None => d.note(&on.facts.pages.iter().map(|p| name(&p.0)).collect::<Vec<_>>().join(", ")),
+        };
         d.step(STORY)?;
         let to = Telling { desk: d, voice, stage: &|t| self.plain(t) };
-        st.draft(&Brief { topic: &o.idea, facts, wish: &o.wish, channel: &self.channel, kind, rounds: 3 }, &to)
-    }
-
-    /// A joke or a made-up talk claims nothing.
-    fn facts(&self) -> Result<Facts> {
-        let (st, d, o) = (self.st, self.d, self.o);
-        if self.kind.fun() {
-            return Ok(Facts::default());
-        }
-        d.step(FACTS)?;
-        let facts = if o.wish.pages.is_empty() { st.facts_for(&o.idea, &self.kind)? } else { st.facts_of(&o.wish.pages)? };
-        let name = |title: &str| title.trim_start_matches("Wikipedia, ").split(" (CC").next().unwrap_or("").to_string();
-        d.note(&facts.pages.iter().map(|p| name(&p.0)).collect::<Vec<_>>().join(", "));
-        Ok(facts)
+        let mut draft = st.draft(&Brief { topic: &o.idea, facts: &on.facts, wish: &o.wish, channel: &self.channel, kind: &on.kind, rounds: 3 }, &to)?;
+        draft.warnings.splice(0..0, on.note);
+        Ok(draft)
     }
 
     /// The words with their voices and without any staging: enough to speak them.

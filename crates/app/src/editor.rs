@@ -9,7 +9,6 @@ use crate::wording::about;
 use std::collections::BTreeMap;
 use studio_domain::craft::{self, Found};
 use studio_domain::kind::Kind;
-use studio_domain::stage::unsupported;
 
 /// First sentences to choose from, besides the old one.
 const OPENINGS: usize = 3;
@@ -32,6 +31,8 @@ pub struct Wanted {
     opening: bool,
     /// The story has lost its last sentence.
     ending: bool,
+    /// How it is told: an invented story has no facts.
+    kind: Kind,
 }
 
 impl Wanted {
@@ -51,7 +52,7 @@ impl Wanted {
         }
         // the first sentence is chosen, not corrected
         first |= opening && sentences.remove(&0).is_some();
-        (!sentences.is_empty() || ending || (first && opening)).then_some(Self { sentences, opening, ending })
+        (!sentences.is_empty() || ending || (first && opening)).then_some(Self { sentences, opening, ending, kind: kind.clone() })
     }
 
     pub fn count(&self) -> usize {
@@ -69,7 +70,8 @@ impl Wanted {
         }
         if self.opening {
             let next = listed.sentences.get(1).map_or("", |s| s);
-            o += &format!("The beginning: people decide in one second whether they stay. Write {OPENINGS} other first sentences with at most 12 words: the strangest detail of this story said at once, or something true that sounds impossible. Only what the FACTS say, and not with \"he\", \"she\" or \"they\": nobody knows yet who that is. The next sentence is \"{next}\": do not say the same. Then choose like a viewer who wants to scroll on: which one stops you, the old one (0) or one of the new ones?\n\n");
+            let (or, only) = if self.kind.fun() { ("or something that cannot be, said as if it were normal", "what happens in this story") } else { ("or something true that sounds impossible", "what the FACTS say") };
+            o += &format!("The beginning: people decide in one second whether they stay. Write {OPENINGS} other first sentences with at most 12 words: the strangest detail of this story said at once, {or}. Only {only}, and not with \"he\", \"she\" or \"they\": nobody knows yet who that is. The next sentence is \"{next}\": do not say the same. Then choose like a viewer who wants to scroll on: which one stops you, the old one (0) or one of the new ones?\n\n");
             form += &format!("{}BEST | the number, 0 to {OPENINGS}\n", "OPEN |\n".repeat(OPENINGS));
         }
         if self.ending {
@@ -88,7 +90,7 @@ impl Wanted {
                 out.push(Change { old: all[i].clone(), new, place: Place::Instead });
             }
         }
-        if let (true, Some(old), Some(new)) = (self.opening, all.first(), best_opening(answer, facts))
+        if let (true, Some(old), Some(new)) = (self.opening, all.first(), best_opening(answer, facts, &self.kind))
             && !all.contains(&new)
         {
             // the second sentence may need what the old first one says: "She did not stop."
@@ -163,10 +165,10 @@ fn fits(s: &str) -> bool {
     (3..=LONGEST).contains(&s.split_whitespace().count()) && s.ends_with(['.', '!', '?']) && claims::sentences(&format!("---\n{s}")).len() == 1
 }
 
-fn best_opening(answer: &str, facts: &str) -> Option<String> {
+fn best_opening(answer: &str, facts: &str, kind: &Kind) -> Option<String> {
     let n: usize = lines(answer, "BEST").first()?.split(|c: char| !c.is_ascii_digit()).find(|p| !p.is_empty())?.parse().ok()?;
     let new = lines(answer, "OPEN").into_iter().nth(n.checked_sub(1)?)?;
-    (fits(&new) && unsupported(&new, facts).is_empty()).then_some(new)
+    (fits(&new) && faults::unknown(&new, facts, kind).is_empty()).then_some(new)
 }
 
 #[cfg(test)]
