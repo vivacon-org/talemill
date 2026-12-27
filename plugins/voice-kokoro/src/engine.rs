@@ -64,7 +64,7 @@ impl Parts {
         let halves = (cut(&file, &[], &[SHAPE, PITCH, POWER, "durations"])?, cut(&file, &[(SHAPE, 3), (PITCH, 2), (POWER, 2)], &["waveform"])?);
         drop(file);
         Ok(match halves {
-            (Some(a), Some(b)) => Parts::Halves(Box::new((studio_onnx::session_of(&a, threads)?, studio_onnx::session_of(&b, threads)?))),
+            (Some(a), Some(b)) => Parts::Halves(Box::new((studio_onnx::session_of(&a, model, threads)?, studio_onnx::session_of(&b, model, threads)?))),
             _ => Parts::Whole(Box::new(studio_onnx::session(model, threads)?)),
         })
     }

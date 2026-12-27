@@ -205,7 +205,12 @@ up to 13 GB. What does not fit into the memory goes to the disk and back, which 
 `app/src/rest.rs` calls it when nobody needed the studio for three minutes (`web/src/quiet.rs`), before the
 painter begins, and for the painter before the film is drawn. A plug-in that keeps a model between two questions
 needs a `rest()`; a new cache in a drawing engine belongs into its `Artist::rest`. Measured on 2026-12-27: 4.4 GB while
-nobody used it before, 0.2 GB now; the first sentence after a rest takes about 3 seconds.
+nobody used it before, 0.2 GB now; the first sentence after a rest takes a second or two.
+
+A Mac compiles an ONNX model for its chip before it runs. Without a folder for the result it does so at every
+load, and writes 1 GB for the voice and 3 GB for the cut-out model each time; on 25 December that was at least 134 GB
+in 16 hours. So `studio-onnx` keeps it in `compiled` beside the model (0.7 GB for both). Always open a model with
+`studio_onnx::session`, never with `ort` directly.
 
 ## The log
 
