@@ -6,6 +6,7 @@ use crate::api;
 use crate::app::{Page, Step};
 use crate::home::Steps;
 use crate::kinds::HookCards;
+use crate::media;
 use crate::parts::*;
 use leptos::prelude::*;
 use leptos::task::spawn_local;
@@ -60,6 +61,11 @@ pub fn Finish(job: Memo<Option<Job>>) -> impl IntoView {
     };
     let tab = RwSignal::new("film");
     let away = move |t: &'static str| move || tab.get() != t;
+    // nobody hears a film that cannot be seen
+    Effect::new(move |_| {
+        tab.track();
+        media::hush("video", None);
+    });
     let busy = move || starting.get() || job.with(|j| j.as_ref().is_some_and(|j| !j.over));
     // the films, and when they were made: a player that runs is not disturbed by anything else
     let films = Memo::new(move |_| card.with(|c| c.as_ref().map(|c| (c.slug.clone(), c.ready.clone(), c.made)).unwrap_or_default()));
@@ -96,7 +102,8 @@ pub fn Finish(job: Memo<Option<Job>>) -> impl IntoView {
                     let still = format!("{}?a={a}&w=480&v={made}", ed.url("/poster"));
                     view! {
                         <figure class=a.clone()>
-                            <video controls preload="none" poster=still src=v aria-label=if a == "tall" { "The tall video" } else { "The wide video" }></video>
+                            // of a film without its length the browser ignores a click on the picture
+                            <video controls playsinline preload="metadata" poster=still src=v aria-label=if a == "tall" { "The tall video" } else { "The wide video" }></video>
                             <a class=move || if stale() { "second" } else { "big" } href=format!("{}?save=true&v={made}", ed.url(&name)) download>{if a == "tall" { "Download tall video" } else { "Download wide video" }}</a>
                         </figure>
                     }

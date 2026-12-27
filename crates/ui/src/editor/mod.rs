@@ -17,6 +17,7 @@ mod words;
 use crate::api;
 use crate::app::{App, Page, STEPS, Step, app};
 use crate::home::{Steps, stop};
+use crate::media;
 use crate::parts::{Empty, clock, window_open};
 use leptos::prelude::*;
 use leptos::task::spawn_local;
@@ -134,15 +135,6 @@ impl Ed {
             self.save();
         }
     }
-    /// Goes to the step where pictures are changed.
-    pub fn open_pictures(self) {
-        if let Page::Video(c, v, s) = self.app.page.get_untracked() {
-            if s != Step::Pictures {
-                self.app.go(Page::Video(c, v, Step::Pictures));
-            }
-        }
-    }
-
     /// A script that the server changed.
     pub fn replace(self, s: Script) {
         self.past.update(|p| p.push(self.script.get_untracked()));
@@ -322,6 +314,18 @@ impl Ed {
         });
         (scene, m.unwrap_or_default())
     }
+    /// Plays or stops the preview. As long as the studio does not know the words, there is nothing to play.
+    pub fn toggle(self) {
+        let ready = self.plan.with_untracked(|p| !p.key.is_empty());
+        self.playing.update(|p| *p = ready && !*p);
+    }
+    /// Plays from a moment on, also when it is playing already.
+    pub fn play_from(self, t: f32) {
+        self.playing.set(false);
+        self.t.set(t);
+        // first the old place has to stop
+        request_animation_frame(move || { let _ = self.playing.try_set(true); });
+    }
     /// Goes to a moment and shows it.
     pub fn look(self, scene: usize, m: Moment) {
         self.playing.set(false);
@@ -439,7 +443,7 @@ pub fn Editor(channel: String, slug: String) -> impl IntoView {
         use wasm_bindgen::JsCast;
         let at = e.target().and_then(|t| t.dyn_into::<web_sys::Element>().ok());
         let is = |what: &str| at.as_ref().is_some_and(|t| t.matches(what).unwrap_or(false));
-        if window_open() || is("input:not([type=range]), textarea, select") {
+        if window_open() || is("input:not([type=range], [type=checkbox], [type=radio]), textarea") {
             return;
         }
         match e.key().as_str() {
@@ -447,10 +451,17 @@ pub fn Editor(channel: String, slug: String) -> impl IntoView {
                 e.prevent_default();
                 if e.shift_key() { ed.redo() } else { ed.undo() }
             }
-            // a button that was reached with the keyboard is pressed with the space bar
-            " " if !is("button:focus-visible, a:focus-visible, summary:focus-visible") => {
+            // a finished film has its own keys, and what was reached with the Tab key is pressed
+            " " if is("video") || media::tabs() && is("button, a, summary, select, input:not([type=range])") => {}
+            " " => {
                 e.prevent_default();
-                ed.playing.update(|p| *p = !*p);
+                // it stops what plays; otherwise what was used last goes on
+                if e.repeat() || !ed.playing.get_untracked() && media::toggle_film() {
+                } else if !app.hearing.with_untracked(String::is_empty) {
+                    app.hearing.set(String::new());
+                } else {
+                    ed.toggle();
+                }
             }
             _ => {}
         }

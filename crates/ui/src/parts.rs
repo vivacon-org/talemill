@@ -37,6 +37,8 @@ pub fn Dialog(#[prop(into)] title: String, close: Callback<()>, #[prop(optional)
         o.push(me);
         me
     });
+    // nothing plays on behind it
+    crate::media::hush("audio, video", None);
     let page = document().document_element();
     if let Some(p) = &page {
         let _ = p.class_list().add_1("held");

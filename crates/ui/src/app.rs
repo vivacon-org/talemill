@@ -4,6 +4,7 @@ use crate::channel::Settings;
 use crate::editor::Editor;
 use crate::history::History;
 use crate::home::Home;
+use crate::media;
 use crate::parts::{Dialog, Empty};
 use crate::plugs::PlugIns;
 use crate::settings::Space;
@@ -104,6 +105,8 @@ pub struct App {
     pub idea: RwSignal<String>,
     /// The address of the sound that is being tried out.
     pub hearing: RwSignal<String>,
+    /// It can be heard already. A voice that nobody tried before takes a moment.
+    heard: RwSignal<bool>,
     /// The page has changes that nobody saved.
     pub unsaved: RwSignal<bool>,
     /// Where the user wants to go although something is not saved.
@@ -174,6 +177,10 @@ impl App {
     pub fn hear(self, url: String) {
         self.hearing.update(|h| *h = if *h == url { String::new() } else { url });
     }
+    /// The sound ends with this part of the page: the button that stops it is gone, too.
+    pub fn hush_after(self) {
+        on_cleanup(move || self.hearing.set(String::new()));
+    }
 }
 
 pub fn app() -> App {
@@ -234,6 +241,7 @@ pub fn Shell() -> impl IntoView {
         toast: RwSignal::new(None),
         turn: StoredValue::new(0),
         hearing: RwSignal::default(),
+        heard: RwSignal::new(false),
         idea: RwSignal::default(),
         unsaved: RwSignal::new(false),
         leave: RwSignal::new(None),
@@ -242,6 +250,7 @@ pub fn Shell() -> impl IntoView {
         news: Memo::new(move |_| (fresh.get(), jobs.with(|j| j.iter().filter(|j| j.over).map(|j| j.id).collect()))),
     };
     provide_context(app);
+    media::watch();
     let loaded = RwSignal::new(false);
     // why the studio could not be opened
     let failed = RwSignal::new(String::new());
@@ -441,19 +450,40 @@ pub fn Shell() -> impl IntoView {
 fn Hearing() -> impl IntoView {
     let app = app();
     let node = NodeRef::<leptos::html::Audio>::new();
+    let over = move || app.hearing.set(String::new());
     Effect::new(move |_| {
         let url = app.hearing.get();
-        if let Some(a) = node.get() {
-            if url.is_empty() {
-                let _ = a.pause();
-            } else {
-                a.set_src(&url);
-                a.set_volume(0.7);
-                if let Ok(p) = a.play() {
-                    spawn_local(async move { drop(wasm_bindgen_futures::JsFuture::from(p).await) });
-                }
-            }
+        app.heard.set(false);
+        let Some(a) = node.get() else { return };
+        if url.is_empty() {
+            let _ = a.pause();
+            return;
         }
+        a.set_src(&url);
+        a.set_volume(0.7);
+        media::start(&a, move || {
+            if app.hearing.with_untracked(|h| *h == url) {
+                over();
+                app.oops("This sound cannot be played now. Please try it again.");
+            }
+        });
     });
-    view! { <audio node_ref=node on:ended=move |_| app.hearing.set(String::new())></audio> }
+    // something else plays now, or somebody used the keys for music on the keyboard
+    let stopped = move |_| if node.get_untracked().is_some_and(|a| a.paused()) { over() };
+    view! { <audio node_ref=node on:playing=move |_| app.heard.set(true) on:pause=stopped on:ended=move |_| over()></audio> }
+}
+
+/// The button beside a voice, a tune or an effect: listen, or stop it.
+#[component]
+pub fn Listen(#[prop(into)] url: String, /** What is heard. */ #[prop(into)] name: String) -> impl IntoView {
+    let app = app();
+    let url = StoredValue::new(url);
+    let on = Memo::new(move |_| url.with_value(|u| app.hearing.with(|h| h == u)));
+    let what = StoredValue::new(name);
+    let label = move || what.with_value(|w| if on.get() { format!("Stop {w}") } else { format!("Listen to {w}") });
+    view! {
+        <button class="round" title=label aria-label=label on:click=move |_| app.hear(url.get_value())>
+            {move || match (on.get(), app.heard.get()) { (false, _) => "\u{25b6}", (_, true) => "\u{25a0}", _ => "\u{2026}" }}
+        </button>
+    }
 }

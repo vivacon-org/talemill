@@ -2,7 +2,9 @@
 //! needed), and everything in it can be clicked and moved.
 use super::{Ed, scene_name};
 use crate::api;
-use crate::parts::clock;
+use crate::app::{Page, Step};
+use crate::media;
+use crate::parts::{clock, window_open};
 use crate::styles::blob;
 use leptos::html;
 use leptos::prelude::*;
@@ -26,13 +28,6 @@ struct Reel {
     asked: BTreeSet<usize>,
     /// The sound waits for the picture.
     held: bool,
-}
-
-/// Starts the sound. A stop that comes sooner than the sound is no error.
-fn start(a: &web_sys::HtmlMediaElement) {
-    if let Ok(p) = a.play() {
-        spawn_local(async move { drop(wasm_bindgen_futures::JsFuture::from(p).await) });
-    }
 }
 
 /// Shows the controls of the thing that was clicked.
@@ -59,12 +54,29 @@ pub fn Player() -> impl IntoView {
     let screen = NodeRef::<html::Div>::new();
     let reel = StoredValue::new_local(Reel::default());
     let waiting = RwSignal::new(false);
+    // the canvas shows a newer moment than the still picture
+    let moving = RwSignal::new(false);
     let shape = move || if ed.wide.get() { "wide" } else { "tall" };
     let width = move || if ed.wide.get() { 960 } else { 540 };
+    // Only where pictures are changed can things be taken hold of. Everywhere else a click plays.
+    let edits = Memo::new(move |_| ed.app.page.with(|p| matches!(p, Page::Video(_, _, Step::Pictures))) && !ed.is_painted());
+    let start = move |a: &web_sys::HtmlMediaElement| {
+        media::start(a, move || {
+            if ed.playing.try_get_untracked() == Some(true) {
+                ed.playing.set(false);
+                ed.app.oops("The browser did not start the sound. Please click on play once more.");
+            }
+        })
+    };
 
     let ask = move |part: usize, of: String, url: String| {
         spawn_local(async move {
-            let Ok(b) = api::bytes(&url).await else { return };
+            let Ok(b) = api::bytes(&url).await else {
+                // the studio was away: a moment later these pictures are asked for again
+                gloo_timers::future::TimeoutFuture::new(1000).await;
+                reel.try_update_value(|r| if r.of == of { r.asked.remove(&part); });
+                return;
+            };
             let (mut at, mut i) = (0, part * PART);
             while at + 4 <= b.len() {
                 let n = u32::from_be_bytes([b[at], b[at + 1], b[at + 2], b[at + 3]]) as usize;
@@ -84,9 +96,19 @@ pub fn Player() -> impl IntoView {
     fn turn(f: impl Fn() -> bool + 'static) {
         request_animation_frame(move || if f() { turn(f) });
     }
-    let tick = move || -> bool {
+    // only the newest start goes on
+    let starts = StoredValue::new(0u32);
+    let tick = move |mine: u32| -> bool {
+        if starts.try_get_value() != Some(mine) {
+            return false;
+        }
         let (Some(a), Some(c)) = (audio.try_get_untracked().flatten(), canvas.try_get_untracked().flatten()) else { return false };
         if !ed.playing.try_get_untracked().unwrap_or(false) {
+            return false;
+        }
+        // a film, a voice to try out or a window over the page came in between
+        if window_open() || media::others(&a) {
+            ed.playing.set(false);
             return false;
         }
         let now = a.current_time();
@@ -134,6 +156,9 @@ pub fn Player() -> impl IntoView {
                 start(&a);
             }
         });
+        if have && !moving.get_untracked() {
+            moving.set(true);
+        }
         let slow = reel.with_value(|r| r.held) || a.ready_state() < 3;
         if waiting.get_untracked() != slow {
             waiting.set(slow);
@@ -157,10 +182,13 @@ pub fn Player() -> impl IntoView {
             }
             a.set_current_time(ed.t.get_untracked() as f64);
             ed.app.hearing.set(String::new());
+            media::hush("audio, video", Some(&a));
             waiting.set(true);
             reel.update_value(|r| r.held = false);
             start(&a);
-            turn(tick);
+            starts.update_value(|n| *n += 1);
+            let mine = starts.get_value();
+            turn(move || tick(mine));
         } else if before == Some(true) {
             let _ = a.pause();
             waiting.set(false);
@@ -172,15 +200,21 @@ pub fn Player() -> impl IntoView {
     Effect::new(move |old: Option<String>| {
         let key = ed.plan.with(|p| p.key.clone());
         if old.is_some_and(|o| o != key) && ed.playing.get_untracked() {
-            ed.playing.set(false);
+            ed.play_from(ed.t.get_untracked());
         }
         key
     });
 
-    let still = move || {
+    // while it plays nobody sees the still picture, so none is drawn
+    let still = Memo::new(move |old: Option<&String>| {
+        if let (true, Some(old)) = (ed.playing.get(), old) {
+            return old.clone();
+        }
         let key = ed.plan.with(|p| p.key.clone());
         if key.is_empty() { String::new() } else { format!("/api/plans/{key}/frame?t={:.2}&a={}&w={}&v={}", ed.t.get(), shape(), width(), ed.painted.with(BTreeSet::len)) }
-    };
+    });
+    // the last moving picture stays until the still one is there
+    let settled = move || if !ed.playing.get_untracked() { moving.set(false) };
 
     // ---- what is where ----
     let spots = RwSignal::new(Vec::<Spot>::new());
@@ -208,6 +242,19 @@ pub fn Player() -> impl IntoView {
     };
     let hit = move |x: f32, y: f32| spots.with_untracked(|s| s.iter().filter(|s| x > s.x0 && x < s.x1 && y > s.y0 && y < s.y1).min_by(|a, b| ((a.x1 - a.x0) * (a.y1 - a.y0)).total_cmp(&((b.x1 - b.x0) * (b.y1 - b.y0)))).map(|s| s.id.clone()));
     let over = RwSignal::new(None::<String>);
+    // the mouse went down on a thing, so this click is not for playing
+    let took = StoredValue::new(false);
+    // it played before somebody took hold of the time line
+    let went = StoredValue::new(false);
+    let jump = move |t: f32| {
+        let t = t.clamp(0.0, ed.plan.with_untracked(|p| (p.board.duration - 0.1).max(0.0)));
+        if ed.playing.get_untracked() {
+            ed.play_from(t);
+        } else {
+            ed.t.set(t);
+            ed.stopped();
+        }
+    };
     // (id, start, now)
     let drag = RwSignal::new(None::<(String, (f32, f32), (f32, f32))>);
     let drop_it = move || {
@@ -273,14 +320,19 @@ pub fn Player() -> impl IntoView {
                 let k = ed.board_scene(i);
                 let more = ed.plan.with(|p| p.parts.get(i).map_or(1, |x| x.0));
                 let (a, b) = ed.plan.with(|p| (p.board.scenes.get(k).map_or(0.0, |s| s.start), p.board.scenes.get((k + more).saturating_sub(1)).map_or(0.0, |s| s.end)));
-                view! { <button title=scene_name(ed, i) class:on=move || ed.scene.get() == i style:width=format!("{:.3}%", (b - a) / end * 100.0) on:click=move |_| ed.look(i, Moment::Start)>{((b - a) / end > 0.025).then_some(i + 1)}</button> }
+                view! { <button title=scene_name(ed, i) class:on=move || ed.scene.get() == i style:width=format!("{:.3}%", (b - a) / end * 100.0) on:click=move |_| {
+                    let on = ed.playing.get_untracked();
+                    ed.look(i, Moment::Start);
+                    if on { ed.play_from(a) }
+                }>{((b - a) / end > 0.025).then_some(i + 1)}</button> }
             })
             .collect_view()
     };
     view! {
         <aside class="player">
-            <div class="screen" class:wide=move || ed.wide.get() node_ref=screen
+            <div class="screen" class:wide=move || ed.wide.get() class:edits=edits node_ref=screen
                 on:pointermove=move |e| {
+                    if !edits.get_untracked() { return }
                     let p = pointer(&e);
                     if drag.with_untracked(Option::is_some) {
                         drag.update(|d| if let Some(d) = d { d.2 = p });
@@ -290,44 +342,65 @@ pub fn Player() -> impl IntoView {
                     }
                 }
                 on:pointerdown=move |e| {
-                    if ed.playing.get_untracked() {
-                        ed.playing.set(false);
-                        return;
-                    }
+                    took.set_value(false);
+                    if ed.playing.get_untracked() || !edits.get_untracked() { return }
                     let p = pointer(&e);
                     let h = hit(p.0, p.1);
+                    took.set_value(h.is_some());
                     ed.thing.set(h.clone());
                     if let (Some(id), Some(s)) = (h, screen.get_untracked()) {
                         let _ = s.set_pointer_capture(e.pointer_id());
                         drag.set(Some((id, p, p)));
-                        ed.open_pictures();
                     }
                 }
+                on:click=move |_| if !took.get_value() { ed.toggle() }
                 on:pointerup=move |_| { if drag.with_untracked(Option::is_some) { reveal() } drop_it() }
                 on:pointerleave=move |_| over.set(None)
             >
-                <img src=still alt="The picture at this moment" draggable="false" class:hidden=move || ed.playing.get() || ed.plan.with(|p| p.key.is_empty()) />
-                <canvas node_ref=canvas class:hidden=move || !ed.playing.get()></canvas>
-                {move || over.get().filter(|o| ed.thing.get().as_ref() != Some(o)).and_then(|o| frame_of(&o)).map(|s| view! { <div class="spot" style=boxed(s, 0.0, 0.0)></div> })}
-                {move || ed.thing.get().and_then(|o| frame_of(&o)).map(|s| {
+                <img src=move || still.get() alt="The picture at this moment" draggable="false" class:hidden=move || ed.plan.with(|p| p.key.is_empty()) on:load=move |_| settled() on:error=move |_| settled() />
+                <canvas node_ref=canvas class:hidden=move || !moving.get()></canvas>
+                {move || over.get().filter(|_| edits.get()).filter(|o| ed.thing.get().as_ref() != Some(o)).and_then(|o| frame_of(&o)).map(|s| view! { <div class="spot" style=boxed(s, 0.0, 0.0)></div> })}
+                {move || ed.thing.get().filter(|_| edits.get()).and_then(|o| frame_of(&o)).map(|s| {
                     let (dx, dy) = drag.get().map_or((0.0, 0.0), |(_, a, b)| (b.0 - a.0, b.1 - a.1));
                     view! { <div class="spot on" style=boxed(s, dx, dy)></div> }
                 })}
                 {move || ed.plan.with(|p| p.key.is_empty()).then(|| view! { <div class="soon">"I am recording the voice\u{2026}"</div> })}
+                {move || (!ed.playing.get() && !edits.get() && ed.plan.with(|p| !p.key.is_empty())).then(|| view! { <div class="begin" aria-hidden="true">"\u{25b6}"</div> })}
                 {move || waiting.get().then(|| view! { <div class="soon">"One moment\u{2026}"</div> })}
             </div>
             <div class="controls">
-                <button class="play" title="Play or stop (space bar)" on:click=move |_| ed.playing.update(|p| *p = !*p)>{move || if ed.playing.get() { "\u{275a}\u{275a}" } else { "\u{25b6}" }}</button>
+                <button class="play" title="Play or pause (space bar)" aria-label=move || if ed.playing.get() { "Pause" } else { "Play" } disabled=move || ed.plan.with(|p| p.key.is_empty()) on:click=move |_| ed.toggle()>{move || if ed.playing.get() { "\u{275a}\u{275a}" } else { "\u{25b6}" }}</button>
                 <span class="time">{move || format!("{} / {}", clock(ed.t.get()), clock(ed.plan.with(|p| p.board.duration)))}</span>
                 <span class="grow"></span>
                 {move || if ed.wide.get() { view! { <i class="shape wide" title="Wide: YouTube"></i> } } else { view! { <i class="shape tall" title="Tall: Shorts, TikTok, Reels"></i> } }}
             </div>
             <input class="scrub" type="range" min="0" step="0.04" aria-label="Time" prop:max=move || ed.plan.with(|p| p.board.duration).to_string() prop:value=move || ed.t.get().to_string()
-                on:input=move |e| { ed.playing.set(false); ed.t.set(event_target_value(&e).parse().unwrap_or(0.0)); ed.stopped() } />
+                aria-valuetext=move || clock(ed.t.get())
+                on:input=move |e| {
+                    if ed.playing.get_untracked() { went.set_value(true) }
+                    ed.playing.set(false);
+                    ed.t.set(event_target_value(&e).parse().unwrap_or(0.0));
+                    ed.stopped()
+                }
+                on:change=move |_| if went.get_value() { went.set_value(false); ed.play_from(ed.t.get_untracked()) }
+                on:keydown=move |e| {
+                    let by = match e.key().as_str() { "ArrowLeft" | "ArrowDown" => -2.0, "ArrowRight" | "ArrowUp" => 2.0, _ => return };
+                    e.prevent_default();
+                    jump(ed.t.get_untracked() + by)
+                } />
             <div class="marks">{marks}</div>
-            <p class="hint">{move || if ed.is_painted() { "The pictures are painted: say what they show under Pictures." } else { "Click on something in the picture to change it. Pull it to move it." }}</p>
+            <p class="hint">{move || if ed.is_painted() { "Click the picture or press the space bar to play. The pictures are painted: say what they show under Pictures." } else if edits.get() { "Click on something in the picture to change it, pull it to move it. The space bar plays." } else { "Click the picture or press the space bar to play. Change what it shows in step 2, Pictures." }}</p>
             {move || ed.plan.with(|p| (!p.mistakes.is_empty()).then(|| view! { <p class="error">{p.mistakes.join(". ")}</p> }))}
-            <audio node_ref=audio preload="auto" on:error=move |_| {
+            <audio node_ref=audio preload="auto"
+                // the keys for music on a keyboard, or a film that starts: the sign and the picture follow
+                on:play=move |_| if let Some(a) = audio.get_untracked().filter(|a| !a.paused() && !ed.playing.get_untracked()) {
+                    ed.t.set(a.current_time() as f32);
+                    ed.playing.set(true);
+                }
+                on:pause=move |_| if audio.get_untracked().is_some_and(|a| a.paused() && !a.ended()) && !reel.with_value(|r| r.held) && ed.playing.get_untracked() {
+                    ed.playing.set(false);
+                }
+                on:error=move |_| {
                 // not when nothing was asked for, or when a new version took its place
                 let Some(src) = audio.get_untracked().and_then(|a| a.get_attribute("src")).filter(|s| !s.is_empty()) else { return };
                 if ed.playing.get_untracked() {

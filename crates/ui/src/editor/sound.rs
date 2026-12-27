@@ -1,5 +1,6 @@
 //! Step 3: voice, music, volumes.
 use super::Ed;
+use crate::app::Listen;
 use crate::channel::Voices;
 use crate::parts::*;
 use leptos::prelude::*;
@@ -61,10 +62,10 @@ pub fn Sound(next: Callback<()>) -> impl IntoView {
             <div class="tunes">
                 {move || pages.cut(list.get()).into_iter().map(|t| {
                     let (a, b) = (t.id.clone(), t.id.clone());
-                    let url = StoredValue::new(format!("/api/music/{}", t.id));
+                    let (url, name) = (format!("/api/music/{}", t.id), t.title.clone());
                     view! {
                         <div class="voice" class:on=move || music.get() == a>
-                            <button class="round" title="Listen" on:click=move |_| { ed.playing.set(false); ed.app.hear(url.get_value()) }>{move || if ed.app.hearing.get() == url.get_value() { "\u{25a0}" } else { "\u{25b6}" }}</button>
+                            <Listen url=url name=name />
                             <button class="pick" aria-pressed={ let t = t.id.clone(); move || (music.get() == t).to_string() } on:click=move |_| ed.meta("music", b.clone())><b>{t.title.clone()}</b><span>{format!("{} \u{00b7} {}", t.tags.join(", "), clock(t.seconds as f32))}</span></button>
                         </div>
                     }

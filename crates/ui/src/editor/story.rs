@@ -217,7 +217,7 @@ fn SentenceBox(i: usize, l: usize) -> impl IntoView {
     let chosen = move || ed.scene.get() == i && matches!(ed.here.get(), Moment::Word(x, _) if x == l);
     view! {
         <div class="sentence" class:now=now class:chosen=chosen class:talks=move || !people.with(Vec::is_empty)>
-            <button class="round" title="Play from here" on:click=move |_| { ed.playing.set(false); ed.t.set(ed.starts(i, l)); request_animation_frame(move || ed.playing.set(true)) }>"\u{25b6}"</button>
+            <button class="round" title=move || if now() { "Pause" } else { "Play from here" } on:click=move |_| if untrack(now) { ed.playing.set(false) } else { ed.play_from(untrack(|| ed.starts(i, l))) }>{move || if now() { "\u{275a}\u{275a}" } else { "\u{25b6}" }}</button>
             {move || { let v = people.get(); (!v.is_empty()).then(|| view! {
                 <select class="who" title="Who says this" aria-label="Who says this" on:change=move |e| { let v = event_target_value(&e); with(&|sc| if let Some(x) = sc.lines.get_mut(l) { x.who = v.clone() }) }>
                     <option value="" selected=move || who.get().is_empty()>"Storyteller"</option>

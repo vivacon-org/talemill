@@ -320,7 +320,11 @@ main:focus, .dialog:focus { outline: none; }
 .desk { display: grid; grid-template-columns: 390px minmax(0, 1fr); gap: 24px; padding: 20px 24px 60px; max-width: 1500px; margin: 0 auto; align-items: start; }
 .desk.widescreen { grid-template-columns: minmax(480px, 1fr) minmax(0, 1fr); }
 .player { position: sticky; top: 84px; }
-.screen { position: relative; border-radius: 18px; overflow: hidden; background: #1c1222; aspect-ratio: 9/16; height: min(calc(100vh - 262px), 690px); margin: 0 auto; cursor: pointer; touch-action: none; user-select: none; }
+.screen { position: relative; border-radius: 18px; overflow: hidden; background: #1c1222; aspect-ratio: 9/16; height: min(calc(100vh - 262px), 690px); margin: 0 auto; cursor: pointer; user-select: none; }
+/* only where things are pulled; elsewhere a finger on it moves the page */
+.screen.edits { touch-action: none; }
+.begin { position: absolute; left: 50%; top: 50%; width: 76px; height: 76px; margin: -38px; padding-left: 6px; border-radius: 50%; display: grid; place-items: center; background: #2a1a33c9; color: #fff; font-size: 30px; pointer-events: none; transition: transform .12s; }
+.screen:hover .begin { transform: scale(1.08); }
 .screen.wide { aspect-ratio: 16/9; height: auto; width: 100%; }
 .screen img, .screen canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .spot { position: absolute; border: 2.5px dashed #fffc; border-radius: 10px; box-shadow: 0 0 0 1.5px #0006; pointer-events: none; }

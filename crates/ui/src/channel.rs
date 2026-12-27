@@ -1,6 +1,6 @@
 //! Settings of a channel; also the form for a new one.
 use crate::api;
-use crate::app::{Page, app, portrait};
+use crate::app::{Listen, Page, app, portrait};
 use crate::parts::*;
 use crate::kinds::{KindCards, kind_of};
 use crate::settings::{absent, put_away, renew};
@@ -199,15 +199,16 @@ pub fn Settings(id: Option<String>) -> impl IntoView {
 #[component]
 pub fn Voices(#[prop(into)] value: Signal<String>, pick: Callback<String>, /** Of the video; empty = English. */ #[prop(optional, into)] language: String) -> impl IntoView {
     let app = app();
+    app.hush_after();
     let voices: Vec<_> = app.boot.with_untracked(|b| b.voices.iter().filter(|v| studio_api::domain::album::speaks(v, &language)).cloned().collect());
     view! {
         <div class="voices">
             {voices.into_iter().map(|v| {
                 let (a, b) = (v.id.clone(), v.id.clone());
-                let url = StoredValue::new(format!("/api/voice/{}?v=2", v.id));
+                let (url, name) = (format!("/api/voice/{}?v=2", v.id), v.title.clone());
                 view! {
                     <div class="voice" class:on=move || value.get() == a>
-                        <button class="round" title="Listen" on:click=move |_| app.hear(url.get_value())>{move || if app.hearing.get() == url.get_value() { "\u{25a0}" } else { "\u{25b6}" }}</button>
+                        <Listen url=url name=name />
                         <button class="pick" aria-pressed={ let v = v.id.clone(); move || (value.get() == v).to_string() } on:click=move |_| pick.run(b.clone())><b>{v.title}</b><span>{v.about}</span></button>
                     </div>
                 }

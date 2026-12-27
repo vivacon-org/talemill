@@ -5,7 +5,7 @@ use super::story::add_scene;
 use super::words::{DRESS, looks, on_stage, picture, say, sign, thing_name};
 use super::{Ed, scene_name};
 use crate::api;
-use crate::app::portrait;
+use crate::app::{Listen, portrait};
 use crate::parts::*;
 use leptos::prelude::*;
 use studio_api::domain::catalog::{self, Named};
@@ -621,16 +621,17 @@ fn SoundDialog(close: Callback<()>) -> impl IntoView {
         change_scene(ed, |sc| if let Some(v) = edit::at_mut(sc, m) { v.push(Cue::Sfx { name: n, args: Args::new() }) });
         close.run(());
     };
+    ed.app.hush_after();
     let sounds = ed.app.boot.with_untracked(|b| b.sounds.clone());
     view! {
         <Dialog title="Which sound?" close=close>
             <div class="voices">
                 {sounds.into_iter().map(|n| {
-                    let (k, url) = (n.clone(), StoredValue::new(format!("/api/effect/{n}")));
+                    let (k, url, name) = (n.clone(), format!("/api/effect/{n}"), catalog::name_of(&n));
                     let quiet = n == "hush";
                     view! {
                         <div class="voice">
-                            <button class="round" title="Listen" class:hidden=quiet on:click=move |_| ed.app.hear(url.get_value())>"\u{25b6}"</button>
+                            {(!quiet).then(|| view! { <Listen url=url name=name /> })}
                             <button class="pick" on:click=move |_| add(k.clone())><b>{if quiet { "Stop the music for a moment".to_string() } else { catalog::name_of(&n) }}</b></button>
                         </div>
                     }

@@ -8,6 +8,7 @@ mod editor;
 mod history;
 mod home;
 mod kinds;
+mod media;
 mod parts;
 mod plan;
 mod plugs;
