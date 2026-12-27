@@ -5,10 +5,18 @@ tokens and give the same answer every time.
 
 ```sh
 ./run.sh test                      # everything: the Rust tests, then the cases
+./run.sh try                       # a second studio with your videos, to try something out by hand
 ./run.sh test sticker              # the Rust tests, then only cases with this word in the name
 ./target/release/studio test looks # only the cases, once the studio is built
 ./target/release/studio test --accept   # take the new pictures as the right ones
 ```
+
+`try` works in this folder, in `.try`: program, assets and models are the real ones, the films and the cache are
+clones, the database is a copy. git keeps only the code, so nothing else would bring back a video that a
+trial deleted. Do not copy the project somewhere else for this: that writes 270 to 500 MB every time.
+
+All tests write up to 2 GB, most of it for programs that are built anew. While you work, test only the crate that you
+change (`cargo test --release -p studio-domain`), and everything once before a merge.
 
 The exit code is 1 when something fails.
 
