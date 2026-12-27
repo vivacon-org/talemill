@@ -5,17 +5,21 @@
 # ./run.sh test        proves the program and the videos, without an AI (docs/TESTING.md)
 # ./run.sh try         opens a second studio at http://127.0.0.1:4177 to try something out: with your
 #                      videos, but nothing in it changes yours; .try/ can be thrown away
+# ./run.sh clean       throws away old builds; nothing has to be built again (the tests do it too)
 # ./run.sh log         shows what the studio does, line by line (the files are in data/logs)
 # ./run.sh <command>   everything else; ./run.sh help lists it
 cd "$(dirname "$0")" || exit 1
 
+# for the pages: rustup knows WebAssembly; the rust of Homebrew does not
+wasm() {
+  (cd crates/ui && PATH="/opt/homebrew/opt/rustup/bin:$HOME/.cargo/bin:$PATH" && "$@")
+}
 pages() {
-  # rustup knows WebAssembly; the rust of Homebrew does not
-  (cd crates/ui && PATH="/opt/homebrew/opt/rustup/bin:$HOME/.cargo/bin:$PATH" trunk build --release "$@")
+  wasm trunk build --release "$@"
 }
 old() {
   [ ! -f crates/ui/dist/index.html ] ||
-    [ -n "$(find crates/ui/src crates/ui/index.html crates/ui/style.css crates/api/src crates/domain/src -newer crates/ui/dist/index.html | head -1)" ]
+    [ -n "$(find crates/ui/src crates/ui/index.html crates/ui/style.css crates/ui/Trunk.toml crates/api/src crates/domain/src -newer crates/ui/dist/index.html | head -1)" ]
 }
 
 # Films, pictures, packs and the cache are cloned: they share their place on the disk with the real ones until one
@@ -35,12 +39,36 @@ try() {
   [ ! -f .try/data/studio.db ] || sqlite3 .try/data/studio.db "delete from job_steps; delete from jobs;" || exit 1
 }
 
+TESTED="-p studio-domain -p studio-onnx -p voice-kokoro -p voice-supertonic -p studio-app -p studio-testkit -p studio-audio -p encoder-ffmpeg -p studio-sim -p studio-art3d -p studio-paint -p painter-sdcpp -p writer-server -p writer-claude -p studio-art -p ledger-sqlite -p studio-web -p studio"
+
+# Cargo keeps every version that it ever built: 13 GB after three days. What the studio, its tests and
+# its pages are made of today stays, so nothing has to be built again.
+tidy() {
+  used=target/used.json
+  cargo build -q --release -p studio --message-format=json > $used &&
+    cargo test -q --release $TESTED --no-run --message-format=json >> $used && only target/release/build
+  [ ! -d crates/ui/target ] || { wasm cargo build -q --release --target wasm32-unknown-unknown --message-format=json > $used &&
+    only crates/ui/target/release/build && only crates/ui/target/wasm32-unknown-unknown/release/build; }
+  rm -f $used target/keep.txt
+}
+# In this folder only the parts stay that Cargo has just named.
+only() {
+  grep -o "$1/[^/\"]*/[^/\"]*" $used > target/keep.txt || return 1
+  # of a finished program it names only the copy outside: inside, the three newest stay
+  ls -d "$1"/*/*/fingerprint/*.json | grep -E '/(bin|example)-[^/]*$' | sed -E 's|/[^/]*(/fingerprint/[^/]*)$|/*\1|' | sort -u |
+    while read -r p; do ls -t $p | head -3; done | sed 's|/fingerprint/.*||' >> target/keep.txt
+  for d in "$1"/*/*/fingerprint; do echo "${d%/fingerprint}"; done | grep -vxF -f target/keep.txt | while read -r d; do rm -rf "$d"; done
+}
+
 case "$1" in
   ui) pages; exit ;;
   try)
     cargo build -q --release -p studio && try && STUDIO_ROOT="$PWD/.try" exec ./target/release/studio serve --listen 127.0.0.1:4177 ;;
   log) exec tail -n 60 -F "data/logs/$(ls data/logs 2>/dev/null | tail -1)" ;;
-  test) cargo test -q --release -p studio-domain -p studio-onnx -p voice-kokoro -p voice-supertonic -p studio-app -p studio-testkit -p studio-audio -p encoder-ffmpeg -p studio-sim -p studio-art3d -p studio-paint -p painter-sdcpp -p writer-server -p writer-claude -p studio-art -p ledger-sqlite -p studio-web -p studio || exit 1 ;;
+  test) cargo test -q --release $TESTED || exit 1; tidy ;;
+  clean)
+    rm -rf target/debug crates/ui/target/debug crates/ui/target/wasm32-unknown-unknown/debug
+    tidy && du -sh target crates/ui/target; exit ;;
   "") set -- serve --open ;;
 esac
 if [ "$1" = serve ] && old; then pages || exit 1; fi

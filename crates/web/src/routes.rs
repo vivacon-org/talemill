@@ -8,6 +8,7 @@ use anyhow::{Context, bail, ensure};
 use axum::body::Bytes;
 use axum::extract::{DefaultBodyLimit, Path, Query, Request, State};
 use axum::http::{HeaderValue, StatusCode, header};
+use axum::middleware::Next;
 use axum::response::{Html, IntoResponse, Redirect, Response};
 use axum::routing::{delete, get, post, put};
 use axum::{Extension, Json, Router, middleware};
@@ -149,7 +150,8 @@ pub fn router(s: Srv) -> Router {
         .nest_service("/fonts", ServeDir::new(s.studio.root.join("assets/fonts")))
         .route("/", get(index))
         .route("/index.html", get(index))
-        .fallback_service(ServeDir::new(ui).fallback(get(index).with_state(s.clone())))
+        .fallback_service(ServeDir::new(ui).precompressed_gzip().fallback(get(index).with_state(s.clone())))
+        .layer(middleware::from_fn(lasting))
         .layer(middleware::from_fn_with_state(s.clone(), history::remember))
         .layer(middleware::from_fn_with_state(s.clone(), guard::guard))
         .layer(middleware::from_fn_with_state(s.clone(), trail))
@@ -157,6 +159,27 @@ pub fn router(s: Srv) -> Router {
         .layer(header(header::REFERRER_POLICY, "same-origin"))
         .layer(header(header::X_FRAME_OPTIONS, "DENY"))
         .with_state(s)
+}
+
+/// "/studio-ui-43e5f016863fbbfb_bg.wasm": trunk puts a number into the name that comes from what is in
+/// the file, so a file with this name never changes.
+fn is_numbered(path: &str) -> bool {
+    let name = path.trim_start_matches('/');
+    let number = name.split(['-', '_', '.']).any(|p| p.len() == 16 && p.bytes().all(|b| b.is_ascii_hexdigit()));
+    number && !name.contains('/')
+}
+
+/// The browser keeps such a file for good and never asks for it again. A new version has a new name,
+/// and the page that names it is always asked for.
+async fn lasting(req: Request, next: Next) -> Response {
+    let numbered = is_numbered(req.uri().path());
+    let mut r = next.run(req).await;
+    // a name that is gone gets the page, which has its own rule
+    if numbered && r.status().is_success() && !r.headers().contains_key(header::CACHE_CONTROL) {
+        r.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static("public, max-age=31536000, immutable"));
+        r.headers_mut().insert(header::VARY, HeaderValue::from_static("accept-encoding"));
+    }
+    r
 }
 
 /// The page. Its one inline script gets a fresh number that no other script knows.
@@ -1006,6 +1029,35 @@ async fn delete_for_good(State(s): State<Srv>, Path((what, id)): Path<(What, Str
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn the_browser_keeps_only_what_never_changes() {
+        assert!(is_numbered("/studio-ui-43e5f016863fbbfb_bg.wasm") && is_numbered("/style-d4df022710047bdd.css"));
+        assert!(!is_numbered("/icon.svg") && !is_numbered("/") && !is_numbered("/api/photos/own-43e5f016863fbbfb.png"));
+        let dir = std::env::temp_dir().join(format!("studio-pages-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        for f in ["style-d4df022710047bdd.css", "icon.svg"] {
+            std::fs::write(dir.join(f), "large").unwrap();
+        }
+        std::fs::write(dir.join("style-d4df022710047bdd.css.gz"), "small").unwrap();
+        let page = async || ([(header::CACHE_CONTROL, "no-cache")], "the page").into_response();
+        let app: Router = Router::new().fallback_service(ServeDir::new(&dir).precompressed_gzip().fallback(get(page))).layer(middleware::from_fn(lasting));
+        let ask = async |path: &str, packed: bool| {
+            let q = Request::builder().uri(path).header(header::ACCEPT_ENCODING, if packed { "gzip, br" } else { "identity" });
+            let r = app.clone().oneshot(q.body(axum::body::Body::empty()).unwrap()).await.unwrap();
+            let head = |h| r.headers().get(h).map(|v| v.to_str().unwrap().to_string()).unwrap_or_default();
+            let (keep, packed, kind) = (head(header::CACHE_CONTROL), head(header::CONTENT_ENCODING), head(header::CONTENT_TYPE));
+            (keep, packed, kind, String::from_utf8(axum::body::to_bytes(r.into_body(), 100).await.unwrap().into()).unwrap())
+        };
+        let forever = "public, max-age=31536000, immutable";
+        let is = |k: &str, p: &str, t: &str, b: &str| (k.to_string(), p.to_string(), t.to_string(), b.to_string());
+        assert_eq!(ask("/style-d4df022710047bdd.css", true).await, is(forever, "gzip", "text/css", "small"));
+        assert_eq!(ask("/style-d4df022710047bdd.css", false).await, is(forever, "", "text/css", "large"));
+        assert_eq!(ask("/icon.svg", true).await, is("", "", "image/svg+xml", "large"));
+        // an old page asks for a file that is gone: that answer must never be kept
+        assert_eq!(ask("/style-0000022710047bdd.css", true).await.0, "no-cache");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 
     #[tokio::test]
     async fn a_film_comes_from_here_or_from_far_away() {

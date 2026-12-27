@@ -15,7 +15,8 @@ tokens and give the same answer every time.
 clones, the database is a copy. git keeps only the code, so nothing else would bring back a video that a
 trial deleted. Do not copy the project somewhere else for this: that writes 270 to 500 MB every time.
 
-All tests write up to 2 GB, most of it for programs that are built anew. While you work, test only the crate that you
+All tests write up to 2 GB, most of it for programs that are built anew; at the end `./run.sh test` throws the
+builds away that nothing uses any more, like `./run.sh clean`. While you work, test only the crate that you
 change (`cargo test --release -p studio-domain`), and everything once before a merge.
 
 The exit code is 1 when something fails.

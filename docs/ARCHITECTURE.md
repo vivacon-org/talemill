@@ -32,7 +32,7 @@ the browser, so the editor changes a script with the same code that reads it.
 | `api` | what browser and server tell each other |
 | `web` | axum server: `guard` (who may ask), `history` (who did what), `trail` (what was asked, for the log), `quiet` (sends the helpers to rest), `routes`, `jobs/` (two hands: one writes, one draws, so a new idea does not wait for a long video; `queue`, `desk` = what the page sees, `order` and `chapters` = writing, `make` = drawing), `shelf` (worked-out storyboards), `pictures` |
 | `cli` | `args` (what can be typed), `commands/` (one function each), `settings` (studio.toml), `plugins` (builds the studio), `hub` (exchanges plug-ins while it runs), `catalog` (describes and tests them), `logbook` (the log) |
-| `ui` | Leptos pages; own workspace, because it is built for WebAssembly by `trunk` |
+| `ui` | Leptos pages; own workspace, because it is built for WebAssembly by `trunk`. Every file has a number in its name that comes from what is in it, so the browser may keep it for good (`lasting` in `web/routes.rs`); beside it lies a small copy, `.gz`, for phones and servers |
 | `plugins/*` | the ports: `Voice`, `Listener`, `Writer`, `FactSource`, `PictureSource`, `Library` and `Ledger` (the [database](DATABASE.md): channels, topics, scripts and choices; jobs, posts and numbers), both in `ledger-sqlite`; `Files` ([films and pictures](FILES.md)) in `files-folder`; `Painter` ([painted pictures](PAINTED.md)) in `painter-sdcpp`; FFmpeg does three small ones: `Encoder` (films), `ImageFiles` (pictures), `Meter` (measures a film). Music has two: `SoundMixer` and `SoundLibrary` |
 | `testkit` | stand-ins for all plug-ins and the checks behind `studio test` ([testing](TESTING.md)) |
 

@@ -240,6 +240,7 @@ letters, too long to read. It cannot judge whether a joke works in Hindi.
 | `output/<channel>/<video>/` | finished files; can be made again |
 | `output/.trash/` | the films of videos in the trash. Delete them yourself |
 | `.cache/` | can be deleted at any time |
+| `target/`, `crates/ui/target/` | what Cargo built, about 3 GB. Cargo never throws old versions away: `./run.sh clean` does, and nothing has to be built again |
 
 A finished folder holds `*-tall.mp4` (1080x1920) or, for a long video, `*-wide.mp4` (1920x1080), and its
 thumbnail. Everything that is text is in the database or made from the script

@@ -4,3 +4,9 @@ dist = "dist"
 release = true
 create_nonce = true
 filehash = true
+
+# a small copy beside every large file; the server hands it out, so that a phone loads 1 MB and not 2.6
+[[hooks]]
+stage = "post_build"
+command = "sh"
+command_arguments = ["-c", "gzip -9 -n -k \"$TRUNK_STAGING_DIR\"/*.wasm \"$TRUNK_STAGING_DIR\"/*.js \"$TRUNK_STAGING_DIR\"/*.css"]
