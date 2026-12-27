@@ -80,7 +80,7 @@ const BOOKS: [(&str, &str); 18] = [
     ("pi", include_str!("../../../packs/experiments/story-pi.toml")),
     ("tower", include_str!("../../../packs/experiments/story-tower.toml")),
 ];
-static LIBRARY: LazyLock<BTreeMap<&'static str, Book>> = LazyLock::new(|| BOOKS.iter().map(|(id, t)| (*id, toml::from_str(t).unwrap_or_else(|e| { eprintln!("story-{id}.toml: {e}"); Book::default() }))).collect());
+static LIBRARY: LazyLock<BTreeMap<&'static str, Book>> = LazyLock::new(|| BOOKS.iter().map(|(id, t)| (*id, toml::from_str(t).unwrap_or_else(|e| { log::warn!("story-{id}.toml: {e}"); Book::default() }))).collect());
 
 /// Mistakes in the books that a reader can see without running them; for the tests.
 pub fn mistakes() -> Vec<String> {

@@ -442,10 +442,22 @@ fn Work(job: Job) -> impl IntoView {
             <div class="paper">
                 <h3>{if failed { view! { {job.title.clone()} }.into_any() } else { view! { <a href=page>{job.title.clone()}</a> }.into_any() }}</h3>
                 <Steps job=job.clone() />
-                <button class="quiet" on:click=move |_| stop(app, id)>{if failed { "Remove this note" } else { "Stop" }}</button>
+                <div class="row">
+                    {failed.then(|| view! { <button class="second" title="What is finished already is kept" on:click=move |_| again(app, id)>"Try again"</button> })}
+                    <button class="quiet" on:click=move |_| stop(app, id)>{if failed { "Remove this note" } else { "Stop" }}</button>
+                </div>
             </div>
         </article>
     }
+}
+
+/// Does a job that failed once more; it goes on after what is finished.
+fn again(app: App, id: u64) {
+    spawn_local(async move {
+        if let Err(e) = api::post::<Job>(&format!("/api/jobs/{id}/again"), &()).await {
+            app.oops(e);
+        }
+    });
 }
 
 pub fn stop(app: App, id: u64) {

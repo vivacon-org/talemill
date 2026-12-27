@@ -36,6 +36,7 @@ fn words(method: &Method, path: &str) -> Option<(&'static str, String, String)> 
         ["settings", _, "fetch"] => Some(("fetched a model", String::new(), of(1))),
         ["settings", _, _] if put => Some(("changed a setting", String::new(), format!("{}, {}", of(1), of(2)))),
         ["jobs", _] if delete => Some(("took a job off the list", String::new(), of(1))),
+        ["jobs", _, "again"] => Some(("tried again", String::new(), of(1))),
         ["orders"] => Some(("ordered a video", String::new(), String::new())),
         ["channels"] if put => Some(("saved the channel", String::new(), String::new())),
         ["channels", _, "topics"] if post => Some(("looked for topics", of(1), String::new())),
@@ -80,7 +81,7 @@ pub async fn remember(State(s): State<Arc<Server>>, req: Request, next: Next) ->
     if let Some((what, channel, thing)) = known.filter(|_| r.status().is_success() && !told.nothing) {
         let or = |a: String, b: String| if a.is_empty() { b } else { a };
         let d = Deed { who, what: or(told.what.into(), what.into()), channel: or(told.channel, channel), thing: or(told.thing, thing), ..Default::default() };
-        let _ = tokio::task::spawn_blocking(move || if let Err(e) = s.studio.library.remember(&d) { eprintln!("{e:#}") }).await;
+        let _ = tokio::task::spawn_blocking(move || if let Err(e) = s.studio.library.remember(&d) { log::warn!("{e:#}") }).await;
     }
     r
 }

@@ -73,7 +73,7 @@ pub fn studio(root: &Path) -> Result<Studio> {
     let db = database(root, &c)?;
     // a copy that cannot be made is no reason to stay closed
     if let Err(e) = db.copy_of_today(&root.join("data/backups")) {
-        eprintln!("No copy of the database today: {e:#}");
+        log::warn!("No copy of the database today: {e:#}");
     }
     let c = settings::chosen(root, db.as_ref())?;
     let files = files(root, &c)?;

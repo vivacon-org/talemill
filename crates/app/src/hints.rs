@@ -1,7 +1,7 @@
 //! Who acts in a sentence, how, what appears, and how it sounds: ideas of the writer for the staging.
 use crate::Studio;
-use crate::wording::strip_stars;
-use anyhow::{Context, Result, ensure};
+use crate::wording::{strip_stars, unusable};
+use anyhow::{Context, Result, bail};
 use studio_domain::acting::{MOODS, Thought};
 use studio_domain::catalog::{FACES, Named, POSES};
 use studio_domain::script::Script;
@@ -58,6 +58,7 @@ impl Studio {
         let mut out: Vec<Thought> = s.scenes.iter().flat_map(|x| &x.lines).map(|l| Thought { text: l.caption_text(), ..Default::default() }).filter(|t| !t.text.trim().is_empty()).collect();
         let ask = format!("You direct the voice of a storyteller. For every sentence write one line in exactly this form, and nothing else:\nnumber | mood | word\n\n{}{LISTEN}\n", moods());
         let all = out.len();
+        let mut said = String::new();
         for part in out.chunks_mut(60) {
             let list: Vec<String> = part.iter().enumerate().map(|(i, t)| format!("{}. {}", i + 1, t.text)).collect();
             let answer = writer.write("You are a voice director. You read the whole story before you decide.", &format!("{ask}THE STORY: {}\n{}", s.get("title"), list.join("\n")))?;
@@ -69,8 +70,12 @@ impl Studio {
                     t.word = more.first().map(|w| w.to_string()).unwrap_or_default();
                 }
             }
+            said += &answer;
         }
-        ensure!(out.iter().filter(|t| studio_domain::acting::is_mood(&t.mood)).count() * 2 >= all, "the writer did not follow the form; try again");
+        if out.iter().filter(|t| studio_domain::acting::is_mood(&t.mood)).count() * 2 < all {
+            unusable("the moods of the voice", &said);
+            bail!("the writer did not follow the form; try again");
+        }
         Ok(out)
     }
 }

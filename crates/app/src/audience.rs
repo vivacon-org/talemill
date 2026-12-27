@@ -1,4 +1,5 @@
 //! Who follows the writing of a story, and can stop it.
+use studio_domain::plan::Ready;
 use studio_domain::script::Script;
 
 pub trait Audience {
@@ -12,6 +13,8 @@ pub trait Audience {
     fn scenes(&self, _text: &str) {}
     /// A part of a long video whose words are final.
     fn part(&self, _script: &Script) {}
+    /// This chapter is a video of its own now. Whoever remembers it does not have to write it again.
+    fn kept(&self, _chapter: Ready) {}
 }
 
 /// Somebody who only wants to know what is going on.

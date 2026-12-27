@@ -29,7 +29,7 @@ impl Studio {
 
     /// What is in the archive. When nobody can tell, everything is shown.
     pub fn archive(&self) -> Archive {
-        let all = |what| self.away(what).unwrap_or_else(|e| { eprintln!("{e:#}"); BTreeMap::new() });
+        let all = |what| self.away(what).unwrap_or_else(|e| { log::warn!("{e:#}"); BTreeMap::new() });
         Archive { channels: all(What::Channels), styles: all(What::Styles) }
     }
 
@@ -54,7 +54,7 @@ impl Studio {
         let (away, channels) = (self.archive(), self.channels());
         let since = |id: &str| away.of(what).get(id).cloned().unwrap_or_default();
         if what == What::Channels {
-            let all = self.files.list(files::FILMS).unwrap_or_else(|e| { eprintln!("{e:#}"); vec![] });
+            let all = self.files.list(files::FILMS).unwrap_or_else(|e| { log::warn!("{e:#}"); vec![] });
             let size = |id: &str| all.iter().filter(|f| f.name.split('/').nth(1) == Some(id)).map(|f| f.bytes).sum();
             let item = |c: Channel| Item {
                 since: since(&c.id),

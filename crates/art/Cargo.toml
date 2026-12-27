@@ -8,6 +8,7 @@ publish.workspace = true
 studio-domain.workspace = true
 studio-sim = { path = "../sim" }
 anyhow.workspace = true
+log.workspace = true
 serde_json.workspace = true
 skia-safe = { version = "0.159", default-features = false, features = ["binary-cache", "embed-icudtl", "pdf"] }
 usvg = { version = "0.51", default-features = false }

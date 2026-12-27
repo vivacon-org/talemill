@@ -53,7 +53,7 @@ impl Studio {
     }
     /// One for each way of telling, in the order of the ways.
     pub fn channels(&self) -> Vec<Channel> {
-        let mut v = self.library.channels().unwrap_or_else(|e| { eprintln!("{e:#}"); vec![] });
+        let mut v = self.library.channels().unwrap_or_else(|e| { log::warn!("{e:#}"); vec![] });
         v.sort_by_key(|c| (WAYS.iter().position(|w| *w == c.kind).unwrap_or(WAYS.len()), c.name.to_lowercase()));
         v.into_iter().map(|c| self.dressed(c)).collect()
     }
@@ -109,7 +109,7 @@ impl Studio {
     }
     /// The same with their scripts, as far as they can be read.
     pub fn scripts(&self, channel: &str) -> Vec<(String, Script)> {
-        let all = self.library.videos(channel).unwrap_or_else(|e| { eprintln!("{e:#}"); vec![] });
+        let all = self.library.videos(channel).unwrap_or_else(|e| { log::warn!("{e:#}"); vec![] });
         all.into_iter().filter_map(|w| Some((w.slug, script::parse(&w.script).ok()?))).collect()
     }
     pub fn has_video(&self, channel: &str, slug: &str) -> Result<bool> {
@@ -171,7 +171,7 @@ impl Studio {
     }
     /// The looks that somebody made on the page.
     fn own_styles(&self) -> Vec<Style> {
-        let all = self.library.records(records::STYLES).unwrap_or_else(|e| { eprintln!("{e:#}"); vec![] });
+        let all = self.library.records(records::STYLES).unwrap_or_else(|e| { log::warn!("{e:#}"); vec![] });
         all.into_iter().filter_map(|(id, text)| Some(Style { id, ..serde_json::from_str(&text).ok()? })).collect()
     }
     fn has_style(&self, id: &str) -> bool {
@@ -180,7 +180,7 @@ impl Studio {
     /// All styles; the ones that come with the studio first.
     pub fn styles(&self) -> Vec<Style> {
         let files = std::fs::read_dir(self.root.join("packs/styles")).into_iter().flatten().flatten().map(|f| f.path());
-        let mut v: Vec<Style> = files.filter(|f| f.extension().is_some_and(|e| e == "toml")).filter_map(|f| read_style(&f).map_err(|e| eprintln!("{e:#}")).ok()).collect();
+        let mut v: Vec<Style> = files.filter(|f| f.extension().is_some_and(|e| e == "toml")).filter_map(|f| read_style(&f).map_err(|e| log::warn!("{e:#}")).ok()).collect();
         v.extend(self.own_styles());
         const ORDER: [&str; 20] = [
             "painted-anime", "painted-comic",

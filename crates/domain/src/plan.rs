@@ -42,6 +42,18 @@ pub struct Wish {
     pub points: Vec<String>,
 }
 
+/// A chapter of a long video that is written: whoever begins again goes on after it.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Ready {
+    /// Its name in the channel.
+    pub slug: String,
+    /// What it was to be about.
+    pub topic: String,
+    /// The line with the people who are in all chapters.
+    pub who: String,
+}
+
 const SURPRISE: &[&str] = &[
     "first", "only", "never", "largest", "smallest", "biggest", "fastest", "oldest", "longest", "highest", "secret", "secretly", "accidentally", "accident", "stolen", "stole", "banned", "failed", "refused", "mistake", "wrong", "strange", "unusual", "surprise", "famous", "died", "killed", "lost", "found", "discovered", "invented", "world", "million", "billion",
     "instead", "despite", "although", "however", "because", "myth", "legend", "rumor", "record", "won", "paid", "sold", "bought", "sued", "court", "exploded", "escaped", "hidden", "buried", "destroyed", "survived", "twice", "nobody", "impossible",

@@ -6,7 +6,7 @@ pub use studio_domain::archive::{Archive, Item, What};
 use studio_domain::channel::Channel;
 use studio_domain::earning::Note;
 use studio_domain::kind::Kind;
-use studio_domain::plan::Wish;
+use studio_domain::plan::{Ready, Wish};
 use studio_domain::ports::{Choice, Picture};
 pub use studio_domain::ledger::{Job, Mark, NewPost, Numbers, Post, Step};
 pub use studio_domain::library::{Deed, Past, State, Topic};
@@ -128,6 +128,8 @@ pub struct Order {
     pub fun: bool,
     /// Set by the server: code tells it, no writer is needed.
     pub computed: bool,
+    /// Set by the server: the chapters that are written already.
+    pub ready: Vec<Ready>,
 }
 
 impl Order {

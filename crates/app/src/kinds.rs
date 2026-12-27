@@ -25,7 +25,7 @@ impl Studio {
     /// All kinds of video, the ones that come with the studio first.
     pub fn kinds(&self) -> Vec<Kind> {
         let files = std::fs::read_dir(self.root.join("packs/kinds")).into_iter().flatten().flatten().map(|f| f.path());
-        let mut v: Vec<Kind> = files.filter(|f| f.extension().is_some_and(|e| e == "toml")).filter_map(|f| read(&f).map_err(|e| eprintln!("{e:#}")).ok()).collect();
+        let mut v: Vec<Kind> = files.filter(|f| f.extension().is_some_and(|e| e == "toml")).filter_map(|f| read(&f).map_err(|e| log::warn!("{e:#}")).ok()).collect();
         v.sort_by_key(|k| (WAYS.iter().position(|o| *o == k.id).unwrap_or(WAYS.len()), k.name.to_lowercase()));
         v
     }
@@ -77,7 +77,7 @@ impl Studio {
         Ok(file)
     }
     fn picture_notes(&self) -> BTreeMap<String, Picture> {
-        let all = self.library.records(records::PICTURES).unwrap_or_else(|e| { eprintln!("{e:#}"); vec![] });
+        let all = self.library.records(records::PICTURES).unwrap_or_else(|e| { log::warn!("{e:#}"); vec![] });
         all.into_iter().filter_map(|(file, text)| Some((file, serde_json::from_str(&text).ok()?))).collect()
     }
     pub fn picture_note(&self, file: &str) -> Option<Picture> {
@@ -100,7 +100,7 @@ impl Studio {
             let short = words.iter().filter(|w| years(w).is_empty() && w.chars().filter(|c| c.is_alphabetic()).count() > 2 && !w.contains('.')).count() < 2;
             let tries = if sure { vec![words.len()] } else { vec![words.len(), words.len().div_ceil(2).max(2)] };
             for n in tries.into_iter().filter(|_| !(sure && short)) {
-                let hits = self.find_pictures(&words[..n.min(words.len())].join(" ")).map_err(|e| eprintln!("{w}: {e:#}")).unwrap_or_default();
+                let hits = self.find_pictures(&words[..n.min(words.len())].join(" ")).map_err(|e| log::warn!("{w}: {e:#}")).unwrap_or_default();
                 // a picture of 1900 must not stand for 1889
                 // every word of the search is in the title: not only the family has the same name
                 let named = |p: &Picture| crate::wording::about(w, &p.title) >= 0.99 || crate::wording::about(&words.iter().filter(|w| years(w).is_empty()).copied().collect::<Vec<_>>().join(" "), &p.title) >= 0.99;
@@ -113,7 +113,7 @@ impl Studio {
                 }
             }
             out.push(found.and_then(|p| {
-                let file = self.take_picture(&p).map_err(|e| eprintln!("{e:#}")).ok()?;
+                let file = self.take_picture(&p).map_err(|e| log::warn!("{e:#}")).ok()?;
                 used.push(p.id.clone());
                 Some(Shown { file, credit: credit(&p) })
             }));
@@ -130,7 +130,7 @@ impl Studio {
 
     /// All pictures that are kept, the newest first.
     pub fn kept_pictures(&self) -> Vec<(String, Picture)> {
-        let all = self.files.list(files::PICTURES).unwrap_or_else(|e| { eprintln!("{e:#}"); vec![] });
+        let all = self.files.list(files::PICTURES).unwrap_or_else(|e| { log::warn!("{e:#}"); vec![] });
         let mut v: Vec<(u64, String)> = all.into_iter().filter_map(|f| Some((f.changed, f.name.rsplit_once('/')?.1.to_string()))).filter(|f| f.1.ends_with(".jpg") || f.1.ends_with(".png")).collect();
         v.sort_by(|a, b| b.cmp(a));
         let mut about = self.picture_notes();

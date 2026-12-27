@@ -3,7 +3,7 @@
 //! last words are; code cuts the scenes (domain/teaser.rs). Without a writer it still works.
 use crate::draft::voice;
 use crate::editor::lines;
-use crate::wording::clip;
+use crate::wording::{clip, unusable};
 use crate::Studio;
 use anyhow::{Result, ensure};
 use studio_domain::hook::{Pitch, ask_title};
@@ -67,7 +67,7 @@ impl Studio {
             match w.write_live(voice(&kind), &question(long, parts, open), &|_| say("")) {
                 Ok(answer) => read(&answer, parts, open, &mut c),
                 Err(e) if format!("{e:#}").ends_with("stopped") => return Err(e),
-                Err(e) => eprintln!("the teaser is cut by the rules: {e:#}"),
+                Err(e) => log::warn!("the teaser is cut by the rules: {e:#}"),
             }
         }
         if !c.pitch.fits() || !c.pitch.urgent() {
@@ -127,7 +127,7 @@ fn read(answer: &str, parts: &[Script], open: &[usize], c: &mut Choice) {
     // a sentence without a star: the nearest one of the same chapter that has one
     let near = |(i, l, _): (usize, usize, bool)| all.iter().filter(|x| x.0 == i && x.2).min_by_key(|x| x.1.abs_diff(l)).map(|x| (i, x.1));
     // the other lines belong to the chapter that was chosen, so without one they are worth nothing
-    let Some(at) = wanted.and_then(near) else { return };
+    let Some(at) = wanted.and_then(near) else { return unusable("the teaser", answer) };
     (c.chapter, c.stop) = at;
     let story = parts[c.chapter].narration();
     let words = |t: &str| t.split_whitespace().count();

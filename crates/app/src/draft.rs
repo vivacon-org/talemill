@@ -3,7 +3,7 @@
 use crate::audience::Audience;
 use crate::faults::{self, Fault};
 use crate::research::Facts;
-use crate::wording::{about, clip, once_said, tidy};
+use crate::wording::{about, clip, once_said, tidy, unusable};
 use crate::editor::Place;
 use crate::{Studio, claims, editor, lessons};
 use anyhow::{Context, Result, bail, ensure};
@@ -289,7 +289,10 @@ impl<'a> Desk<'a> {
 
     /// With the sources in the header.
     fn finished(&self, text: &str) -> Result<String> {
-        let Some((head, body)) = text.split_once("\n---") else { bail!("the writer did not follow the format; try again") };
+        let Some((head, body)) = text.split_once("\n---") else {
+            unusable("the story", text);
+            bail!("the writer did not follow the format; try again")
+        };
         let own = Some(self.brief.kind.own()).filter(|o| !o.is_empty()).map_or(String::new(), |o| format!("own: {o}\n"));
         let sources: String = self.brief.facts.used(body).into_iter().map(|(title, url, _)| format!("source: {title} {url}\n")).collect();
         Ok(format!("{}\n{own}{sources}---{body}\n", head.trim()))

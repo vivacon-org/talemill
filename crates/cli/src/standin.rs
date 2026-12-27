@@ -32,7 +32,7 @@ impl StandIn {
     fn both(&self, seen: &dyn Fn(&str) -> bool, ask: &dyn Fn(&dyn Writer) -> Result<String>) -> Result<String> {
         match ask(self.first.as_ref()) {
             Err(e) if !format!("{e:#}").ends_with("stopped") => {
-                eprintln!("{e:#} The stand-in {} goes on.", self.second.name());
+                log::warn!("{e:#} The stand-in {} goes on.", self.second.name());
                 anyhow::ensure!(seen(&format!("({e:#} The stand-in {} goes on.)", self.second.name())), "stopped");
                 // both failed: the first reason is the one to do something about
                 ask(self.second.as_ref()).map_err(|second| if format!("{second:#}").ends_with("stopped") { second } else { e.context(format!("The stand-in writer could not help either ({second:#}). The writer says")) })

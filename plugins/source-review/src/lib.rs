@@ -107,7 +107,7 @@ impl<S> WithReview<S> {
             std::fs::write(&self.keep, serde_json::to_string(&new)?)?;
             Ok(new)
         };
-        *list = kept().filter(|_| young).or_else(|| asked().map_err(|e| eprintln!("{e:#}")).ok()).or_else(kept).unwrap_or_default();
+        *list = kept().filter(|_| young).or_else(|| asked().map_err(|e| log::warn!("{e:#}")).ok()).or_else(kept).unwrap_or_default();
         list.clone()
     }
 

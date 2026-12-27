@@ -29,7 +29,7 @@ pub fn work(s: &Server, hand: Hand) {
             Ok(Ok(_)) => desk.over(String::new()),
             Ok(Err(e)) if format!("{e:#}").ends_with(STOPPED) => desk.over(STOPPED.into()),
             Ok(Err(e)) => desk.over(format!("{e:#}")),
-            Err(_) => desk.over("something in the studio broke; the terminal shows what".into()),
+            Err(_) => desk.over(crate::BROKE.into()),
         }
     }
 }
@@ -40,7 +40,7 @@ fn one(s: &Server, d: &Desk, job: &Taken) -> Result<Next> {
         s.studio.open_video(channel, slug)
     };
     match &job.work {
-        Work::Order(o) if o.is_long() => return chapters::write(s, d, o, job.again),
+        Work::Order(o) if o.is_long() => return chapters::write(s, d, o),
         Work::Order(o) => return order::write(s, d, o),
         Work::Teaser { channel, slug, long } => return teaser::write(s, d, channel, slug, long),
         Work::Make { formats, .. } => make::films(s, d, &episode()?, formats)?,
@@ -59,7 +59,7 @@ fn hand_over(s: &Server, d: &Desk, job: &Taken, next: Next) {
         && let Err(e) = teaser::with_the_film(s, channel, job.work.whose().1)
     {
         // the long video is made anyway, and its page has a button for a teaser
-        eprintln!("no teaser: {e:#}");
+        log::warn!("no teaser: {e:#}");
     }
     s.jobs.go_on(d.id, film(job.work.whose().1, next.formats));
     for (slug, title) in &next.shorts {

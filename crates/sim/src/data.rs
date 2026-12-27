@@ -97,7 +97,7 @@ const FILES: [&str; 4] = [
 
 /// All data. A mistake in a file is found by the tests, never by a user.
 pub static DATA: LazyLock<Data> = LazyLock::new(|| {
-    let read = |i: usize| toml::from_str::<Data>(FILES[i]).unwrap_or_else(|e| { eprintln!("packs/experiments: {e}"); Data::default() });
+    let read = |i: usize| toml::from_str::<Data>(FILES[i]).unwrap_or_else(|e| { log::warn!("packs/experiments: {e}"); Data::default() });
     let compare = read(3);
     let mut worlds = read(0).world;
     // not every article names it; it follows from the pull and the size

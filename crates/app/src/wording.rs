@@ -82,6 +82,12 @@ pub(crate) fn tidy(t: &str) -> String {
     }
 }
 
+/// An answer that nobody can use goes into the log, all of it: only there can somebody see later what
+/// was wrong with it.
+pub(crate) fn unusable(what: &str, answer: &str) {
+    log::warn!("{what}: this answer of the writer cannot be used:\n{}", if answer.trim().is_empty() { "(nothing)" } else { clip(answer, 8000) });
+}
+
 pub(crate) fn clip(t: &str, n: usize) -> &str {
     if t.len() <= n {
         return t;

@@ -30,8 +30,8 @@ the browser, so the editor changes a script with the same code that reads it.
 | `net` | the way to the internet for all plug-ins that ask a website: IPv4 first |
 | `audio` | makes all sound effects, cleans the voice, ducks the music, hits -14 LUFS |
 | `api` | what browser and server tell each other |
-| `web` | axum server: `guard` (who may ask), `history` (who did what), `routes`, `jobs/` (two hands: one writes, one draws, so a new idea does not wait for a long video; `queue`, `desk` = what the page sees, `order` and `chapters` = writing, `make` = drawing), `shelf` (worked-out storyboards), `pictures` |
-| `cli` | `args` (what can be typed), `commands/` (one function each), `settings` (studio.toml), `plugins` (builds the studio), `hub` (exchanges plug-ins while it runs), `catalog` (describes and tests them) |
+| `web` | axum server: `guard` (who may ask), `history` (who did what), `trail` (what was asked, for the log), `routes`, `jobs/` (two hands: one writes, one draws, so a new idea does not wait for a long video; `queue`, `desk` = what the page sees, `order` and `chapters` = writing, `make` = drawing), `shelf` (worked-out storyboards), `pictures` |
+| `cli` | `args` (what can be typed), `commands/` (one function each), `settings` (studio.toml), `plugins` (builds the studio), `hub` (exchanges plug-ins while it runs), `catalog` (describes and tests them), `logbook` (the log) |
 | `ui` | Leptos pages; own workspace, because it is built for WebAssembly by `trunk` |
 | `plugins/*` | the ports: `Voice`, `Listener`, `Writer`, `FactSource`, `PictureSource`, `Library` and `Ledger` (the [database](DATABASE.md): channels, topics, scripts and choices; jobs, posts and numbers), both in `ledger-sqlite`; `Files` ([films and pictures](FILES.md)) in `files-folder`; `Painter` ([painted pictures](PAINTED.md)) in `painter-sdcpp`; FFmpeg does three small ones: `Encoder` (films), `ImageFiles` (pictures), `Meter` (measures a film). Music has two: `SoundMixer` and `SoundLibrary` |
 | `testkit` | stand-ins for all plug-ins and the checks behind `studio test` ([testing](TESTING.md)) |
@@ -191,6 +191,20 @@ Without a password it listens only to this computer and only under its own name 
 DNS rebinding). Changes need a header that other web pages cannot send. With
 `--listen` for other computers, `STUDIO_PASSWORD` is required. Jobs go on after a restart
 ([database](DATABASE.md)).
+
+## The log
+
+Everything uses the crate `log`: `log::info!` for what happens, `log::warn!` for what went wrong while the
+work goes on, `log::error!` for a job that failed. `logbook` in `cli` writes it to `data/logs` and, while the
+studio is open, to the terminal. From libraries only errors are kept. Rules:
+
+- An answer that cannot be used goes through `wording::unusable`, which writes all of it down.
+- Never log what the page sent, only the address: it can be a key. `writer-server` hides its key in errors.
+- A job has its number in every line (`job 13: ...`), so `grep "job 13"` tells its whole story.
+
+A job that failed can be done again. An order remembers its finished chapters (`Order.ready`, written by
+`Jobs::ready`), and a long video never fails because of the sentences between them: a bad answer is asked
+for once more, and then the studio writes simple ones (`long.rs`, `framed` and `simple_frame`).
 
 ## The storyboard
 

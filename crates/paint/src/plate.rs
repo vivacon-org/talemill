@@ -305,7 +305,7 @@ impl Album {
     }
 
     fn load(&self, folder: &str, file: &str) -> Option<Arc<Plate>> {
-        let read = |f: &str| self.files.read(&format!("{folder}/{f}")).unwrap_or_else(|e| { eprintln!("{e:#}"); None });
+        let read = |f: &str| self.files.read(&format!("{folder}/{f}")).unwrap_or_else(|e| { log::warn!("{e:#}"); None });
         let picture = read(file)?;
         Plate::new(&picture, read(&figure(file)).as_deref(), read(&shut(file)).as_deref()).map(Arc::new)
     }

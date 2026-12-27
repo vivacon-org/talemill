@@ -5,17 +5,14 @@ use super::make::{describe, translate};
 use super::steps::{CHAPTERS, LINKS, VOICE};
 use super::worker::Next;
 use crate::Server;
-use anyhow::{Result, ensure};
+use anyhow::Result;
 use studio_api::Order;
 use studio_app::topics::in_spirit;
 use studio_domain::length::format;
 
-/// "again": the studio was closed during the first try.
-pub fn write(s: &Server, d: &Desk, o: &Order, again: bool) -> Result<Next> {
+pub fn write(s: &Server, d: &Desk, o: &Order) -> Result<Next> {
     let st = &s.studio;
     if !st.has_video(&o.channel, &o.slug)? {
-        // every chapter that was ready is a video in the list; all of them again would double them
-        ensure!(!again, "the studio was closed while it wrote the chapters. Those that were ready are in your list of videos; order the long video again for new ones");
         script(s, d, o)?;
         // the long video shows the pictures of its chapters, so they are described there
         for x in st.read_script(&o.channel, &o.slug)?.scenes.iter().filter(|x| !x.include.is_empty()) {
@@ -64,9 +61,12 @@ fn script(s: &Server, d: &Desk, o: &Order) -> Result<()> {
     d.step(CHAPTERS)?;
     // a chapter that is written is spoken while the next one is being written
     let (warnings, mut script) = st.rehearse(|voice| -> Result<_> {
-        let (chapters, warnings) = st.write_chapters(&o.idea, &channel, &kind, &o.wish.points, &Telling { desk: d, voice, stage: &|_| None })?;
+        // the ready ones are there when the studio was closed, or when something failed after them
+        let (chapters, mut warnings) = st.write_chapters(&o.idea, &channel, &kind, &o.wish.points, &o.ready, &Telling { desk: d, voice, stage: &|_| None })?;
         d.step(LINKS)?;
-        Ok((warnings, st.join_chapters(&o.idea, &channel, &kind, &chapters)?))
+        let (script, more) = st.join_chapters(&o.idea, &channel, &kind, &chapters, &|| d.wanted())?;
+        warnings.extend(more);
+        Ok((warnings, script))
     })?;
     if !o.music.is_empty() {
         script.meta.insert("music".into(), o.music.clone());

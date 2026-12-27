@@ -208,6 +208,7 @@ letters, too long to read. It cannot judge whether a joke works in Hindi.
 |---|---|
 | `data/studio.db` | the database: everything that somebody decided ([docs](docs/DATABASE.md)); not in git, **back this up** |
 | `data/backups/` | a copy of it for each of the last 14 days on which it was used |
+| `data/logs/` | what the studio did and when, one file a day, the last 14 days |
 | `example/` | one video of every channel as text, to understand the work and to begin with |
 | `pictures/` | real pictures; their licences are in the database. Not in git: **back up your own ones** ([docs](docs/FILES.md)) |
 | `output/<channel>/<video>/` | finished files; can be made again |
@@ -235,6 +236,18 @@ you trust, because the connection is not encrypted. On a server, put it behind
 HTTPS (Caddy, a tunnel or a VPN).
 
 The command is above, under *Working as a team*.
+
+## When something goes wrong
+
+The card of a video that failed says why, and **Try again** goes on after what is finished: the chapters
+of a long video are not written twice.
+
+The log has the whole story. The terminal in which the studio runs shows it, and so does `./run.sh log`
+in a second one; the files are in `data/logs/`. It holds every step of every video with its time, which
+model answered and how fast, what the page asked for, and every error. An answer of the writer that the
+studio cannot use is written down completely. Your keys are never in it, but your ideas and stories are.
+
+`STUDIO_LOG=debug ./run.sh` also writes down every question to the writer with its answer.
 
 ## Without the browser
 

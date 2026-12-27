@@ -3,6 +3,7 @@
 //! script in the database, one track for each language, and the user can change every line.
 use crate::publisher::captions;
 use crate::{Episode, Studio};
+use crate::wording::unusable;
 use anyhow::{Context, Result, bail, ensure};
 use studio_domain::storyboard::Storyboard;
 use studio_domain::subtitle::{LANGUAGES, Language, Pair, Spoken, Track, in_language, language, mistakes, numbered, room, spoken, srt, subtitles};
@@ -20,7 +21,7 @@ pub fn known(code: &str) -> Result<&'static Language> {
 impl Studio {
     /// The subtitles of a video in all languages it has, and when each was changed.
     pub fn tracks_of(&self, channel: &str, slug: &str) -> Vec<(&'static Language, Track, u64)> {
-        let all = self.library.tracks(channel, slug).unwrap_or_else(|e| { eprintln!("{e:#}"); vec![] });
+        let all = self.library.tracks(channel, slug).unwrap_or_else(|e| { log::warn!("{e:#}"); vec![] });
         LANGUAGES.iter().filter_map(|l| all.iter().find(|t| t.0.language == l.code).map(|(t, at)| (l, t.clone(), *at))).collect()
     }
     /// The languages of a video: the ones it has, and the ones its channel always wants.
@@ -141,7 +142,11 @@ impl Studio {
                 if !say(&format!("{}: {} of {} lines{}", lang.name, part[0], todo.len(), if round > 0 { ", correcting" } else { "" })) {
                     bail!("stopped");
                 }
-                let answer = numbered(&w.write_live(&system, &ask(&list, &before), &|_| say(""))?, list.len());
+                let said = w.write_live(&system, &ask(&list, &before), &|_| say(""))?;
+                let answer = numbered(&said, list.len());
+                if answer.iter().all(Option::is_none) {
+                    unusable(&format!("subtitles in {}", lang.english), &said);
+                }
                 for ((i, _), to) in list.iter().zip(answer) {
                     let Some(to) = to else { continue };
                     let bad = |t: &str| mistakes(&todo[*i].text, t, secs(&todo[*i]), lang).len();

@@ -2,6 +2,7 @@
 use crate::history::{self, Tell, tell};
 use crate::jobs::{IMPROVED, WARNINGS, Work, imagine, made, measured, tease, with_the_film};
 use crate::shelf::prune;
+use crate::trail::{Why, trail};
 use crate::{Server, guard, pictures};
 use anyhow::{Context, bail, ensure};
 use axum::body::Bytes;
@@ -64,14 +65,16 @@ impl<E: Into<anyhow::Error>> From<E> for Fail {
 }
 impl IntoResponse for Fail {
     fn into_response(self) -> Response {
-        (self.0, self.1).into_response()
+        let mut r = (self.0, self.1.clone()).into_response();
+        r.extensions_mut().insert(Why(self.1));
+        r
     }
 }
 
 /// Runs work that waits for files, the voice or the writer.
 pub async fn slow<T: Send + 'static>(s: &Srv, f: impl FnOnce(&Server) -> anyhow::Result<T> + Send + 'static) -> Answer<T> {
     let s = s.clone();
-    Ok(tokio::task::spawn_blocking(move || f(&s)).await.map_err(|_| Fail::text("something in the studio broke; the terminal shows what"))??)
+    Ok(tokio::task::spawn_blocking(move || f(&s)).await.map_err(|_| Fail::text(crate::BROKE))??)
 }
 
 pub fn router(s: Srv) -> Router {
@@ -86,6 +89,7 @@ pub fn router(s: Srv) -> Router {
         .route("/api/settings/{plug}/{field}", put(set_plug))
         .route("/api/jobs", get(jobs))
         .route("/api/jobs/{id}", delete(stop_job))
+        .route("/api/jobs/{id}/again", post(job_again))
         .route("/api/orders", post(order))
         .route("/api/plan/facts", post(plan_facts))
         .route("/api/plan/think", post(plan_think))
@@ -147,6 +151,7 @@ pub fn router(s: Srv) -> Router {
         .fallback_service(ServeDir::new(ui).fallback(get(index).with_state(s.clone())))
         .layer(middleware::from_fn_with_state(s.clone(), history::remember))
         .layer(middleware::from_fn_with_state(s.clone(), guard::guard))
+        .layer(middleware::from_fn(trail))
         .layer(header(header::X_CONTENT_TYPE_OPTIONS, "nosniff"))
         .layer(header(header::REFERRER_POLICY, "same-origin"))
         .layer(header(header::X_FRAME_OPTIONS, "DENY"))
@@ -239,9 +244,16 @@ async fn stop_job(State(s): State<Srv>, Path(id): Path<u64>) -> Extension<Tell> 
     job.map_or(Extension(Tell { nothing: true, ..Default::default() }), |j| tell(&j.channel, &j.title))
 }
 
+/// A job that failed, once more.
+async fn job_again(State(s): State<Srv>, Path(id): Path<u64>) -> Told<Job> {
+    let job = s.jobs.again(id)?;
+    Ok((tell(&job.channel, &job.title), Json(job)))
+}
+
 async fn order(State(s): State<Srv>, Json(mut o): Json<Order>) -> Told<Job> {
     let job = slow(&s, move |s| {
         o.idea = o.idea.trim().to_string();
+        o.ready.clear();
         ensure!(!o.idea.is_empty() || !o.text.trim().is_empty(), "write your idea first");
         ensure!(o.idea.len() < 2000 && o.spirit.len() < 2000 && o.text.len() < 60_000, "this is too long for one video");
         let channel = s.studio.channel_as(&o.channel, &o.kind)?;

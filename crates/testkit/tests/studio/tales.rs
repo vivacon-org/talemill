@@ -3,7 +3,9 @@
 use crate::{IDEA, good, studio};
 use anyhow::{Result, bail};
 use std::sync::Arc;
+use studio_app::audience::Audience;
 use studio_domain::library::Topic;
+use studio_domain::plan::Ready;
 use studio_domain::ports::FactSource;
 use studio_domain::script::Script;
 use studio_domain::truth::Truth;
@@ -172,10 +174,10 @@ fn a_long_video_can_be_one_invented_story() {
         let k = studio(novelist());
         let (s, c) = (&k.studio, k.channel().unwrap());
         let kind = s.kind("story").with(truth);
-        let (chapters, warnings) = s.write_chapters("aliens against Dora", &c, &kind, &[], &to).unwrap();
+        let (chapters, warnings) = s.write_chapters("aliens against Dora", &c, &kind, &[], &[], &to).unwrap();
         assert!(chapters.len() >= 6 && chapters.iter().all(|c| c.invented));
         assert_eq!(warnings.iter().filter(|w| w.contains("so I invented the story")).count(), usize::from(truth == Truth::Found), "{warnings:?}");
-        let long = s.join_chapters("aliens against Dora", &c, &kind, &chapters).unwrap();
+        let (long, _) = s.join_chapters("aliens against Dora", &c, &kind, &chapters, &|| true).unwrap();
         assert_eq!((long.get("own"), long.get("title")), ("fiction", "The Aliens Lost Everything"), "the first title had no danger in it");
         let q = asked(&k, ask::DRAFT).pop().unwrap();
         assert!(q.contains("their names and the rules of this world stay") && q.contains("Dora meets the aliens again"), "{q}");
@@ -184,8 +186,76 @@ fn a_long_video_can_be_one_invented_story() {
     // only what must be true ends here
     let k = studio(novelist());
     let kind = k.studio.kind("story");
-    let no = k.studio.write_chapters("aliens against Dora", &k.channel().unwrap(), &kind, &[], &to).err().unwrap();
+    let no = k.studio.write_chapters("aliens against Dora", &k.channel().unwrap(), &kind, &[], &[], &to).err().unwrap();
     assert!(no.to_string().contains("too few true stories"), "{no:#}");
+}
+
+const HOLD: &str = "write the words that hold them together";
+
+#[test]
+fn a_bad_answer_does_not_cost_the_chapters() {
+    let to = |_: &str| true;
+    let long = |w: ScriptedWriter| {
+        let k = studio(w);
+        let c = k.channel().unwrap();
+        let kind = k.studio.kind("story").with(Truth::Invented);
+        let chapters = k.studio.write_chapters("aliens against Dora", &c, &kind, &[], &[], &to).unwrap().0;
+        let r = k.studio.join_chapters("aliens against Dora", &c, &kind, &chapters, &|| true).unwrap();
+        (k, chapters.len(), r)
+    };
+    // it is asked for once more, and told what was wrong
+    let (k, _, (s, warnings)) = long(novelist().on(HOLD, "Sure! I would love to.").then("Title: Dora Escapes\nIntro:\nThe aliens came on a Monday.\nDora ran."));
+    assert!(s.narration().contains("The aliens came on a Monday. Dora ran.") && warnings.is_empty(), "{warnings:?}");
+    let asked = asked(&k, HOLD);
+    assert!(asked.len() == 2 && asked[1].contains("could not be read"));
+    // the writer never finds the form, or does not answer at all: simple words, and the video is complete
+    for w in [novelist().on(HOLD, "Sure! I would love to."), novelist().fails(HOLD, "the limit is used up")] {
+        let (_, n, (s, warnings)) = long(w);
+        assert_eq!(s.scenes.iter().filter(|x| !x.include.is_empty()).count(), n);
+        assert!(s.narration().contains(&format!("Here are {n} stories, one after the other. Stay for the last one.")), "{}", s.narration());
+        assert!(warnings.len() == 1 && warnings[0].contains("change them as you like"), "{warnings:?}");
+        assert!(!s.get("title").is_empty() && !s.get("about").is_empty() && !s.get("tags").is_empty());
+    }
+    // a stop is a stop
+    let k = studio(novelist());
+    let (c, kind) = (k.channel().unwrap(), k.studio.kind("story").with(Truth::Invented));
+    let chapters = k.studio.write_chapters("aliens against Dora", &c, &kind, &[], &[], &to).unwrap().0;
+    assert!(k.studio.join_chapters("aliens against Dora", &c, &kind, &chapters, &|| false).unwrap_err().to_string().ends_with("stopped"));
+}
+
+/// Remembers the chapters that are ready.
+#[derive(Default)]
+struct Keeper(std::cell::RefCell<Vec<Ready>>);
+impl Audience for Keeper {
+    fn note(&self, _: &str) -> bool {
+        true
+    }
+    fn kept(&self, chapter: Ready) {
+        self.0.borrow_mut().push(chapter);
+    }
+}
+
+#[test]
+fn whoever_begins_again_goes_on_after_the_ready_chapters() {
+    let k = studio(novelist());
+    let (s, c) = (&k.studio, k.channel().unwrap());
+    let kind = s.kind("story").with(Truth::Invented);
+    let mine = ["Dora and the ship | it lands", "Dora and the road | it is closed", "Dora and the bill | it is long", "Dora and the end | it is late"].map(String::from);
+    let first = Keeper::default();
+    let (all, _) = s.write_chapters("aliens against Dora", &c, &kind, &mine, &[], &first).unwrap();
+    let ready = first.0.take();
+    assert_eq!(ready.iter().map(|r| r.slug.clone()).collect::<Vec<_>>(), all.iter().map(|c| c.slug.clone()).collect::<Vec<_>>());
+    assert_eq!(ready[0].topic, "Dora and the ship");
+    // two were ready: only the other two are written
+    let (before, again) = (asked(&k, ask::DRAFT).len(), Keeper::default());
+    let (told, _) = s.write_chapters("aliens against Dora", &c, &kind, &mine, &ready[..2], &again).unwrap();
+    assert_eq!((told.len(), again.0.borrow().len(), asked(&k, ask::DRAFT).len() - before), (4, 2, 2));
+    assert_eq!((told[0].slug.as_str(), told[1].slug.as_str()), (all[0].slug.as_str(), all[1].slug.as_str()));
+    assert!(told[0].invented && told[0].seconds > 5.0);
+    // all were ready: nobody is asked. One that somebody deleted is written once more
+    let before = asked(&k, "").len();
+    assert_eq!(s.write_chapters("aliens against Dora", &c, &kind, &mine, &ready, &Keeper::default()).unwrap().0.len(), 4);
+    assert_eq!(asked(&k, "").len(), before);
 }
 
 #[test]
@@ -194,10 +264,10 @@ fn a_chapter_that_nobody_knows_is_invented_between_true_ones() {
     let (s, c) = (&k.studio, k.channel().unwrap());
     let mine = ["Emu War", "Dora and the aliens | they get a ticket", "Dora again | the bill"].map(String::from);
     let to = |_: &str| true;
-    let (chapters, warnings) = s.write_chapters("wars that went wrong", &c, &s.kind("story").with(Truth::Found), &mine, &to).unwrap();
+    let (chapters, warnings) = s.write_chapters("wars that went wrong", &c, &s.kind("story").with(Truth::Found), &mine, &[], &to).unwrap();
     assert_eq!(chapters.iter().map(|c| c.invented).collect::<Vec<_>>(), [false, true, true]);
     assert_eq!(warnings.iter().filter(|w| w.contains("so I invented the story")).count(), 2, "{warnings:?}");
-    let long = s.join_chapters("wars that went wrong", &c, &s.kind("story"), &chapters).unwrap();
+    let (long, _) = s.join_chapters("wars that went wrong", &c, &s.kind("story"), &chapters, &|| true).unwrap();
     s.save_script(CHANNEL, "long", &long).unwrap();
     let e = s.open_video(CHANNEL, "long").unwrap();
     let text = s.publisher().description(&e, &s.plan(&e).unwrap());

@@ -193,7 +193,7 @@ pub fn chosen(root: &Path, db: &dyn Library) -> Result<Config> {
         // a choice of another version of the studio must not keep this one closed
         match new.filter(|t| toml::from_str::<Config>(t).is_ok()) {
             Some(t) => text = t,
-            None => eprintln!("The choice '{name}' in the database is not known here"),
+            None => log::warn!("The choice '{name}' in the database is not known here"),
         }
     }
     toml::from_str(&text).context("studio.toml")

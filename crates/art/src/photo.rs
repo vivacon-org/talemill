@@ -24,7 +24,7 @@ impl Album {
         let safe = !name.is_empty() && !name.contains("..") && name.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '.'));
         let load = || {
             let files = self.files.as_ref().filter(|_| safe)?;
-            let raw = files.read(&files::picture(name)).unwrap_or_else(|e| { eprintln!("{e:#}"); None })?;
+            let raw = files.read(&files::picture(name)).unwrap_or_else(|e| { log::warn!("{e:#}"); None })?;
             let img = Image::from_encoded(skia_safe::Data::new_copy(&raw))?;
             let k = (2400.0 / img.width().max(img.height()) as f32).min(1.0);
             Some(Arc::new((small(&img, k)?, small(&img, 28.0 / img.width() as f32)?)))

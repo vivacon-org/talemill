@@ -28,7 +28,7 @@ impl Studio {
     /// The videos of a channel that were posted. A list of videos is worth showing without it.
     pub fn posted(&self, channel: &str) -> BTreeSet<String> {
         let all = self.ledger.as_ref().map_or(Ok(vec![]), |l| l.posted(channel));
-        all.unwrap_or_else(|e| { eprintln!("{e:#}"); vec![] }).into_iter().collect()
+        all.unwrap_or_else(|e| { log::warn!("{e:#}"); vec![] }).into_iter().collect()
     }
 
     pub fn add_post(&self, e: &Episode, n: &NewPost, film: Film) -> Result<u64> {

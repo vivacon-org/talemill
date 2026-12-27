@@ -4,14 +4,17 @@
 use crate::Studio;
 use crate::audience::{self, Audience};
 use crate::draft::{Brief, voice};
+use crate::pitch::for_all;
 use crate::research::{Basis, made_up};
-use crate::wording::{about, clean_name, stems};
-use anyhow::{Context, Result, bail, ensure};
+use crate::wording::{about, clean_name, stems, unusable};
+use anyhow::{Context, Result, ensure};
 use studio_domain::channel::Channel;
 use studio_domain::hook::{Pitch, ask_title};
 use studio_domain::kind::Kind;
 use studio_domain::length::{LONG, estimate};
+use studio_domain::plan::Ready;
 use studio_domain::script::{Args, Cue, Line, SceneSrc, Script, Word, parse};
+use std::collections::BTreeMap;
 use studio_domain::truth::{FICTION, Truth, claims_nothing};
 
 pub struct Chapter {
@@ -124,10 +127,12 @@ impl Studio {
     /// Writes chapter after chapter as a video of its own, until the long one is long enough.
     /// "chosen": the chapters of the user, "name | what is strange about it"; then only these, all of them.
     /// When there are too few true stories and the user allowed it, the whole video is invented.
-    pub fn write_chapters(&self, idea: &str, channel: &Channel, kind: &Kind, chosen: &[String], to: &dyn Audience) -> Result<(Vec<Chapter>, Vec<String>)> {
-        match (self.all_chapters(idea, channel, kind, chosen, to), kind.instead()) {
+    /// "ready": what was written before the work stopped; it goes on after that.
+    pub fn write_chapters(&self, idea: &str, channel: &Channel, kind: &Kind, chosen: &[String], ready: &[Ready], to: &dyn Audience) -> Result<(Vec<Chapter>, Vec<String>)> {
+        match (self.all_chapters(idea, channel, kind, chosen, ready, to), kind.instead()) {
             (Err(e), Some(tale)) if chosen.is_empty() && !format!("{e:#}").ends_with("stopped") => {
-                let (chapters, mut warnings) = self.all_chapters(idea, channel, tale, &[], to)?;
+                log::info!("too few true stories, so the whole video is invented: {e:#}");
+                let (chapters, mut warnings) = self.all_chapters(idea, channel, tale, &[], &[], to)?;
                 warnings.insert(0, made_up(&e));
                 Ok((chapters, warnings))
             }
@@ -135,23 +140,41 @@ impl Studio {
         }
     }
 
-    fn all_chapters(&self, idea: &str, channel: &Channel, kind: &Kind, chosen: &[String], to: &dyn Audience) -> Result<(Vec<Chapter>, Vec<String>)> {
+    /// A chapter that was written before, if it is still there.
+    fn written_before(&self, channel: &Channel, r: &Ready) -> Option<Chapter> {
+        let s = self.read_script(&channel.id, &r.slug).ok()?;
+        let pages = s.sources.iter().filter_map(|x| x.split_whitespace().last()).filter(|x| x.starts_with("http")).map(String::from).collect();
+        Some(Chapter { slug: r.slug.clone(), title: s.get("title").into(), about: s.get("about").into(), seconds: estimate(&s), invented: s.get("own") == FICTION, pages })
+    }
+
+    fn all_chapters(&self, idea: &str, channel: &Channel, kind: &Kind, chosen: &[String], ready: &[Ready], to: &dyn Audience) -> Result<(Vec<Chapter>, Vec<String>)> {
         let own = !chosen.is_empty();
         // a chapter that I proposed and that no article tells makes room for the next one;
         // the user's own ones are all told
         let kind = &if own { kind.clone() } else { kind.with(if kind.invented() { Truth::Invented } else { Truth::Only }) };
         ensure!(!own || chosen.len() >= 3, "a long video needs 3 chapters or more");
         ensure!(to.note("Choosing the chapters"), "stopped");
-        let list = if own { chosen.iter().map(|c| subject(c)).collect() } else { self.propose_chapters(idea, channel, kind, &[])? };
-        let mut done: Vec<Chapter> = vec![];
+        let mut done: Vec<Chapter> = ready.iter().filter_map(|r| self.written_before(channel, r)).collect();
+        if !done.is_empty() {
+            log::info!("{} chapters are written already: {}", done.len(), done.iter().map(|c| c.title.as_str()).collect::<Vec<_>>().join("; "));
+        }
+        let long = |done: &[Chapter]| done.iter().map(|c| c.seconds + 7.0).sum::<f32>() + 25.0;
+        let enough = |done: &[Chapter]| !own && long(done) >= LONG.from + 15.0;
+        let mut tried: Vec<String> = ready.iter().map(|r| r.topic.clone()).filter(|t| !t.is_empty()).collect();
+        let list = if own {
+            chosen.iter().map(|c| subject(c)).filter(|c| !tried.contains(&c.0)).collect()
+        } else if enough(&done) {
+            vec![]
+        } else {
+            self.propose_chapters(idea, channel, kind, &[])?
+        };
         let mut warnings = vec![];
-        let mut who = String::new();
-        let mut tried: Vec<String> = vec![];
+        let mut who = ready.iter().map(|r| r.who.clone()).find(|w| !w.is_empty()).unwrap_or_default();
         let mut rounds = if own { 3 } else { 1 };
         let mut list = std::collections::VecDeque::from(list);
         loop {
-            let seconds: f32 = done.iter().map(|c| c.seconds + 7.0).sum::<f32>() + 25.0;
-            if seconds >= LONG.from + 15.0 && !own {
+            let seconds = long(&done);
+            if enough(&done) {
                 break;
             }
             let Some((topic, why)) = list.pop_front() else {
@@ -177,16 +200,17 @@ impl Studio {
                     if who.is_empty() {
                         who = script_who;
                     }
+                    to.kept(Ready { slug: c.slug.clone(), topic: topic.clone(), who: who.clone() });
                     done.push(c);
                 }
                 Err(e) if format!("{e:#}").ends_with("stopped") => return Err(e),
                 Err(e) if own => warnings.push(format!("I left out your chapter \"{topic}\": {e:#}.")),
                 // the next topic may work
-                Err(e) => eprintln!("{topic}: {e:#}"),
+                Err(e) => log::warn!("no chapter about \"{topic}\": {e:#}"),
             }
         }
         ensure!(done.len() >= 3, "too few chapters worked out; try a wider idea");
-        let seconds: f32 = done.iter().map(|c| c.seconds + 7.0).sum::<f32>() + 25.0;
+        let seconds = long(&done);
         if seconds < 480.0 {
             warnings.insert(0, format!("{} {:.0} minutes only. YouTube shows ads in the middle from 8 minutes on. Add chapters, or take a wider idea.", if kind.fun() { "The chapters fill" } else { "I found true stories for" }, seconds / 60.0));
         }
@@ -228,9 +252,43 @@ impl Studio {
         Ok((Chapter { slug, title: s.get("title").to_string(), about: s.get("about").to_string(), seconds: estimate(&s), invented: kind.invented(), pages: facts.pages.into_iter().map(|p| p.1).collect() }, who, d.warnings))
     }
 
-    /// The long video around the chapters.
-    pub fn join_chapters(&self, idea: &str, channel: &Channel, kind: &Kind, chapters: &[Chapter]) -> Result<Script> {
+    /// The words around the chapters as the writer has them, or why there are none. An answer that
+    /// cannot be read is asked for once more.
+    fn framed(&self, ask: &str, chapters: usize, go_on: &dyn Fn() -> bool) -> Result<Frame> {
+        const AGAIN: &str = "\n\nYour last answer could not be read. Write all lines of the form, each with its name, a colon and its words on the same line. Begin with \"title:\".";
         let writer = self.writer.as_ref().context("no writer plug-in is set up")?;
+        for more in ["", AGAIN] {
+            let answer = writer.write_live("You write the narration of long, entertaining videos. Short sentences, simple words, dry humor.", &format!("{ask}{more}"), &|_| go_on())?;
+            let f = frame(&answer, chapters);
+            if !f.intro.is_empty() {
+                return Ok(f);
+            }
+            unusable("the words between the chapters", &answer);
+        }
+        anyhow::bail!("the writer did not follow the format")
+    }
+
+    /// Simple words around the chapters, without a writer. The chapters are the work, and they are
+    /// there: a long video never fails because of the few sentences between them.
+    fn simple_frame(&self, idea: &str, channel: &Channel, kind: &Kind, chapters: &[Chapter]) -> Frame {
+        let told: Vec<Script> = chapters.iter().filter_map(|c| self.read_script(&channel.id, &c.slug).ok()).collect();
+        // every chapter begins with its strongest moment; the last ones are what people wait for
+        let first = |s: &Script| s.scenes.iter().flat_map(|x| &x.lines).map(|l| l.caption_text()).find(|t| t.ends_with(['.', '!', '?']));
+        let mut intro: Vec<String> = if kind.calm { vec![] } else { told.iter().rev().filter_map(first).take(2).collect() };
+        intro.push(format!("Here are {} stories, one after the other.", chapters.len()));
+        intro.push(if kind.calm { "Take your time." } else { "Stay for the last one." }.into());
+        let mut tags: Vec<&str> = vec![];
+        for t in told.iter().flat_map(|s| s.get("tags").split(',')).map(str::trim).filter(|t| !t.is_empty()) {
+            if !tags.contains(&t) && tags.len() < 8 {
+                tags.push(t);
+            }
+        }
+        let title: String = idea.chars().take(60).collect();
+        Frame { about: format!("{title}: {}.", chapters.iter().map(|c| c.title.as_str()).collect::<Vec<_>>().join("; ")), title, tags: tags.join(", "), intro: intro.join(" "), ..Default::default() }
+    }
+
+    /// The long video around the chapters, and what a person should look at.
+    pub fn join_chapters(&self, idea: &str, channel: &Channel, kind: &Kind, chapters: &[Chapter], go_on: &dyn Fn() -> bool) -> Result<(Script, Vec<String>)> {
         let list: Vec<String> = chapters.iter().enumerate().map(|(i, c)| format!("{}. {}: {}", i + 1, c.title, c.about)).collect();
         // one invented chapter is enough: then the long video says it too
         let own = if chapters.iter().any(|c| c.invented) { FICTION } else { kind.own() };
@@ -246,9 +304,18 @@ impl Studio {
             list.join("\n"),
             if claims_nothing(own) { "" } else { ", true" },
             (3..=chapters.len()).map(|n| format!("LINK {n}: ...")).collect::<Vec<_>>().join("\n"),
-            ask_title("in one of the stories")
+            ask_title("in the stories, and the title is true for all of them together, not only for one")
         );
-        let mut f = frame(&writer.write("You write the narration of long, entertaining videos. Short sentences, simple words, dry humor.", &ask)?, chapters.len());
+        let mut warnings = vec![];
+        let mut f = match self.framed(&ask, chapters.len(), go_on) {
+            Ok(f) => f,
+            Err(e) if format!("{e:#}").ends_with("stopped") => return Err(e),
+            Err(e) => {
+                log::warn!("the studio writes the words between the chapters itself: {e:#}");
+                warnings.push(format!("The words between the chapters are simple ones from the studio, because the writer had none ({e:#}). Read them under Story, and change them as you like."));
+                self.simple_frame(idea, channel, kind, chapters)
+            }
+        };
         let plain = |t: &str| t.replace(['{', '}', '<', '>', '"', '*', '['], "").replace('\n', " ");
         for t in [&mut f.title, &mut f.about, &mut f.tags, &mut f.thumb, &mut f.intro, &mut f.end].into_iter().chain(f.links.iter_mut()) {
             *t = plain(t).trim().to_string();
@@ -256,12 +323,9 @@ impl Studio {
         if f.title.is_empty() {
             f.title = idea.chars().take(60).collect();
         }
-        if f.intro.is_empty() {
-            bail!("the writer did not follow the format; try again");
-        }
         let now = Pitch::of(&f.title, &f.thumb);
         if !(now.urgent() && now.fits())
-            && let Some(p) = self.pitches(&format!("{}\n{}", f.intro, list.join("\n")), &now, kind, &|| true).unwrap_or_default().into_iter().find(Pitch::urgent)
+            && let Some(p) = self.pitches(&format!("{}{}\n{}", for_all(&chapters.iter().map(|c| c.title.as_str()).collect::<Vec<_>>()), f.intro, list.join("\n")), &now, kind, go_on).unwrap_or_default().into_iter().find(Pitch::urgent)
         {
             (f.title, f.thumb) = (p.title, p.thumb);
         }
@@ -283,7 +347,7 @@ impl Studio {
                 s.meta.insert(k.into(), v.to_string());
             }
         }
-        Ok(s)
+        Ok((s, warnings))
     }
 
     /// The face of the channel, when it is somebody who can talk.
@@ -360,10 +424,37 @@ fn cold_open(s: &mut Script, chapters: &[Script]) {
     }
 }
 
-/// Reads the answer line by line; what is missing stays empty.
+/// Reads the answer line by line; what is missing stays empty. Writers like stars, capital letters,
+/// and the words on the lines below their name.
 fn frame(text: &str, n: usize) -> Frame {
-    let get = |k: &str| text.lines().find_map(|l| l.trim().trim_matches('*').strip_prefix(k)?.trim_start_matches('*').strip_prefix(':').map(|t| t.trim_matches(['*', ' ']).to_string())).unwrap_or_default();
-    Frame { title: get("title"), about: get("about"), tags: get("tags"), thumb: get("thumb"), intro: get("INTRO"), links: (2..=n).map(|i| get(&format!("LINK {i}"))).collect(), end: get("END") }
+    let names: Vec<String> = ["title", "about", "tags", "thumb", "intro", "end"].map(String::from).into_iter().chain((2..=n).map(|i| format!("link {i}"))).collect();
+    let mut told: BTreeMap<&str, String> = BTreeMap::new();
+    // the name whose words are still to come
+    let mut open: Option<&str> = None;
+    for l in text.lines().map(|l| l.trim().trim_start_matches(['*', '#', '-', '`', ' '])) {
+        let named = names.iter().find_map(|k| {
+            let (head, rest) = l.split_at_checked(k.len())?;
+            let rest = rest.trim_start_matches(['*', ' ']).strip_prefix(':')?;
+            head.eq_ignore_ascii_case(k).then(|| (k.as_str(), rest.trim_matches(['*', ' '])))
+        });
+        if let Some((k, words)) = named {
+            open = (words.is_empty() && !told.contains_key(k)).then_some(k);
+            if !words.is_empty() {
+                told.entry(k).or_insert(words.into());
+            }
+        } else if let Some(k) = open {
+            match (l.is_empty(), told.contains_key(k)) {
+                (true, true) => open = None,
+                (true, false) => {}
+                (false, _) => {
+                    let t = told.entry(k).or_default();
+                    *t = format!("{t} {}", l.trim_matches(['*', ' '])).trim().to_string();
+                }
+            }
+        }
+    }
+    let mut get = |k: &str| told.remove(k).unwrap_or_default();
+    Frame { title: get("title"), about: get("about"), tags: get("tags"), thumb: get("thumb"), intro: get("intro"), links: (2..=n).map(|i| get(&format!("link {i}"))).collect(), end: get("end") }
 }
 
 fn assemble(f: &Frame, host: &str, chapters: &[Chapter]) -> String {
@@ -403,6 +494,21 @@ mod tests {
         let l = ["Dogs in warfare", "Working dog", "Mounted police", "Animals in space", "Wojtek (bear)"].map(|t| (t.to_string(), String::new())).to_vec();
         let left: Vec<String> = apart(l, "Animals with strange jobs").into_iter().map(|t| t.0).collect();
         assert_eq!(left, ["Dogs in warfare", "Mounted police", "Animals in space", "Wojtek (bear)", "Working dog"]);
+    }
+
+    #[test]
+    fn the_answer_is_read_however_it_is_written() {
+        let usual = frame("title: T\nabout: A.\ntags: a, b\nthumb: X|Y\nINTRO: One. Two?\nLINK 2: Next.\nEND: Bye.", 2);
+        assert_eq!((usual.title.as_str(), usual.intro.as_str(), usual.links[0].as_str(), usual.end.as_str()), ("T", "One. Two?", "Next.", "Bye."));
+        for other in [
+            "**Title:** T\n**About:** A.\n**Tags:** a, b\n**Thumb:** X|Y\n**Intro:** One. Two?\n**Link 2:** Next.\n**End:** Bye.",
+            "Here it is:\n\n## title: T\n- about: A.\n- tags: a, b\n- thumb: X|Y\n\nINTRO:\nOne.\nTwo?\n\nLINK 2:\n\nNext.\n\nEND:\nBye.\n\nI hope this helps!",
+            "TITLE : T\nABOUT : A.\nTAGS : a, b\nTHUMB : X|Y\nINTRO : One. Two?\nLINK 2 : Next.\nEND : Bye.\nINTRO : again",
+        ] {
+            assert_eq!(frame(other, 2), usual, "{other}");
+        }
+        assert_eq!(frame("I cannot help with that.", 3).intro, "");
+        assert_eq!(frame("LINK 12: far\nLINK 2: near", 2).links, ["near"]);
     }
 
     #[test]

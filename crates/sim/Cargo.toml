@@ -7,6 +7,7 @@ publish.workspace = true
 [dependencies]
 studio-domain.workspace = true
 anyhow.workspace = true
+log.workspace = true
 serde.workspace = true
 toml = "1"
 # sine and friends that give the same bits on every computer (MIT)

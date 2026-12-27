@@ -2,6 +2,7 @@
 use super::queue::{Jobs, Taken};
 use super::steps;
 use anyhow::{Result, ensure};
+use studio_domain::ledger::STOPPED;
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
@@ -9,6 +10,7 @@ use studio_api::{Job, Mark, Step};
 use studio_app::audience::Audience;
 use studio_app::production::Watch;
 use studio_app::rehearsal::Rehearsal;
+use studio_domain::plan::Ready;
 use studio_domain::script::Script;
 use studio_domain::storyboard::Aspect;
 
@@ -25,6 +27,8 @@ pub struct Desk<'a> {
     shown: Mutex<Instant>,
     /// A step that is done beside the others.
     aside: Mutex<Option<&'static str>>,
+    /// The last note in the log, without its numbers.
+    logged: Mutex<String>,
 }
 
 fn open<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -33,7 +37,7 @@ fn open<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 
 impl<'a> Desk<'a> {
     pub fn new(jobs: &'a Jobs, t: &Taken) -> Self {
-        Self { jobs, id: t.id, stop: t.stop.clone(), began: Mutex::new(Instant::now()), shown: Mutex::new(Instant::now()), aside: Mutex::default() }
+        Self { jobs, id: t.id, stop: t.stop.clone(), began: Mutex::new(Instant::now()), shown: Mutex::new(Instant::now()), aside: Mutex::default(), logged: Mutex::default() }
     }
 
     fn change(&self, f: impl FnOnce(&mut Job)) {
@@ -47,6 +51,16 @@ impl<'a> Desk<'a> {
     pub fn go_on(&self) -> Result<()> {
         ensure!(self.wanted(), "stopped");
         Ok(())
+    }
+
+    /// Notes in the log, but not every "3 of 40" of the same thing.
+    fn log(&self, text: &str) {
+        let kind: String = text.chars().filter(|c| !c.is_ascii_digit()).collect();
+        let mut last = open(&self.logged);
+        if *last != kind {
+            *last = kind;
+            log::info!("job {}: {text}", self.id);
+        }
     }
 
     /// Seconds since the step began; the next one begins now.
@@ -64,12 +78,16 @@ impl<'a> Desk<'a> {
             j.seconds += took;
             for s in j.steps.iter_mut().filter(|s| s.mark == Mark::Doing && aside != Some(s.name.as_str())) {
                 s.seconds += took;
+                if s.name != name {
+                    log::info!("job {}: {}: done after {}", self.id, s.name, time(took));
+                }
             }
             let at = j.steps.iter().position(|s| s.name == name).unwrap_or(0);
             for (i, s) in j.steps.iter_mut().enumerate().filter(|(_, s)| aside != Some(s.name.as_str())) {
                 s.mark = if i < at { Mark::Done } else if i == at { Mark::Doing } else { Mark::Waiting };
             }
         });
+        self.log(name);
         Ok(())
     }
 
@@ -109,6 +127,7 @@ impl<'a> Desk<'a> {
     }
 
     pub fn note_at(&self, name: &str, text: &str) -> bool {
+        self.log(&format!("{name}: {text}"));
         self.change(|j| {
             if let Some(s) = j.steps.iter_mut().find(|s| s.name == name) {
                 s.note = text.into();
@@ -119,6 +138,7 @@ impl<'a> Desk<'a> {
 
     pub fn note(&self, text: &str) -> bool {
         if !text.is_empty() {
+            self.log(text);
             self.change(|j| {
                 if let Some(s) = j.steps.iter_mut().find(|s| s.mark == Mark::Doing) {
                     s.note = text.into();
@@ -154,6 +174,7 @@ impl<'a> Desk<'a> {
                 x.mark = Mark::Done;
                 x.seconds += took;
             }
+            log::info!("job {}: the writing is done after {}", self.id, time(j.seconds));
         });
     }
 
@@ -171,11 +192,23 @@ impl<'a> Desk<'a> {
             }
             j.over = true;
             j.seconds += took;
+            let at = j.steps.iter().find(|s| s.mark == Mark::Failed).map_or("", |s| s.name.as_str());
+            match error.as_str() {
+                "" => log::info!("job {}: \"{}\" is ready after {}", self.id, j.title, time(j.seconds)),
+                STOPPED => log::info!("job {}: \"{}\" was stopped after {}", self.id, j.title, time(j.seconds)),
+                e => log::error!("job {}: \"{}\" failed after {} at \"{at}\": {e}", self.id, j.title, time(j.seconds)),
+            }
             j.text.clear();
             j.progress = 0.0;
             j.error = error;
         });
     }
+}
+
+/// 75.0 -> "1:15"
+fn time(seconds: f32) -> String {
+    let s = seconds.round() as u32;
+    format!("{}:{:02}", s / 60, s % 60)
 }
 
 impl Watch for Desk<'_> {
@@ -222,6 +255,9 @@ impl Audience for Telling<'_> {
     }
     fn part(&self, script: &Script) {
         self.voice.next(script.clone());
+    }
+    fn kept(&self, chapter: Ready) {
+        self.desk.jobs.ready(self.desk.id, chapter);
     }
 }
 

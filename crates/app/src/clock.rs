@@ -1,4 +1,5 @@
-//! How long the writer takes, answer by answer: to see what makes a video slow.
+//! How long the writer takes, answer by answer: to see what makes a video slow. Every answer also gets
+//! a line in the log; the whole words of it only with STUDIO_LOG=debug.
 use anyhow::Result;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
@@ -75,9 +76,15 @@ impl Timed {
             seen(t)
         });
         let seconds = start.elapsed().as_secs_f32();
+        let (who, what) = (self.writer.name(), prompt.lines().find(|l| !l.trim().is_empty()).unwrap_or("").chars().take(60).collect::<String>());
+        match &r {
+            Ok(t) => log::info!("writer {who}: {seconds:.1} s, {read} letters read, {} written: \"{what}\"", t.len()),
+            Err(e) => log::warn!("writer {who}: no answer after {seconds:.1} s to \"{what}\": {e:#}"),
+        }
+        log::debug!("asked:\n{prompt}\nanswered:\n{}", r.as_deref().unwrap_or("(nothing)"));
         self.clock.add(Call {
-            who: self.writer.name().into(),
-            what: prompt.lines().find(|l| !l.trim().is_empty()).unwrap_or("").chars().take(60).collect(),
+            who: who.into(),
+            what,
             seconds,
             first: first.get().unwrap_or(seconds),
             read,

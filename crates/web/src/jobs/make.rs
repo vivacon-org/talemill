@@ -65,7 +65,7 @@ pub fn describe(s: &Server, d: &Desk, e: &Episode) -> Result<()> {
     d.extra(DESCRIBE)?;
     if let Err(x) = imagine(s, e, false, &|t| d.note(t)) {
         d.go_on()?;
-        eprintln!("{}: the pictures are described by the rules: {x:#}", e.slug);
+        log::warn!("{}: the pictures are described by the rules: {x:#}", e.slug);
         d.note("The writer did not answer; the rules describe them");
     }
     Ok(())
@@ -93,7 +93,7 @@ pub fn translate(s: &Server, d: &Desk, e: &Episode, b: &Storyboard) -> Result<()
         for l in open {
             if let Err(x) = st.translate(e, b, l, &|t| d.note_at(TRANSLATE, t)) {
                 d.go_on()?;
-                eprintln!("{} in {}: {x:#}", e.slug, l.english);
+                log::warn!("{} in {}: {x:#}", e.slug, l.english);
             }
         }
         Ok(())

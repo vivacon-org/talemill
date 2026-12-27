@@ -7,6 +7,7 @@ mod jobs;
 mod pictures;
 mod routes;
 mod shelf;
+mod trail;
 
 pub use jobs::note_made;
 
@@ -15,6 +16,9 @@ use std::fs::File;
 use std::net::SocketAddr;
 use std::sync::Arc;
 use studio_app::Studio;
+
+/// What the page says when there is no better reason.
+const BROKE: &str = "something in the studio broke; the log in data/logs shows what";
 
 pub struct Options {
     pub listen: SocketAddr,
@@ -41,7 +45,7 @@ fn jobs(studio: &Studio) -> Result<(jobs::Jobs, Option<File>)> {
     std::fs::create_dir_all(&dir)?;
     let lock = File::create(dir.join("open.lock"))?;
     if lock.try_lock().is_err() {
-        println!("Another studio is open in this folder. The jobs of this one are not remembered.");
+        log::warn!("another studio is open in this folder; the jobs of this one are not remembered");
         return Ok(Default::default());
     }
     Ok((jobs::Jobs::open(ledger)?, Some(lock)))
@@ -71,7 +75,12 @@ pub fn serve(studio: Studio, options: Options) -> Result<()> {
     run.block_on(async move {
         let socket = tokio::net::TcpListener::from_std(socket)?;
         println!("The studio is open: http://{}", socket.local_addr()?);
-        println!("Stop it with Ctrl+C.");
+        println!("Stop it with Ctrl+C. What it does is written into data/logs; ./run.sh log shows it.\n");
+        let [writer, translator] = [server.studio.writer.as_ref(), server.studio.translator.as_ref()].map(|w| w.map_or("nobody".to_string(), |w| w.name().to_string()));
+        log::info!("the studio opens at http://{}; writer: {writer}, subtitles: {translator}", socket.local_addr()?);
+        for j in server.jobs.all().iter().filter(|j| !j.over) {
+            log::info!("job {}: \"{}\" was not finished the last time and goes on", j.id, j.title);
+        }
         if server.options.open {
             let show = if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
             drop(std::process::Command::new(show).arg(format!("http://{}", socket.local_addr()?)).spawn());
@@ -81,6 +90,7 @@ pub fn serve(studio: Studio, options: Options) -> Result<()> {
             r = axum::serve(socket, routes::router(server.clone())) => r?,
             _ = tokio::signal::ctrl_c() => println!("\nThe studio is closed."),
         }
+        log::info!("the studio closes");
         for w in [server.studio.writer.as_ref(), server.studio.translator.as_ref()].into_iter().flatten() {
             w.stop();
         }

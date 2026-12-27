@@ -41,12 +41,14 @@ pub struct Server {
     key: Option<String>,
     /// One of the known services; None = the user's own address.
     service: Option<&'static Service>,
+    /// The model of the last answer, for the log.
+    last: Mutex<String>,
 }
 
 impl Server {
     /// A program at an address of the user.
     pub fn new(url: &str, model: &str, key: Option<String>) -> Self {
-        Self { url: url.trim_end_matches('/').into(), model: model.into(), key: key.filter(|k| !k.is_empty()), service: None }
+        Self { url: url.trim_end_matches('/').into(), model: model.into(), key: key.filter(|k| !k.is_empty()), service: None, last: Mutex::default() }
     }
 
     /// One of the known services. Its key only ever goes to its own address.
@@ -219,6 +221,7 @@ impl Server {
 
 /// Waits, but not when the user stops the work.
 fn pause(t: Duration, who: &str, seen: &dyn Fn(&str) -> bool) -> Result<()> {
+    log::info!("{who} asks us to wait {} s", t.as_secs() + 1);
     let start = Instant::now();
     while let Some(left) = t.checked_sub(start.elapsed()).filter(|l| !l.is_zero()) {
         if !seen(&format!("({who} asks us to wait {} seconds)", left.as_secs() + 1)) {
@@ -285,10 +288,21 @@ impl Server {
         for (i, model) in line.iter().enumerate() {
             let ready = if *model == self.model { CHOSEN } else { SILENCE * (i as u32 + 1) };
             match self.answer(model, Some(ready).filter(|_| i + 1 < line.len()), system, prompt, seen) {
-                Ok(t) => return Ok(t),
+                Ok(t) => {
+                    // which one of the line answers can change in the middle of a story
+                    let mut last = self.last.lock().unwrap_or_else(|e| e.into_inner());
+                    if *last != **model {
+                        log::info!("{model} answers now{}", if *model == self.model || self.model == AUTO { String::new() } else { format!(" instead of {}", self.model) });
+                        *last = model.to_string();
+                    }
+                    return Ok(t);
+                }
                 Err(No::Stop(e)) => return Err(e),
                 // what the first one said is what the user wants to know
-                Err(No::Busy(e)) => why = why.or(Some(e)),
+                Err(No::Busy(e)) => {
+                    log::warn!("{model} has no answer now: {e:#}");
+                    why = why.or(Some(e));
+                }
             }
         }
         Err(why.unwrap_or_else(|| anyhow!("{} has no model.", self.who())))

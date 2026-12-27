@@ -4,6 +4,7 @@ mod catalog;
 mod commands;
 mod hub;
 mod keys;
+mod logbook;
 mod plugins;
 mod proof;
 mod settings;
@@ -41,7 +42,9 @@ fn studio() -> Result<Studio> {
 }
 
 fn main() -> Result<()> {
-    match Cli::parse().cmd {
+    let cmd = Cli::parse().cmd;
+    logbook::begin(&root()?, matches!(cmd, Cmd::Serve { .. }));
+    match cmd {
         Cmd::Serve { listen, open } => studio_web::serve(studio()?, studio_web::Options { listen, open, password: std::env::var("STUDIO_PASSWORD").ok() }),
         Cmd::Setup { no_writer, painter } => setup::run(&root()?, !no_writer, painter),
         Cmd::Write { topic, spirit, channel, truth, calm, rounds } => story::write(&studio()?, &topic, &spirit, &channel, truth, calm, rounds),

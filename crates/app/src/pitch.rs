@@ -19,8 +19,7 @@ impl Studio {
         let s = &e.script;
         // a long one: every chapter is a story, and the title is for all of them
         let parts: Vec<&str> = s.scenes.iter().filter_map(|x| x.args.get("chapter")).map(String::as_str).collect();
-        let whole = if parts.is_empty() { String::new() } else { format!("It tells {} stories one after the other, and the title must be true for all of them together, not only for one: {}.\n\n", parts.len(), parts.join("; ")) };
-        self.pitches(&(whole + &s.narration()), &Pitch::of(s.get("title"), s.get("thumb")), &self.kind_of(s), go_on)
+        self.pitches(&(for_all(&parts) + &s.narration()), &Pitch::of(s.get("title"), s.get("thumb")), &self.kind_of(s), go_on)
     }
 
     /// Titles with the words of their thumbnails, the one first that a stranger would click.
@@ -59,6 +58,14 @@ impl Studio {
         let rest = head.lines().filter(|l| !l.starts_with("title:") && !l.starts_with("thumb:")).collect::<Vec<_>>().join("\n");
         Ok(format!("title: {}\n{}\nthumb: {}\n---{body}", new.title, rest.trim(), new.thumb))
     }
+}
+
+/// What the writer has to know about a long video; nothing about one without chapters.
+pub(crate) fn for_all(chapters: &[&str]) -> String {
+    if chapters.is_empty() {
+        return String::new();
+    }
+    format!("It tells {} stories one after the other, and the title must be true for all of them together, not only for one: {}.\n\n", chapters.len(), chapters.join("; "))
 }
 
 /// The pairs of an answer that can be used, the best first.
