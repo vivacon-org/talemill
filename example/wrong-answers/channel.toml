@@ -16,9 +16,5 @@ kind = "quiz"
 voice = "bm_george"
 speed = 1.12
 music = []
-formats = [
-    "tall",
-    "wide",
-]
 footer = ""
 tags = "quiz, trivia, facts, general knowledge, test"

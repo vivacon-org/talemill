@@ -133,7 +133,7 @@ pub fn focus(scene: usize, line: usize, at: u32) {
     });
 }
 
-const WAYS: [(&str, &str); 5] = [("Funnier", "funnier, with a dry joke"), ("Shorter", "shorter"), ("Simpler", "simpler, with easy words"), ("More dramatic", "more dramatic and surprising"), ("Just different", "different, with the same meaning")];
+const WAYS: [(&str, &str); 6] = [("Catchier", "catchier: the danger or the race against time in it is said at once, as if it happened right now, so that a stranger stops scrolling"), ("Funnier", "funnier, with a dry joke"), ("Shorter", "shorter"), ("Simpler", "simpler, with easy words"), ("More dramatic", "more dramatic and surprising"), ("Just different", "different, with the same meaning")];
 
 #[component]
 fn SentenceBox(i: usize, l: usize) -> impl IntoView {

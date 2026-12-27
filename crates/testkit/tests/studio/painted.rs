@@ -85,7 +85,7 @@ fn the_pictures_are_painted_once_and_only_what_changed_again() {
         assert_eq!(n, orders(&b, TALL, &BTreeSet::new()).len(), "{style}");
         let seen = w.seen.lock().unwrap().clone();
         assert_eq!((seen[0].as_str(), seen.last().unwrap().as_str()), ("How the rower looks", "tall"), "{style}: {seen:?}");
-        assert!(k.has(&e, "rower-tall.mp4") && k.has(&e, "thumbnail-wide.jpg"));
+        assert!(k.has(&e, "rower-tall.mp4") && k.has(&e, "thumbnail-tall.jpg") && !k.has(&e, "thumbnail-wide.jpg"));
         // whoever is in a picture was shown to the painter
         let portrait = k.read(&e, painted(&k, &e).iter().find(|f| f.contains("/who-")).unwrap()).unwrap();
         assert!(p.asked.lock().unwrap().iter().any(|w| w.large > 0 && w.like.contains(&portrait)), "{style}");

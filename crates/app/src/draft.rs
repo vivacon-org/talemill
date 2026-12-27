@@ -10,6 +10,7 @@ use anyhow::{Context, Result, bail, ensure};
 use std::sync::Arc;
 use std::time::Instant;
 use studio_domain::channel::Channel;
+use studio_domain::hook;
 use studio_domain::improve::{Limits, Loop, Record, mark};
 use studio_domain::kind::Kind;
 use studio_domain::plan::{Wish, open_with};
@@ -87,6 +88,7 @@ impl Studio {
         }
         // after the check: what it put in must fit, and nothing may destroy a good beginning
         desk.edit(&mut d, &drafted)?;
+        desk.pitch(&mut d)?;
         d.text = desk.recipe.dress(&desk.finished(&once_said(&d.text))?);
         Ok(d)
     }
@@ -139,11 +141,14 @@ impl<'a> Desk<'a> {
             }
         }
         format!(
-            "{}{}\n{who}\n\nEXAMPLE of the start of a good one (another story, told in another way):\n{}\n{}{}\nTOPIC: {}\n{}",
+            "{}{}\n{who}\n\nEXAMPLE of the start of a good one (another story, told in another way):\n{}\n{}\n{}\n{}{}\nTOPIC: {}\n{}",
             self.known,
             kind.rules.trim(),
             kind.example.trim(),
-            self.recipe.ask(self.brief.wish.opening.trim().is_empty()),
+            // who wants a calm beginning, or wrote it, gets no other one
+            self.recipe.ask(!kind.calm && self.brief.wish.opening.trim().is_empty()),
+            hook::ask(kind),
+            hook::ask_title(hook::from(kind)),
             lessons::lessons(&self.studio.root, self.writer.name(), kind),
             self.brief.topic,
             self.brief.wish.ask()
@@ -272,6 +277,13 @@ impl<'a> Desk<'a> {
         if self.strict() {
             d.warnings.extend(changes.iter().filter(|c| c.place == Place::After && d.text.contains(&c.new)).map(|c| only_a_joke(&c.new)));
         }
+        Ok(())
+    }
+
+    /// A title without survival or urgency is written again, with its thumbnail.
+    fn pitch(&self, d: &mut Draft) -> Result<()> {
+        let now = d.text.clone();
+        d.text = self.studio.pitched(&now, self.brief.kind, &|| self.to.typed(&now))?;
         Ok(())
     }
 

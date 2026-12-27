@@ -15,10 +15,10 @@ pub struct Publisher<'a> {
 }
 
 impl Publisher<'_> {
-    pub fn thumbnails(&self, e: &Episode, b: &Storyboard, room: &Workroom) -> Result<()> {
-        for a in [Aspect::Wide, Aspect::Tall] {
+    pub fn thumbnails(&self, e: &Episode, b: &Storyboard, formats: &[Aspect], room: &Workroom) -> Result<()> {
+        for a in formats {
             let name = format!("thumbnail-{}.jpg", a.name());
-            self.images.save_image(&self.artist.thumbnail(b, a, 1.0)?, &room.file(&name))?;
+            self.images.save_image(&self.artist.thumbnail(b, *a, 1.0)?, &room.file(&name))?;
             self.files.put(&e.file(&name), &room.file(&name))?;
         }
         Ok(())
@@ -33,6 +33,9 @@ impl Publisher<'_> {
     pub fn description(&self, e: &Episode, b: &Storyboard) -> String {
         let s = &e.script;
         let mut t = format!("{}\n", s.get("about"));
+        if let Some(f) = &e.full {
+            t += &format!("\nWatch the full video: {}\n{}", f.title, if f.link.is_empty() { String::new() } else { format!("{}\n", f.link) });
+        }
         // nobody shall believe it: that is the price for telling what no source knows
         if s.get("own") == FICTION {
             t += if s.sources.is_empty() { "\nThis story is invented. Its people and events are not real.\n" } else { "\nSome of this is invented. What is true has its source below.\n" };

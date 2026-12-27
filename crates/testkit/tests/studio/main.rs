@@ -3,6 +3,7 @@
 mod archive;
 mod files;
 mod film;
+mod hook;
 mod idea;
 mod kit;
 mod languages;

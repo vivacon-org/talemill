@@ -138,10 +138,15 @@ impl<'a> Desk<'a> {
         self.wanted()
     }
 
-    /// The writing is done; the drawing is a job for the other hand.
-    pub fn written(&self) {
+    /// The writing is done; the drawing is a job for the other hand. Only now it is sure how long the
+    /// video is, and so which format it has.
+    pub fn written(&self, formats: &[Aspect]) {
         let took = self.lap();
         self.change(|j| {
+            if let Some(at) = j.steps.iter().position(|s| steps::is_drawing(&s.name)) {
+                j.steps.retain(|s| !steps::is_drawing(&s.name));
+                j.steps.splice(at..at, formats.iter().map(|a| Step { name: steps::drawing(*a).into(), ..Default::default() }));
+            }
             j.text.clear();
             j.progress = 0.0;
             j.seconds += took;

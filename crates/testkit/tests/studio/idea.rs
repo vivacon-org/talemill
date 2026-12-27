@@ -11,7 +11,7 @@ use studio_testkit::{CHANNEL, Kit};
 
 /// Idea -> script, as 'studio write' does it. Answers the text of the script.
 fn write(k: &Kit) -> anyhow::Result<(String, Vec<String>)> {
-    let (slug, warnings) = k.studio.write(IDEA, "", CHANNEL, Truth::Only, 3)?;
+    let (slug, warnings) = k.studio.write(IDEA, "", CHANNEL, Truth::Only, false, 3)?;
     Ok((k.studio.written(CHANNEL, &slug)?.script, warnings))
 }
 

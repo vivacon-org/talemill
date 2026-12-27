@@ -50,12 +50,14 @@ whole studio, so it can be read, tested and exchanged alone:
 |---|---|---|
 | `research`, `ideas` | idea to articles; topics | writer, facts |
 | `draft`, `faults`, `claims`, `editor` | articles to a true, well told story | writer |
+| `pitch` | titles and thumbnails with survival and urgency; only asked when the first one has none | writer |
+| `teaser` | the Short that brings people to a long video: a chapter up to the cliffhanger (`domain/teaser.rs`) | writer, or none |
 | `hints`, `staging`, `polish` | story to a script that moves | writer; none |
 | `viewer` | is it boring? The story as somebody hears it for the first time | writer |
 | `narrator`, `rehearsal` | words to voice; the same while the story is written | voice |
 | `imagine`, `paint` | what the pictures of a painted film show; painting those that are missing | writer; painter, files |
 | `film` | storyboard to frames to a file | artist, encoder |
-| `publisher` | thumbnails, captions, upload text | artist, images, mixer, files |
+| `publisher` | thumbnail, captions, upload text | artist, images, mixer, files |
 | `inspector` | measures and judges a finished film | artist, meter, listener |
 | `production` | all files of a video; what can run side by side does | the parts above |
 | `posts` | where a video was posted, what it was like then, its numbers | ledger |

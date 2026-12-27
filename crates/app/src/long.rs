@@ -1,6 +1,6 @@
 //! A long video from one idea: chapters that are complete short videos, and a
-//! few sentences that hold them together. So one idea gives a long video for
-//! YouTube and a Short from every chapter.
+//! few sentences that hold them together. It begins with pictures of the chapters
+//! (cold_open), and a teaser brings people to it (teaser.rs).
 use crate::Studio;
 use crate::audience::{self, Audience};
 use crate::draft::{Brief, voice};
@@ -8,9 +8,10 @@ use crate::research::{Basis, made_up};
 use crate::wording::{about, clean_name, stems};
 use anyhow::{Context, Result, bail, ensure};
 use studio_domain::channel::Channel;
+use studio_domain::hook::{Pitch, ask_title};
 use studio_domain::kind::Kind;
 use studio_domain::length::{LONG, estimate};
-use studio_domain::script::{Script, parse};
+use studio_domain::script::{Args, Cue, Line, SceneSrc, Script, Word, parse};
 use studio_domain::truth::{FICTION, Truth, claims_nothing};
 
 pub struct Chapter {
@@ -233,13 +234,19 @@ impl Studio {
         let list: Vec<String> = chapters.iter().enumerate().map(|(i, c)| format!("{}. {}: {}", i + 1, c.title, c.about)).collect();
         // one invented chapter is enough: then the long video says it too
         let own = if chapters.iter().any(|c| c.invented) { FICTION } else { kind.own() };
+        let intro = if kind.calm {
+            "three short sentences: calmly, what this video is about, what connects the stories, and who is in them. No question and no promise"
+        } else {
+            "four short sentences, ten seconds that decide whether anybody stays: first the most dangerous or the strangest moment of all stories, as if it happened right now; then what is at stake; then what connects the stories; then a question that only the last story answers"
+        };
         let ask = format!(
-            "A long video tells {} stories one after the other.\nTHE IDEA: {idea}\nHOW IT TALKS: {}\n\nTHE STORIES\n{}\n\nWrite the words that hold them together. Answer with exactly these lines and nothing else:\ntitle: <under 55 characters, makes people curious{}>\nabout: <two sentences>\ntags: <8 tags, separated by commas>\nthumb: <2 to 4 words>|<1 to 3 words>\nINTRO: <three short sentences: the hook, what connects the stories, and a promise about the last one>\nLINK 2: <one or two short sentences after story 1 that lead to story 2>\n{}\nEND: <two short sentences: what all stories have in common, and a small joke>\n\nRules: 5 to 13 words per sentence. Add no facts, names or numbers that are not in the list. No semicolons, no emojis. Never say subscribe.",
+            "A long video tells {} stories one after the other.\nTHE IDEA: {idea}\nHOW IT TALKS: {}\n\nTHE STORIES\n{}\n\nWrite the words that hold them together. Answer with exactly these lines and nothing else:\ntitle: <under 55 characters, makes people curious{}>\nabout: <two sentences>\ntags: <8 tags, separated by commas>\nthumb: <2 to 4 words>|<1 to 3 words>\nINTRO: <{intro}>\nLINK 2: <one or two short sentences after story 1 that lead to story 2>\n{}\nEND: <two short sentences: what all stories have in common, and a small joke>\n\nRules: 5 to 13 words per sentence. Add no facts, names or numbers that are not in the list. No semicolons, no emojis. Never say subscribe.\n\n{}",
             chapters.len(),
             channel.tone,
             list.join("\n"),
             if claims_nothing(own) { "" } else { ", true" },
-            (3..=chapters.len()).map(|n| format!("LINK {n}: ...")).collect::<Vec<_>>().join("\n")
+            (3..=chapters.len()).map(|n| format!("LINK {n}: ...")).collect::<Vec<_>>().join("\n"),
+            ask_title("in one of the stories")
         );
         let mut f = frame(&writer.write("You write the narration of long, entertaining videos. Short sentences, simple words, dry humor.", &ask)?, chapters.len());
         let plain = |t: &str| t.replace(['{', '}', '<', '>', '"', '*', '['], "").replace('\n', " ");
@@ -252,7 +259,17 @@ impl Studio {
         if f.intro.is_empty() {
             bail!("the writer did not follow the format; try again");
         }
+        let now = Pitch::of(&f.title, &f.thumb);
+        if !(now.urgent() && now.fits())
+            && let Some(p) = self.pitches(&format!("{}\n{}", f.intro, list.join("\n")), &now, kind, &|| true).unwrap_or_default().into_iter().find(Pitch::urgent)
+        {
+            (f.title, f.thumb) = (p.title, p.thumb);
+        }
         let mut s = parse(&assemble(&f, &self.host(channel), chapters))?;
+        if !kind.calm {
+            let told: Vec<Script> = chapters.iter().filter_map(|c| self.read_script(&channel.id, &c.slug).ok()).collect();
+            cold_open(&mut s, &told);
+        }
         // the music that was not heard for the longest time
         let tune = self.recipe(channel, kind).music;
         if !tune.is_empty() {
@@ -261,7 +278,7 @@ impl Studio {
             }
             s.meta.insert("music".into(), tune);
         }
-        for (k, v) in [("ambience", "yes"), ("kind", kind.id.as_str()), ("voice", &channel.voice), ("speed", &channel.speed.to_string()), ("style", &channel.style), ("length", "long"), ("formats", "wide"), ("own", own)] {
+        for (k, v) in [("ambience", "yes"), ("kind", kind.id.as_str()), ("voice", &channel.voice), ("speed", &channel.speed.to_string()), ("style", &channel.style), ("length", "long"), ("hook", if kind.calm { "no" } else { "" }), ("own", own)] {
             if !v.is_empty() {
                 s.meta.insert(k.into(), v.to_string());
             }
@@ -270,9 +287,76 @@ impl Studio {
     }
 
     /// The face of the channel, when it is somebody who can talk.
-    fn host(&self, channel: &Channel) -> String {
+    pub(crate) fn host(&self, channel: &Channel) -> String {
         let alive = self.shared_cast().contains_key(&channel.face) || studio_domain::catalog::ANIMALS.iter().any(|a| a.0 == channel.face);
         if alive { channel.face.clone() } else { "you".into() }
+    }
+}
+
+/// The scene for a sentence of the beginning: the one that speaks of the same thing, and among equal ones
+/// that with the strongest faces, as early as possible. The end of a chapter is not given away.
+fn scene_for(said: &str, chapter: &Script) -> Option<SceneSrc> {
+    let half = chapter.scenes.len().div_ceil(2);
+    let alive = |s: &&SceneSrc| !["chat", "split", "quiz"].contains(&s.bg.as_str()) && s.setup.iter().any(|c| matches!(c, Cue::Enter { .. }));
+    let worth = |s: &SceneSrc| {
+        let words = s.lines.iter().map(Line::caption_text).collect::<Vec<_>>().join(" ");
+        let strong = s.setup.iter().filter(|c| matches!(c, Cue::Enter { args, .. } if args.get("face").is_some_and(|f| STRONG.contains(&f.as_str())))).count();
+        about(said, &words) * 10.0 + strong as f32
+    };
+    // the first one of those that are as good
+    chapter.scenes[..half].iter().filter(alive).rev().max_by(|a, b| worth(a).total_cmp(&worth(b))).cloned()
+}
+
+const STRONG: [&str; 6] = ["shock", "yell", "crazy", "angry", "worried", "sick"];
+
+/// The first ten seconds of a long video show pictures of its chapters, one for every sentence: from the
+/// chapter that the sentence speaks of, or from the last one that is left, because that is what the
+/// beginning promises. The host comes with the last sentence.
+fn cold_open(s: &mut Script, chapters: &[Script]) {
+    let Some(host) = s.scenes.first_mut().filter(|x| x.include.is_empty()) else { return };
+    let args = |list: &[(&str, &str)]| -> Args { list.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect() };
+    let mut left: Vec<&Script> = chapters.iter().collect();
+    let mut open: Vec<SceneSrc> = vec![];
+    while host.lines.len() > 1 && !left.is_empty() {
+        let said = host.lines[0].caption_text();
+        let fits: Vec<f32> = left.iter().map(|c| about(&said, &c.narration())).collect();
+        let best = (0..left.len()).max_by(|a, b| fits[*a].total_cmp(&fits[*b])).unwrap_or(0);
+        let Some(mut scene) = scene_for(&said, left.remove(best)) else { continue };
+        let line = host.lines.remove(0);
+        let mut words: Vec<Word> = line.words.into_iter().map(|w| Word { cues: vec![], ..w }).collect();
+        // slowly nearer, and a blow with the first picture
+        if let Some(w) = words.first_mut() {
+            w.cues = vec![Cue::Camera(args(&[("zoom", "1.15"), ("dur", "2.5")])), Cue::Sfx { name: if open.is_empty() { "boom" } else { "whoosh" }.into(), args: Args::new() }];
+        }
+        // nobody smiles at the worst moment, and in the middle of the sentence it gets worse
+        let mut then = vec![];
+        for c in &mut scene.setup {
+            if let Cue::Enter { id, args: a, .. } = c
+                && let Some(face) = a.get_mut("face")
+            {
+                if !STRONG.contains(&face.as_str()) {
+                    *face = "worried".into();
+                }
+                let mut more = args(&[("face", if face == "shock" { "yell" } else { "shock" })]);
+                if a.get("pose").is_some_and(|p| ["stand", "hips", "cross", "think", "present"].contains(&p.as_str())) {
+                    more.insert("pose".into(), "panic".into());
+                }
+                then.push(Cue::Change { id: id.clone(), args: more });
+            }
+        }
+        let middle = words.len() / 2;
+        if middle > 0 {
+            words[middle].cues = then;
+        }
+        scene.lines = vec![Line { words, tail: vec![], ..line }];
+        if !open.is_empty() {
+            scene.args.insert("cut".into(), "whip".into());
+        }
+        open.push(scene);
+    }
+    if !open.is_empty() {
+        host.args.insert("cut".into(), "whip".into());
+        s.scenes.splice(0..0, open);
     }
 }
 
@@ -284,7 +368,7 @@ fn frame(text: &str, n: usize) -> Frame {
 
 fn assemble(f: &Frame, host: &str, chapters: &[Chapter]) -> String {
     let thumb = if f.thumb.is_empty() { format!("{} STORIES", chapters.len()) } else { f.thumb.to_uppercase() };
-    let mut o = format!("title: {}\nabout: {}\ntags: {}\nthumb: 2 \"{thumb}\"\n---\n", f.title, f.about, f.tags);
+    let mut o = format!("title: {}\nabout: {}\ntags: {}\nthumb: auto \"{thumb}\"\n---\n", f.title, f.about, f.tags);
     let mut parts = f.intro.split_inclusive(['.', '!', '?']).map(str::trim).filter(|s| !s.is_empty());
     o += &format!("== rays color=gold\n@ {host}#host c face=smug pose=hips\n{{host face=happy pose=present; !whoosh}} {}\n", parts.next().unwrap_or("Here we go."));
     for (i, p) in parts.enumerate() {
@@ -331,5 +415,24 @@ mod tests {
         assert_eq!(order, ["", "one", "", "two", "", "three", ""]);
         assert!(s.narration().starts_with("Three ideas. All of them were bad!"));
         assert!(s.narration().contains("Now a worse one."));
+        // with a hook the pictures of the chapters come before the host
+        let chapter = |who: &str| parse(&format!("title: X\n---\n== city\n@ {who}#a l face=smug\nHello.\n\n== farm\n@ {who}#a l face=shock\nOh {{a pose=run}} no.\n\n== sea\n@ {who}#a l face=yell\nThe end.\n\n== sea\nBye.\n")).unwrap();
+        let (told, mut open) = (s.narration(), s.clone());
+        cold_open(&mut open, &[chapter("major"), chapter("queen"), chapter("emu")]);
+        assert_eq!(open.scenes[..3].iter().map(|x| x.bg.as_str()).collect::<Vec<_>>(), ["farm", "farm", "rays"], "the end of a chapter is not given away");
+        assert!(matches!(&open.scenes[0].setup[0], Cue::Enter { kind, .. } if kind == "emu"), "the last chapter first");
+        assert_eq!(open.narration(), told, "every word stays");
+        assert!(studio_domain::script::print(&open).contains("face=yell"), "and in the middle of a sentence it gets worse");
+        // a sentence gets the chapter that it speaks of
+        let mut fits = s.clone();
+        let wolf = parse("title: X\n---\n== snow\n@ fox#a l face=happy pose=hips\nThe first story is about a wolf.\n\n== sea\nBye.\n").unwrap();
+        let first = fits.scenes[0].lines[0].caption_text();
+        let wolf = Script { scenes: vec![SceneSrc { lines: fits.scenes[0].lines[..1].to_vec(), ..wolf.scenes[0].clone() }], ..wolf };
+        cold_open(&mut fits, &[wolf, chapter("queen"), chapter("emu")]);
+        assert_eq!(fits.scenes[0].bg, "snow", "{first}");
+        assert!(matches!(&fits.scenes[0].setup[0], Cue::Enter { args, .. } if args["face"] == "worried"), "nobody smiles there");
+        assert!(parse(&studio_domain::script::print(&open)).is_ok());
+        cold_open(&mut open, &[]);
+        assert_eq!(open.scenes.len(), s.scenes.len() + 2);
     }
 }

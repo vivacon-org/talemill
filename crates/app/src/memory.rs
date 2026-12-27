@@ -5,14 +5,15 @@ use studio_domain::channel::Channel;
 use studio_domain::kind::Kind;
 use studio_domain::ports::Choice;
 use studio_domain::script::Script;
+use studio_domain::teaser::is_teaser;
 use studio_domain::variety::{Print, Recipe, Variety, look, next};
 
 impl Studio {
-    /// The videos of a channel, the newest first, without "but". A long video that shows
-    /// other videos repeats them on purpose and does not count.
+    /// The videos of a channel, the newest first, without "but". A long video that shows other
+    /// videos, and a teaser that shows a part of one, repeat them on purpose and do not count.
     pub fn prints(&self, channel: &Channel, but: &str) -> Vec<Print> {
         let others = self.scripts(&channel.id).into_iter().filter(|s| s.0 != but).map(|s| s.1);
-        others.filter(|s| s.scenes.iter().all(|x| x.include.is_empty())).map(|s| Print::of(&s, channel)).collect()
+        others.filter(|s| s.scenes.iter().all(|x| x.include.is_empty()) && !is_teaser(s)).map(|s| Print::of(&s, channel)).collect()
     }
 
     /// Would somebody who sees the last videos one after the other see a pattern?

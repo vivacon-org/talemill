@@ -21,9 +21,5 @@ music = [
     "warm",
     "modern",
 ]
-formats = [
-    "tall",
-    "wide",
-]
 footer = ""
 tags = "science, earth, geography, explained, facts, animation"

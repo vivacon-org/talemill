@@ -26,21 +26,14 @@ fn aspect(ed: Ed) -> Aspect {
     if ed.wide.get() { Aspect::Wide } else { Aspect::Tall }
 }
 
-/// The formats of the film: one picture can be for both. The one that is on the screen is always there.
-fn formats(ed: Ed) -> Vec<Aspect> {
-    let (only, on) = (ed.script.with(|s| s.get("formats").to_string()), aspect(ed));
-    let all: Vec<Aspect> = [Aspect::Tall, Aspect::Wide].into_iter().filter(|a| only.is_empty() || only.contains(a.name())).collect();
-    if all.contains(&on) { all } else { vec![on] }
-}
-
 /// Asks for a job that paints: one shot, or all that are missing.
 fn paint(ed: Ed, shot: Option<usize>) {
     ed.playing.set(false);
-    let formats: Vec<&str> = untrack(|| formats(ed)).into_iter().map(|a| a.name()).collect();
+    let format = untrack(|| aspect(ed)).name();
     spawn_local(async move {
         // the newest change may still be on its way
         let r = match ed.store().await {
-            Ok(()) => api::post::<Job>(&ed.url("/paint"), &serde_json::json!({ "formats": formats, "shot": shot })).await,
+            Ok(()) => api::post::<Job>(&ed.url("/paint"), &serde_json::json!({ "formats": [format], "shot": shot })).await,
             Err(e) => Err(e),
         };
         match r {

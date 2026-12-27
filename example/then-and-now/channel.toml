@@ -17,9 +17,5 @@ kind = "then-now"
 voice = "am_michael"
 speed = 1.12
 music = []
-formats = [
-    "tall",
-    "wide",
-]
 footer = ""
 tags = "history, then and now, comparison, facts, everyday life"

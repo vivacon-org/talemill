@@ -7,6 +7,7 @@ use studio_domain::storyboard::Aspect;
 pub const CHAPTERS: &str = "Writing the chapters";
 pub const LINKS: &str = "Joining the chapters";
 pub const WORKED: &str = "Working it out";
+pub const MOMENT: &str = "Choosing the moment for the teaser";
 pub const PICTURES: &str = "Choosing the pictures";
 pub const VOICE: &str = "Recording the voice";
 pub const PROOF: &str = "Checking the plan before drawing";
@@ -21,10 +22,11 @@ pub const CHECK: &str = "Checking the quality";
 /// What will be done, in this order.
 pub fn of(work: &Work) -> Vec<&'static str> {
     match work {
-        Work::Order(o) if o.is_long() => [vec![CHAPTERS, LINKS, VOICE], if o.look_first { vec![] } else { films(&[Aspect::Wide]) }].concat(),
-        Work::Order(o) => [words(o), vec![PICTURES, VOICE, PROOF], if o.look_first { vec![] } else { films(&formats(&o.formats)) }].concat(),
+        Work::Order(o) if o.is_long() => [vec![CHAPTERS, LINKS, VOICE], if o.look_first { vec![] } else { films(&[o.format()]) }].concat(),
+        Work::Order(o) => [words(o), vec![PICTURES, VOICE, PROOF], if o.look_first { vec![] } else { films(&[o.format()]) }].concat(),
+        Work::Teaser { .. } => [vec![MOMENT, VOICE, PROOF], films(&[Aspect::Tall])].concat(),
         Work::Make { formats, .. } => [vec![VOICE], films(formats)].concat(),
-        Work::Words { .. } => vec![TRANSLATE, TALL],
+        Work::Words { wide, .. } => vec![TRANSLATE, if *wide { WIDE } else { TALL }],
         Work::Paint { .. } => vec![VOICE, PAINT],
     }
 }
@@ -38,7 +40,7 @@ fn words(o: &Order) -> Vec<&'static str> {
     }
 }
 
-fn films(f: &[Aspect]) -> Vec<&'static str> {
+pub fn films(f: &[Aspect]) -> Vec<&'static str> {
     f.iter().map(|a| drawing(*a)).chain([CHECK]).collect()
 }
 
@@ -51,12 +53,6 @@ pub fn is_drawing(name: &str) -> bool {
     matches!(name, TALL | WIDE)
 }
 
-/// "tall", "wide"; nothing means both.
-pub fn formats(names: &[String]) -> Vec<Aspect> {
-    let v: Vec<Aspect> = [Aspect::Tall, Aspect::Wide].into_iter().filter(|a| names.is_empty() || names.iter().any(|n| n == a.name())).collect();
-    if v.is_empty() { vec![Aspect::Tall, Aspect::Wide] } else { v }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -67,9 +63,11 @@ mod tests {
             f(&mut o);
             of(&Work::Order(o))
         };
-        assert_eq!(o(|_| ()), [FACTS, STORY, PICTURES, VOICE, PROOF, TALL, WIDE, CHECK]);
+        assert_eq!(o(|_| ()), [FACTS, STORY, PICTURES, VOICE, PROOF, TALL, CHECK], "one video, one format");
         assert_eq!(o(|o| (o.text, o.look_first) = ("Mine.".into(), true)), [PICTURES, VOICE, PROOF]);
-        assert_eq!(o(|o| (o.fun, o.formats) = (true, vec!["wide".into()])), [STORY, PICTURES, VOICE, PROOF, WIDE, CHECK]);
+        assert_eq!(o(|o| (o.fun, o.text) = (true, "word ".repeat(700))), [PICTURES, VOICE, PROOF, WIDE, CHECK], "too long for a Short");
+        assert_eq!(o(|o| o.length = "long".into()), [CHAPTERS, LINKS, VOICE, WIDE, CHECK]);
+        assert_eq!(of(&Work::Teaser { channel: String::new(), slug: String::new(), long: String::new() }), [MOMENT, VOICE, PROOF, TALL, CHECK]);
         assert_eq!(of(&Work::Make { channel: String::new(), slug: String::new(), formats: vec![Aspect::Tall] }), [VOICE, TALL, CHECK]);
     }
 }

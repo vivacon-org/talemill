@@ -12,7 +12,8 @@ pub use studio_domain::ledger::{Job, Mark, NewPost, Numbers, Post, Step};
 pub use studio_domain::library::{Deed, Past, State, Topic};
 pub use studio_domain::ports::{Field, Part, Plug};
 use studio_domain::script::Script;
-use studio_domain::storyboard::Storyboard;
+use studio_domain::length::SHORT_ENDS;
+use studio_domain::storyboard::{Aspect, Storyboard};
 use studio_domain::style::Style;
 use studio_domain::truth::Truth;
 
@@ -52,7 +53,13 @@ pub struct Card {
     pub series: String,
     pub kind: String,
     pub style: String,
-    /// Finished formats: "tall", "wide".
+    /// The format it has: "tall" or "wide".
+    #[serde(default)]
+    pub format: String,
+    /// It brings people to this long video: a teaser, or one of its chapters.
+    #[serde(default)]
+    pub full: String,
+    /// Finished films: "tall", "wide". An older video can have both.
     pub ready: Vec<String>,
     /// Changed after the last finished video.
     pub stale: bool,
@@ -107,7 +114,11 @@ pub struct Order {
     pub style: String,
     pub voice: String,
     pub music: String,
-    pub formats: Vec<String>,
+    /// It begins calmly, without a hook in the first ten seconds.
+    pub calm: bool,
+    /// Only a long video: also a teaser for it, and a Short from every chapter.
+    pub teaser: bool,
+    pub shorts: bool,
     /// "short", "quick" or "long" (see domain::length).
     pub length: String,
     /// Stop before the video is made, so that the user can look first.
@@ -120,9 +131,14 @@ pub struct Order {
 }
 
 impl Order {
-    /// Own words are always one short video.
+    /// Made of chapters. Own words are always one video.
     pub fn is_long(&self) -> bool {
         self.length == "long" && self.text.trim().is_empty()
+    }
+    /// What it will be, before there is a script (domain::length::format).
+    pub fn format(&self) -> Aspect {
+        let seconds = self.text.split_whitespace().count() as f32 / 2.8;
+        if self.is_long() || seconds > SHORT_ENDS { Aspect::Wide } else { Aspect::Tall }
     }
 }
 

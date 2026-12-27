@@ -1,7 +1,7 @@
 //! An idea, or the user's own words -> a finished script with its voice.
 use super::desk::{Desk, Telling};
 use super::made::{IMPROVED, WARNINGS, WRITER};
-use super::steps::{FACTS, PICTURES, PROOF, STORY, VOICE, WORKED, formats};
+use super::steps::{FACTS, PICTURES, PROOF, STORY, VOICE, WORKED};
 use super::worker::Next;
 use super::make::{describe, translate};
 use crate::Server;
@@ -14,6 +14,7 @@ use studio_app::{Studio, story};
 use studio_domain::channel::Channel;
 use studio_domain::improve::Record;
 use studio_domain::kind::Kind;
+use studio_domain::length::format;
 use studio_domain::script::Script;
 
 pub fn write(s: &Server, d: &Desk, o: &Order) -> Result<Next> {
@@ -37,7 +38,8 @@ pub fn write(s: &Server, d: &Desk, o: &Order) -> Result<Next> {
     d.step(VOICE)?;
     st.speak_while(&e.script, &|| d.wanted())?;
     d.step(PROOF)?;
-    let p = st.polish_video(&o.channel, &o.slug, &formats(&o.formats), &|t| d.note(t))?;
+    let one = format(&e.script);
+    let p = st.polish_video(&o.channel, &o.slug, &[one], &|t| d.note(t))?;
     st.keep_note(&e, IMPROVED, &records.iter().map(Record::text).chain([p.text()]).collect::<Vec<_>>())?;
     describe(s, d, &open()?)?;
     // is it boring? Without an answer the video is just as complete
@@ -53,11 +55,11 @@ pub fn write(s: &Server, d: &Desk, o: &Order) -> Result<Next> {
         return Ok(Next::default());
     }
     // the subtitles are translated while the video is drawn
-    Ok(Next { formats: formats(&o.formats), ..Default::default() })
+    Ok(Next { formats: vec![one], ..Default::default() })
 }
 
 fn kind(st: &Studio, o: &Order) -> Result<Kind> {
-    let kind = st.kind(&st.channel_as(&o.channel, &o.kind)?.kind).with(o.truth);
+    let kind = st.kind(&st.channel_as(&o.channel, &o.kind)?.kind).with(o.truth).calm(o.calm);
     Ok(if o.length == "quick" { studio_domain::length::quick(&kind) } else { kind })
 }
 
@@ -92,9 +94,6 @@ impl Writing<'_> {
         if o.length == "quick" {
             script.meta.insert("length".into(), "quick".into());
         }
-        if o.formats.len() == 1 {
-            script.meta.insert("formats".into(), o.formats[0].clone());
-        }
         Ok((script, draft))
     }
 
@@ -108,6 +107,7 @@ impl Writing<'_> {
         if kind.computed() {
             d.step(WORKED)?;
             let (text, warnings) = st.tell(&o.idea, &self.channel)?;
+            let text = st.pitched(&text, kind, &|| d.wanted())?;
             return Ok(Draft { text: st.recipe(&self.channel, kind).dress(&text), warnings, ..Default::default() });
         }
         // a joke or an invented story claims nothing

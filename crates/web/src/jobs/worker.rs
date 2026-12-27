@@ -1,7 +1,7 @@
 //! A background thread: takes the jobs of its hand in order, for ever.
 use super::desk::Desk;
 use super::queue::{Hand, Taken, Work};
-use super::{chapters, make, order};
+use super::{chapters, make, order, teaser};
 use crate::Server;
 use anyhow::Result;
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -15,6 +15,8 @@ pub struct Next {
     pub formats: Vec<Aspect>,
     /// Other videos to draw after it: slug and title.
     pub shorts: Vec<(String, String)>,
+    /// It is a long one that may need a teaser.
+    pub teaser: bool,
 }
 
 pub fn work(s: &Server, hand: Hand) {
@@ -40,6 +42,7 @@ fn one(s: &Server, d: &Desk, job: &Taken) -> Result<Next> {
     match &job.work {
         Work::Order(o) if o.is_long() => return chapters::write(s, d, o, job.again),
         Work::Order(o) => return order::write(s, d, o),
+        Work::Teaser { channel, slug, long } => return teaser::write(s, d, channel, slug, long),
         Work::Make { formats, .. } => make::films(s, d, &episode()?, formats)?,
         Work::Words { language, .. } => make::words(s, d, &episode()?, language)?,
         Work::Paint { formats, shot, .. } => make::paint(s, d, &episode()?, formats, *shot)?,
@@ -51,7 +54,13 @@ fn one(s: &Server, d: &Desk, job: &Taken) -> Result<Next> {
 fn hand_over(s: &Server, d: &Desk, job: &Taken, next: Next) {
     let channel = job.work.whose().0;
     let film = |slug: &str, formats| Work::Make { channel: channel.into(), slug: slug.into(), formats };
-    d.written();
+    d.written(&next.formats);
+    if next.teaser
+        && let Err(e) = teaser::with_the_film(s, channel, job.work.whose().1)
+    {
+        // the long video is made anyway, and its page has a button for a teaser
+        eprintln!("no teaser: {e:#}");
+    }
     s.jobs.go_on(d.id, film(job.work.whose().1, next.formats));
     for (slug, title) in &next.shorts {
         s.jobs.add(film(slug, vec![Aspect::Tall]), title);

@@ -1,0 +1,176 @@
+//! A teaser for a long video: a Short that shows the beginning of its best chapter, stops right before
+//! the surprise and sends people to the full video. The writer only says where to stop and what the
+//! last words are; code cuts the scenes (domain/teaser.rs). Without a writer it still works.
+use crate::draft::voice;
+use crate::editor::lines;
+use crate::wording::clip;
+use crate::Studio;
+use anyhow::{Result, ensure};
+use studio_domain::hook::{Pitch, ask_title};
+use studio_domain::kind::Kind;
+use studio_domain::length::is_long;
+use studio_domain::script::Script;
+use studio_domain::stage::unsupported;
+use studio_domain::teaser::{Cut, cut, is_teaser, stops, usual_stop};
+
+/// What is said when the writer has no better idea.
+const CLIFF: &str = "And that was the easy part. How does this end?";
+
+/// Where a teaser stops, and what is new in it.
+struct Choice {
+    chapter: usize,
+    stop: usize,
+    hook: String,
+    cliff: String,
+    pitch: Pitch,
+}
+
+impl Studio {
+    /// The teasers that bring people to this video.
+    pub fn teasers(&self, channel: &str, slug: &str) -> Vec<(String, Script)> {
+        self.scripts(channel).into_iter().filter(|(_, s)| is_teaser(s) && s.get("full") == slug).collect()
+    }
+
+    /// The script of a new teaser. "say" hears what is done and answers false to stop.
+    pub fn tease(&self, channel: &str, slug: &str, say: &dyn Fn(&str) -> bool) -> Result<Script> {
+        let long = self.read_script(channel, slug)?;
+        ensure!(is_long(&long), "only a long video needs a teaser: this one is a Short itself");
+        let mut parts = vec![];
+        for x in long.scenes.iter().filter(|x| !x.include.is_empty()) {
+            parts.push(self.read_script(channel, x.include.rsplit('/').next().unwrap_or("").trim())?);
+        }
+        if parts.is_empty() {
+            // one long story without chapters
+            parts.push(long.clone());
+        }
+        // every teaser of the same video shows something else, as long as there is something else
+        let used: Vec<String> = self.teasers(channel, slug).into_iter().map(|t| t.1.narration()).collect();
+        let fresh = |p: &Script| !used.iter().any(|u| p.scenes.iter().flat_map(|s| &s.lines).nth(1).is_some_and(|l| u.contains(&l.caption_text())));
+        let mut open: Vec<usize> = (0..parts.len()).filter(|i| usual_stop(&parts[*i]).is_some() && fresh(&parts[*i])).collect();
+        if open.is_empty() {
+            open = (0..parts.len()).filter(|i| usual_stop(&parts[*i]).is_some()).collect();
+        }
+        ensure!(!open.is_empty(), "there is too little in this video for a teaser");
+        ensure!(say("Looking for the moment to stop"), "stopped");
+        let c = self.choose(&long, &parts, &open, say)?;
+        let host = self.host(&self.channel(channel)?);
+        cut(&Cut { long: &long, slug, chapter: &parts[c.chapter], stop: c.stop, host: &host, hook: &c.hook, cliff: &c.cliff, pitch: &c.pitch })
+    }
+
+    fn choose(&self, long: &Script, parts: &[Script], open: &[usize], say: &dyn Fn(&str) -> bool) -> Result<Choice> {
+        let kind = self.kind_of(long);
+        // the last chapter is the one that the beginning of a long video promises
+        let last = open[open.len() - 1];
+        let own = |i: usize| Pitch::of(parts[i].get("title"), parts[i].get("thumb"));
+        let mut c = Choice { chapter: last, stop: usual_stop(&parts[last]).unwrap_or(0), hook: String::new(), cliff: CLIFF.into(), pitch: own(last) };
+        if let Some(w) = self.writer.as_ref() {
+            match w.write_live(voice(&kind), &question(long, parts, open), &|_| say("")) {
+                Ok(answer) => read(&answer, parts, open, &mut c),
+                Err(e) if format!("{e:#}").ends_with("stopped") => return Err(e),
+                Err(e) => eprintln!("the teaser is cut by the rules: {e:#}"),
+            }
+        }
+        if !c.pitch.fits() || !c.pitch.urgent() {
+            c.pitch = self.sharper(&parts[c.chapter], c.pitch, &kind, say)?;
+        }
+        Ok(c)
+    }
+
+    fn sharper(&self, chapter: &Script, now: Pitch, kind: &Kind, say: &dyn Fn(&str) -> bool) -> Result<Pitch> {
+        if self.writer.as_ref().is_none() {
+            return Ok(now);
+        }
+        match self.pitches(&chapter.narration(), &now, kind, &|| say("")) {
+            Ok(all) => Ok(all.into_iter().next().unwrap_or(now)),
+            Err(e) if format!("{e:#}").ends_with("stopped") => Err(e),
+            Err(_) => Ok(now),
+        }
+    }
+}
+
+/// The number of every line, and the lines after which a teaser may stop.
+fn numbers(parts: &[Script], open: &[usize]) -> Vec<(usize, usize, bool)> {
+    parts
+        .iter()
+        .enumerate()
+        .flat_map(|(i, p)| {
+            let ok = if open.contains(&i) { stops(p) } else { vec![] };
+            (0..p.scenes.iter().map(|s| s.lines.len()).sum()).map(move |l| (i, l, ok.contains(&l)))
+        })
+        .collect()
+}
+
+fn question(long: &Script, parts: &[Script], open: &[usize]) -> String {
+    let mut told = String::new();
+    let mut at = usize::MAX;
+    let said: Vec<Vec<String>> = parts.iter().map(|p| p.scenes.iter().flat_map(|s| &s.lines).map(|l| l.caption_text()).collect()).collect();
+    for (n, (i, l, may)) in numbers(parts, open).into_iter().enumerate() {
+        if at != i {
+            told += &format!("\nCHAPTER: {}\n", parts[i].get("title"));
+            at = i;
+        }
+        told += &format!("{}{}. {}\n", if may { "*" } else { "" }, n + 1, said[i][l]);
+    }
+    format!(
+        "THE TEXT OF A LONG VIDEO, \"{}\", with a number before every sentence:\n{}\nMake a teaser for it: a Short of 30 seconds whose only job is that people want to see the full video. It shows one chapter from its first sentence on and stops right before the surprise. Then somebody says two short sentences that leave everybody hanging.\n- STOP is the number of the last sentence that is shown: the one after which nobody can stop watching. Choose the chapter whose beginning grips most. Only the sentences with a * are possible.\n- HOOK is one sentence with at most 12 words for the very first second: the most dangerous or the strangest thing of this chapter.\n- CLIFF is two sentences with at most 22 words together: what is at stake at this moment, and then a question that only the rest of the video answers. The answer must not be in the sentences that are shown, so never stop after a surprise, only before it.\nNo name and no number that is not in this chapter.\n\n{}\nFill in this form, line by line, and write nothing else:\nSTOP |\nHOOK |\nCLIFF |\nTITLE |\nTHUMB | 2 to 4 words | 1 to 3 words",
+        long.get("title"),
+        clip(&told, 16_000),
+        ask_title("in this chapter")
+    )
+}
+
+/// Takes from the answer what can be used; the rest stays as the rules chose it.
+fn read(answer: &str, parts: &[Script], open: &[usize], c: &mut Choice) {
+    let get = |k: &str| lines(answer, k).into_iter().next().unwrap_or_default().replace('\u{2019}', "'");
+    let all = numbers(parts, open);
+    let wanted = get("STOP").split(|c: char| !c.is_ascii_digit()).find_map(|p| p.parse::<usize>().ok()).and_then(|n| all.get(n.checked_sub(1)?).copied());
+    // a sentence without a star: the nearest one of the same chapter that has one
+    let near = |(i, l, _): (usize, usize, bool)| all.iter().filter(|x| x.0 == i && x.2).min_by_key(|x| x.1.abs_diff(l)).map(|x| (i, x.1));
+    // the other lines belong to the chapter that was chosen, so without one they are worth nothing
+    let Some(at) = wanted.and_then(near) else { return };
+    (c.chapter, c.stop) = at;
+    let story = parts[c.chapter].narration();
+    let words = |t: &str| t.split_whitespace().count();
+    let (hook, cliff) = (get("HOOK"), get("CLIFF"));
+    if (3..=14).contains(&words(&hook)) && unsupported(&hook, &story).is_empty() {
+        c.hook = if hook.ends_with(['.', '!', '?']) { hook } else { hook + "." };
+    }
+    if (4..=30).contains(&words(&cliff)) && unsupported(&cliff, &story).is_empty() {
+        // without a question nobody needs the answer
+        c.cliff = if cliff.trim_end().ends_with('?') { cliff } else { format!("{}. What happens now?", cliff.trim_end().trim_end_matches(['.', '!'])) };
+    }
+    let thumb = get("THUMB").split('|').map(|w| w.trim().to_uppercase()).filter(|w| !w.is_empty()).collect::<Vec<_>>().join("|");
+    let p = Pitch::of(&get("TITLE").replace('"', "").split('|').map(str::trim).collect::<Vec<_>>().join(", "), &thumb.replace('"', ""));
+    c.pitch = if p.fits() && p.honest(&story) { p } else { Pitch::of(parts[c.chapter].get("title"), parts[c.chapter].get("thumb")) };
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use studio_domain::script::parse;
+
+    fn part(title: &str) -> Script {
+        let line = "The army drove to the farm with guns.\n";
+        parse(&format!("title: {title}\nthumb: auto \"OLD|WORDS\"\n---\n{}", format!("== city\n{line}{line}\n").repeat(5))).unwrap()
+    }
+
+    #[test]
+    fn the_writer_chooses_where_it_stops() {
+        let parts = [part("One"), part("Two")];
+        let q = question(&parse("title: Long\n---\n== city\nHi.\n").unwrap(), &parts, &[1]);
+        assert!(q.contains("CHAPTER: Two") && q.contains("\n1. The army") && q.contains("\n*16. The army") && !q.contains("*5."), "the first one has a teaser already: {q}");
+        let choose = |a: &str| {
+            let mut c = Choice { chapter: 1, stop: 8, hook: String::new(), cliff: CLIFF.into(), pitch: Pitch::default() };
+            read(a, &parts, &[0, 1], &mut c);
+            c
+        };
+        let c = choose("STOP | 6\nHOOK | The army ran out of time.\nCLIFF | One night was left.\nTITLE | \"One Night Left on the Farm\"\nTHUMB | no way | out");
+        assert_eq!((c.chapter, c.stop, c.hook.as_str(), c.cliff.as_str()), (0, 5, "The army ran out of time.", "One night was left. What happens now?"));
+        assert_eq!(c.pitch, Pitch { title: "One Night Left on the Farm".into(), thumb: "NO WAY|OUT".into() });
+        // an impossible place, invented numbers and names, no answer at all
+        let c = choose("STOP | 11\nHOOK | In 1850 General Custer came.\nCLIFF | Who told Napoleon about the 700 guns?\nTITLE | 99 Hours Left\nTHUMB | RUN|NOW");
+        assert_eq!((c.chapter, c.stop, c.hook.as_str(), c.cliff.as_str(), c.pitch.title.as_str()), (1, 4, "", CLIFF, "Two"));
+        assert_eq!(choose("Sorry.").stop, 8);
+        assert_eq!(choose("STOP | 300\nCLIFF | One night was left. Who won?").cliff, CLIFF, "these words belong to nothing");
+    }
+}

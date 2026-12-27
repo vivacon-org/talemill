@@ -3,18 +3,19 @@ use anyhow::Result;
 use std::path::PathBuf;
 use std::time::Instant;
 use studio_app::Studio;
+use studio_domain::length::format;
 use studio_domain::lint::Level;
 use studio_domain::storyboard::Aspect;
 
 pub fn improve(s: &Studio, scripts: Vec<String>, look: bool) -> Result<()> {
-        let both = [Aspect::Tall, Aspect::Wide];
     for f in scripts {
         let t = Instant::now();
         let e = s.find(&f)?;
+        let one = [format(&e.script)];
         let p = match () {
-            () if look => s.polish(&e, &both, &|_| true),
-            () if e.channel.id.is_empty() => s.polish_file(f.as_ref(), &both, &|_| true),
-            () => s.polish_video(&e.channel.id, &e.slug, &both, &|_| true),
+            () if look => s.polish(&e, &one, &|_| true),
+            () if e.channel.id.is_empty() => s.polish_file(f.as_ref(), &one, &|_| true),
+            () => s.polish_video(&e.channel.id, &e.slug, &one, &|_| true),
         };
         match p {
             Ok(p) => {
@@ -56,12 +57,11 @@ pub fn check(s: &Studio, scripts: Vec<String>) -> Result<()> {
     for f in scripts {
         let e = s.find(&f)?;
         let b = s.plan(&e)?;
-        for a in [Aspect::Tall, Aspect::Wide] {
-            let r = s.check_plan(&e, &b, a)?;
-            println!("{} {} {:.0}s: {:.0}", e.slug, a.name(), b.duration, r.score());
-            for l in r.text().lines().filter(|l| l.contains("  look ") || l.contains("  FIX ")) {
-                println!("{l}");
-            }
+        let a = format(&e.script);
+        let r = s.check_plan(&e, &b, a)?;
+        println!("{} {} {:.0}s: {:.0}", e.slug, a.name(), b.duration, r.score());
+        for l in r.text().lines().filter(|l| l.contains("  look ") || l.contains("  FIX ")) {
+            println!("{l}");
         }
     }
     Ok(())

@@ -25,9 +25,5 @@ music = [
     "medieval",
     "busy",
 ]
-formats = [
-    "tall",
-    "wide",
-]
 footer = ""
 tags = ""

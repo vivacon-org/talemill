@@ -22,9 +22,10 @@ use leptos::prelude::*;
 use leptos::task::spawn_local;
 use std::collections::BTreeSet;
 use studio_api::domain::edit::Moment;
+use studio_api::domain::length::format;
 use studio_api::domain::script::Script;
 use studio_api::domain::shots::is_painted;
-use studio_api::domain::storyboard::Scene;
+use studio_api::domain::storyboard::{Aspect, Scene};
 use studio_api::{FACTS, Job, Plan, STORY, Video};
 
 /// What all parts of the editor share.
@@ -390,7 +391,6 @@ pub fn Editor(channel: String, slug: String) -> impl IntoView {
                     }
                     ed.warnings.set(v.warnings);
                     if let Some(s) = v.script {
-                        ed.wide.set(s.get("formats") == "wide");
                         ed.version.set_value(Some(v.version));
                         ed.known.set_value(s.clone());
                         ed.script.set(s);
@@ -403,6 +403,9 @@ pub fn Editor(channel: String, slug: String) -> impl IntoView {
             }
         })
     };
+    // the one format of this video; a text that grows too long for a Short becomes wide
+    let shape = Memo::new(move |_| ed.script.with(format));
+    Effect::new(move |_| ed.wide.set(shape.get() == Aspect::Wide));
     let (jc, js) = (channel.clone(), slug.clone());
     let job = Memo::new(move |_| app.jobs.with(|j| j.iter().rev().find(|j| j.channel == jc && j.slug == js).cloned()));
     // the script appears while the job runs

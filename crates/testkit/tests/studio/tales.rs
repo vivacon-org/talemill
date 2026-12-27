@@ -20,7 +20,7 @@ fn teller() -> ScriptedWriter {
 }
 
 fn write(k: &Kit, topic: &str, truth: Truth) -> Result<(Script, Vec<String>)> {
-    let (slug, warnings) = k.studio.write(topic, "", CHANNEL, truth, 3)?;
+    let (slug, warnings) = k.studio.write(topic, "", CHANNEL, truth, false, 3)?;
     Ok((k.studio.read_script(CHANNEL, &slug)?, warnings))
 }
 
@@ -162,6 +162,7 @@ fn novelist() -> ScriptedWriter {
         .on("needs chapters. turns everything around.", &chapters)
         .on("video of ten minutes needs chapters documented", "Nothing at all | never happened")
         .on("write the words that hold them together", "title: Dora and the Aliens\nabout: Two sentences. Here they are.\ntags: a, b\nthumb: DORA|WINS\nINTRO: The aliens came on a Monday. Dora was at work. Wait for the last part.\nEND: Nobody thanked her. She did not expect it.")
+        .on(ask::PITCH, "The Aliens Lost Everything | NO WAY | OUT\nBEST | 1")
 }
 
 #[test]
@@ -175,7 +176,7 @@ fn a_long_video_can_be_one_invented_story() {
         assert!(chapters.len() >= 6 && chapters.iter().all(|c| c.invented));
         assert_eq!(warnings.iter().filter(|w| w.contains("so I invented the story")).count(), usize::from(truth == Truth::Found), "{warnings:?}");
         let long = s.join_chapters("aliens against Dora", &c, &kind, &chapters).unwrap();
-        assert_eq!(long.get("own"), "fiction");
+        assert_eq!((long.get("own"), long.get("title")), ("fiction", "The Aliens Lost Everything"), "the first title had no danger in it");
         let q = asked(&k, ask::DRAFT).pop().unwrap();
         assert!(q.contains("their names and the rules of this world stay") && q.contains("Dora meets the aliens again"), "{q}");
         assert!(!asked(&k, "write the words that hold them together")[0].contains("curious, true"));

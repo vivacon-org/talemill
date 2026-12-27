@@ -1,4 +1,5 @@
 //! The quality check: measures a finished video against fixed targets.
+use crate::hook::SECONDS;
 use crate::ports::MediaFacts;
 use crate::script::Script;
 use crate::storyboard::{Aspect, Storyboard};
@@ -78,6 +79,7 @@ fn praise(c: &Check) -> String {
         "longest still moment" => "Something new happens all the time.".into(),
         "changes per minute" => "The picture is lively.".into(),
         "changes in first 3 s" => "The first three seconds catch the eye.".into(),
+        "first 10 seconds" => format!("A lot happens in the first ten seconds ({v}). There most people decide whether they stay."),
         "average scene" => "The scenes have a good length.".into(),
         "text outside the frame" => "All words are inside the picture.".into(),
         "text over text" => "No words lie on top of other words.".into(),
@@ -107,6 +109,7 @@ fn advice(c: &Check) -> String {
         "longest still moment" => format!("Nothing new happens for {v}. Add something there."),
         "changes per minute" => format!("Only {v} changes per minute. Add more things that move or appear."),
         "changes in first 3 s" => "Not much happens in the first three seconds. Show the most surprising thing at once.".into(),
+        "first 10 seconds" => format!("Only {v} in the first ten seconds, better {}. There nine of ten people decide whether they stay.", c.target),
         "average scene" => format!("A scene lasts {v} on average, better {}: split long scenes, join very short ones.", c.target),
         "text outside the frame" => format!("Words are cut off at the edge ({v})."),
         "text over text" => format!("Words lie on top of other words ({v})."),
@@ -166,7 +169,11 @@ pub fn review(script: &Script, b: &Storyboard, aspect: Aspect, m: Option<&MediaF
     let talks = b.scenes.iter().flat_map(|s| &s.said).any(|l| !l.who.is_empty());
     let (first, long, pace) = if talks { ((2.0, 14.0), (2.5, 13.0), (105.0, 190.0)) } else { ((4.0, 14.0), (5.0, 13.0), (150.0, 190.0)) };
     let span = |x: (f32, f32)| format!("{}-{}", x.0, x.1);
-    r.add("script", "hook", format!("{hook} words"), &(span(first) + " words"), within(hook as f32, first.0, first.1, 1.0, 22.0), 3.0);
+    // the user can decide that a video begins calmly
+    let hooked = !crate::hook::calm(script);
+    if hooked {
+        r.add("script", "hook", format!("{hook} words"), &(span(first) + " words"), within(hook as f32, first.0, first.1, 1.0, 22.0), 3.0);
+    }
     let text = script.narration();
     let n: usize = text.split_whitespace().count();
     let sentences = text.matches(['.', '!', '?']).count().max(1);
@@ -205,7 +212,14 @@ pub fn review(script: &Script, b: &Storyboard, aspect: Aspect, m: Option<&MediaF
     let per = ev.len() as f32 / (b.duration / 60.0);
     r.add("pace", "changes per minute", format!("{per:.0}"), "30 or more", within(per, 30.0, 999.0, 10.0, 1000.0), 3.0);
     let early = ev.iter().filter(|t| **t > 0.05 && **t < 3.0).count();
-    r.add("pace", "changes in first 3 s", early.to_string(), "2 or more", within(early as f32, 2.0, 99.0, 0.0, 100.0), 3.0);
+    if hooked {
+        r.add("pace", "changes in first 3 s", early.to_string(), "2 or more", within(early as f32, 2.0, 99.0, 0.0, 100.0), 3.0);
+        // nine of ten people decide in this time
+        if b.duration > SECONDS + 2.0 {
+            let n = ev.iter().filter(|t| **t > 0.05 && **t < SECONDS).count();
+            r.add("pace", "first 10 seconds", format!("{n} changes"), "6 or more", within(n as f32, 6.0, 99.0, 1.0, 100.0), 3.0);
+        }
+    }
     let shot = b.duration / b.scenes.len() as f32;
     r.add("pace", "average scene", format!("{shot:.1} s"), if talks { "4-18 s" } else { "4-12 s" }, within(shot, 4.0, if talks { 18.0 } else { 12.0 }, 2.0, 26.0), 2.0);
 

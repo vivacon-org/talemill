@@ -58,7 +58,7 @@ fn a_topic_waits_until_somebody_tells_it() {
     assert_eq!(s.topics("story").unwrap()[1].spirit, "like a war report from the kitchen");
     s.drop_topic(s.topics("story").unwrap()[0].id).unwrap();
 
-    let (slug, _) = s.write(IDEA, "", CHANNEL, Truth::Only, 3).unwrap();
+    let (slug, _) = s.write(IDEA, "", CHANNEL, Truth::Only, false, 3).unwrap();
     assert!(k.writer.as_ref().unwrap().asked(ask::DRAFT)[0].contains("like a war report from the kitchen"), "the writer hears the spirit");
     assert_eq!(s.topics("story").unwrap().len(), given);
     let all = s.library.topics("story").unwrap();

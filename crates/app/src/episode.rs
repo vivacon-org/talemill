@@ -13,6 +13,14 @@ use studio_domain::script::{self, Script};
 use studio_domain::storyboard::Storyboard;
 use studio_domain::style::Style;
 
+/// The long video that a Short brings people to.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Full {
+    pub title: String,
+    /// Where it can be seen; empty = it was not posted yet.
+    pub link: String,
+}
+
 /// A script, ready to be made.
 pub struct Episode {
     pub slug: String,
@@ -21,6 +29,8 @@ pub struct Episode {
     pub script: Script,
     /// The folder of its files, as the port "Files" knows it.
     pub place: String,
+    /// It is a teaser or a chapter of this one.
+    pub full: Option<Full>,
 }
 
 impl Episode {
@@ -38,7 +48,16 @@ impl Studio {
     /// A video of a channel.
     pub fn open_video(&self, channel: &str, slug: &str) -> Result<Episode> {
         let s = self.read_script(channel, slug).with_context(|| format!("{channel}/{slug}"))?;
-        self.episode(slug, self.channel(channel)?, s)
+        let full = Some(s.get("full")).filter(|f| !f.is_empty()).and_then(|f| self.full(channel, f));
+        Ok(Episode { full, ..self.episode(slug, self.channel(channel)?, s)? })
+    }
+
+    /// None: it is not there any more.
+    fn full(&self, channel: &str, slug: &str) -> Option<Full> {
+        let title = self.read_script(channel, slug).ok()?.get("title").to_string();
+        let posts = self.posts(channel, slug).unwrap_or_default();
+        let link = posts.iter().rev().filter(|p| !p.link.is_empty()).max_by_key(|p| p.platform == "youtube").map_or(String::new(), |p| p.link.clone());
+        Some(Full { title, link })
     }
 
     /// What somebody types: "channel/video", or a loose file.
@@ -87,7 +106,7 @@ impl Studio {
         }
         let style = self.style(s.get("style"));
         let place = files::video(if channel.id.is_empty() { "misc" } else { &channel.id }, slug);
-        Ok(Episode { slug: slug.into(), channel, style, script: s, place })
+        Ok(Episode { slug: slug.into(), channel, style, script: s, place, full: None })
     }
 
     /// Changes when anything changes that can be seen or heard in the video.

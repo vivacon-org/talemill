@@ -7,10 +7,11 @@ mod made;
 mod order;
 mod queue;
 mod steps;
+mod teaser;
 mod worker;
 
 pub use made::{IMPROVED, WARNINGS, made, measured, note_made};
 pub use make::imagine;
 pub use queue::{Hand, Jobs, Work};
-pub use steps::formats;
+pub use teaser::{order as tease, with_the_film};
 pub use worker::work;

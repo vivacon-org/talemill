@@ -27,6 +27,7 @@ mod memory;
 pub mod narrator;
 mod notes;
 pub mod paint;
+pub mod pitch;
 pub mod polish;
 pub mod posts;
 pub mod production;
@@ -39,6 +40,7 @@ mod staging;
 mod store;
 pub mod story;
 pub mod subtitles;
+pub mod teaser;
 pub mod topics;
 mod trash;
 pub mod viewer;
@@ -159,9 +161,9 @@ impl Studio {
         Ok(name)
     }
 
-    /// The pictures that people click on.
-    pub fn thumbnails(&self, e: &Episode, b: &Storyboard) -> Result<()> {
-        self.publisher().thumbnails(e, b, &self.workroom()?)
+    /// The pictures that people click on, in these formats.
+    pub fn thumbnails(&self, e: &Episode, b: &Storyboard, formats: &[Aspect]) -> Result<()> {
+        self.publisher().thumbnails(e, b, formats, &self.workroom()?)
     }
 
     /// Frames side by side, to look at a video in one glance.

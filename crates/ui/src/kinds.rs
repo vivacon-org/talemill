@@ -53,6 +53,24 @@ pub fn LengthCards(#[prop(into)] value: Signal<String>, pick: Callback<String>) 
     }
 }
 
+/// With a hook, or with a calm beginning.
+#[component]
+pub fn HookCards(#[prop(into)] calm: Signal<bool>, pick: Callback<bool>) -> impl IntoView {
+    let all = [
+        (false, "With a hook", "The most dangerous or the strangest moment comes first", "Most people decide in the first ten seconds whether they stay"),
+        (true, "Calm beginning", "The story begins at its beginning", "For quiet stories, and for viewers who know the channel"),
+    ];
+    view! {
+        <div class="lengths">
+            {all.map(|(c, name, about, why)| view! {
+                <button class="length-card" class:on=move || calm.get() == c aria-pressed=move || (calm.get() == c).to_string() on:click=move |_| pick.run(c)>
+                    <b>{name}</b><span>{about}</span><small>{why}</small>
+                </button>
+            }).collect_view()}
+        </div>
+    }
+}
+
 /// Only true, true if something is found, or invented.
 #[component]
 pub fn TruthCards(#[prop(into)] value: Signal<Truth>, pick: Callback<Truth>) -> impl IntoView {

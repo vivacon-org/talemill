@@ -16,7 +16,8 @@ Written in Rust only, the web pages too.
    one channel with its own videos, style, voice and way of talking.
 2. **Type an idea**, or take one from *Topics that wait*. A topic has a **spirit**: how the
    video should feel. Choose how long it is and how it looks.
-   Under **True or invented?** you decide whether it has to be true (see below).
+   Under **True or invented?** you decide whether it has to be true, and under **First ten
+   seconds** whether it begins with a hook (see below).
 3. Press **Make the video** and it does the rest, or **Write it, then let me
    look** to stop before drawing. *My own text* skips the writer.
    **Plan it with me** lets you decide before a word is written: tick the facts,
@@ -35,6 +36,20 @@ An invented story has no sources, and its description says that it is invented. 
 *You are there* and *Countdown* have this choice. The others explain how something is, ask for a right
 answer or show real pictures, so they stay true.
 
+**First ten seconds** is chosen for every video too. *With a hook* (this is how it begins) puts the most
+dangerous or the strangest moment first, then what is at stake, then a question that only the end
+answers. *Calm beginning* starts where the story starts. The title and the thumbnail always look for
+survival and urgency; *Finish*, *Title and thumbnail*, *Find catchier ones* proposes others.
+
+**One video, one format.** A long video is wide, for YouTube. All others are tall, for Shorts, TikTok
+and Reels. Nothing is made twice; under *Finish* you can choose the other format for one video.
+
+**Teasers.** A long video brings its own advertising: a Short of about 30 seconds that shows the
+beginning of one chapter, stops right before the surprise and sends people to the full video. The switch
+is under *Length*, *Long*. For a video that is there already: *Finish*, *Make a teaser*. In YouTube
+Studio, choose the full video as the *Related video* of the Short: links in its description cannot be
+tapped.
+
 You can change everything at every step, also while the video is being made:
 
 | Step | What you can do |
@@ -43,7 +58,7 @@ You can change everything at every step, also while the video is being made:
 | **2 Pictures** | Pick a word, then change what happens there: faces, poses, clothes, things, words, sounds, camera, place. Or click on something in the picture and pull it. Moving drawings have their own settings: month, cities, planets, formation. |
 | **3 Sound** | 11 voices, speed, 54 tunes, volumes. *Feeling*: the voice acts the story: joyful, sad, tense, dry and ten more, with weight on the words that matter. New stories have it; for an older one press *Let the voice act*. To change one sentence, click its mood in step 1. |
 | **4 Style** | Your video in every style. *Make my own* changes lines, colours, letters and paper. |
-| **5 Finish** | Thumbnail, files, text for the upload, subtitles in 18 languages, quality check. |
+| **5 Finish** | Title, thumbnail, format, the file, teasers, text for the upload, subtitles in 18 languages, quality check. |
 
 The preview plays with sound at once; there is no rendering to wait for. Undo is
 ⌘Z. Every change is saved at once; if the studio was away for a moment, the page saves
@@ -160,7 +175,7 @@ lines are translated again. Code checks every line: lost numbers, English left o
 letters, too long to read. It cannot judge whether a joke works in Hindi.
 
 - **YouTube:** download the `.srt` and add it under *Subtitles*; title and description are there too.
-- **TikTok, Reels:** *Make a tall video with these words* draws them into the picture
+- **TikTok, Reels:** *Make a video with these words* draws them into the picture
   (languages with Latin or Cyrillic letters). The voice and the signs stay English.
 - **Every new video:** choose the languages in the settings of the channel.
 
@@ -199,8 +214,8 @@ letters, too long to read. It cannot judge whether a joke works in Hindi.
 | `output/.trash/` | the films of videos in the trash. Delete them yourself |
 | `.cache/` | can be deleted at any time |
 
-A finished folder holds `*-tall.mp4` (1080x1920, captions in the picture), `*-wide.mp4`
-(1920x1080) and two thumbnails. Everything that is text is in the database or made from the script
+A finished folder holds `*-tall.mp4` (1080x1920) or, for a long video, `*-wide.mp4` (1920x1080), and its
+thumbnail. Everything that is text is in the database or made from the script
 when you ask for it, so it is never old: the page *Finish* has the description, the subtitles and
 all measurements, and `package <video> --out <folder>` writes the text as files.
 
@@ -228,20 +243,21 @@ A video is `<channel>/<video>`, as in the address of its page, or a file with a 
 | Command | Does |
 |---|---|
 | `channels`, `topics [channel]` | what there is, and what waits |
-| `write "<topic>" --channel <channel>` | facts, story, pictures: a new video (`--spirit "like a war report"`, `--truth found` or `--truth invented`) |
+| `write "<topic>" --channel <channel>` | facts, story, pictures: a new video (`--spirit "like a war report"`, `--truth found` or `--truth invented`, `--calm`: without a hook) |
+| `teaser <video>` | a Short that makes people curious about a long video |
 | `again <number>` | brings back the video of a topic whose words were kept |
 | `import <folders>`, `export <folder>` | the database from and to text files, as in [example/](example/README.md) |
 | `move <video> <channel>`, `retire <channel> --why "..."` | a video to another channel; a channel goes, its topics stay |
 | `stage <file.txt>` | your own text -> script, without AI |
-| `build <videos>` | the finished videos (`--tall`, `--wide`, `--draft`) |
+| `build <videos>` | the finished videos: a long one wide, all others tall (`--tall`, `--wide`: this format instead; `--draft`) |
 | `sheet <video>` | the whole video in one picture (`--style comic`, `--every 2`) |
 | `paint <videos>` | only the pictures of a painted style, to look at them first (`--describe`: the writer says what they show, `--look`: only list them) |
 | `lint`, `check` | mistakes, quality |
-| `package <videos>` | thumbnails and the text for the upload (`--out <folder>`: also captions and text as files) |
+| `package <videos>` | the thumbnail and the text for the upload (`--out <folder>`: also captions and text as files) |
 | `watch <videos>` | is it boring? A first viewer hears the story and says where they would leave (`--prove`: tests the viewer) |
 | `improve <videos>` | corrects the plan of scripts by code: a livelier start, words that cover no face (`--look`: only say it) |
 | `vocab [word]` | every character, thing, place and sound |
-| `subtitles <videos> --to es,hi` | translate and check (`--out <folder>`: the files for YouTube; `--video`: also the tall video) |
+| `subtitles <videos> --to es,hi` | translate and check (`--out <folder>`: the files for YouTube; `--video`: also the video with these words) |
 | `test` | checks the studio's own output without AI ([testing](docs/TESTING.md)) |
 | `profile <video>` | how long each part of making this video takes |
 | `bench "<article>" --with ollama:<model> --with claude:sonnet` | writers against each other: time and mistakes |

@@ -20,8 +20,16 @@ pub enum Work {
     Order(Order),
     /// Only the video, from the script as it is.
     Make { channel: String, slug: String, formats: Vec<Aspect> },
-    /// The tall video with the words in the picture in another language.
-    Words { channel: String, slug: String, language: String },
+    /// The video with the words in the picture in another language.
+    Words {
+        channel: String,
+        slug: String,
+        language: String,
+        #[serde(default)]
+        wide: bool,
+    },
+    /// A Short that brings people to the video "long".
+    Teaser { channel: String, slug: String, long: String },
     /// Only the pictures of a painted film; of one shot, or of all.
     Paint { channel: String, slug: String, formats: Vec<Aspect>, shot: Option<usize> },
 }
@@ -35,13 +43,13 @@ pub enum Hand {
 
 impl Work {
     fn hand(&self) -> Hand {
-        if matches!(self, Work::Order(_)) { Hand::Writer } else { Hand::Drawer }
+        if matches!(self, Work::Order(_) | Work::Teaser { .. }) { Hand::Writer } else { Hand::Drawer }
     }
     /// The video it is about.
     pub fn whose(&self) -> (&str, &str) {
         match self {
             Work::Order(o) => (&o.channel, &o.slug),
-            Work::Make { channel, slug, .. } | Work::Words { channel, slug, .. } | Work::Paint { channel, slug, .. } => (channel, slug),
+            Work::Make { channel, slug, .. } | Work::Words { channel, slug, .. } | Work::Teaser { channel, slug, .. } | Work::Paint { channel, slug, .. } => (channel, slug),
         }
     }
 }

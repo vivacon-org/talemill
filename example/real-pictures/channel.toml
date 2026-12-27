@@ -17,9 +17,5 @@ kind = "photos"
 voice = "am_onyx"
 speed = 1.06
 music = []
-formats = [
-    "tall",
-    "wide",
-]
 footer = ""
 tags = "history, documentary, old photos, archive, true story"

@@ -36,8 +36,9 @@ pub fn read_srt(t: &str) -> Vec<Sub> {
 fn build(k: &Kit, e: &Episode, scale: f32) -> Storyboard {
     let s = &k.studio;
     let b = s.plan(e).unwrap();
-    s.thumbnails(e, &b).unwrap();
-    for a in [Aspect::Tall, Aspect::Wide] {
+    let both = [Aspect::Tall, Aspect::Wide];
+    s.thumbnails(e, &b, &both).unwrap();
+    for a in both {
         s.render(e, &b, a, scale, &|_| true).unwrap();
     }
     b
@@ -46,7 +47,7 @@ fn build(k: &Kit, e: &Episode, scale: f32) -> Storyboard {
 #[test]
 fn an_idea_becomes_files() {
     let k = studio(good());
-    let (slug, _) = k.studio.write(IDEA, "", CHANNEL, Truth::Only, 3).unwrap();
+    let (slug, _) = k.studio.write(IDEA, "", CHANNEL, Truth::Only, false, 3).unwrap();
     let e = k.studio.open_video(CHANNEL, &slug).unwrap();
     let b = build(&k, &e, 0.1);
     let slug = &e.slug;
@@ -59,7 +60,7 @@ fn an_idea_becomes_files() {
     let films = k.encoder.films();
     assert_eq!(films.iter().map(|f| (f.width, f.height)).collect::<Vec<_>>(), [(108, 192), (192, 108)]);
     assert!(films.iter().all(|f| f.frames == (b.duration * 10.0) as usize && f.black == 0), "{films:?}");
-    assert_eq!(k.encoder.images().iter().map(|i| i.1).collect::<Vec<_>>(), [(1920, 1080), (1080, 1920)]);
+    assert_eq!(k.encoder.images().iter().map(|i| i.1).collect::<Vec<_>>(), [(1080, 1920), (1920, 1080)]);
     // the review has nothing to fix, except that the test draws a small film
     for a in [Aspect::Tall, Aspect::Wide] {
         let r = k.studio.check(&e, &b, a).unwrap();
@@ -117,6 +118,10 @@ fn a_production_makes_everything_and_listens_only_once() {
         assert_eq!(r.text(), k.studio.check(&e, &b, *a).unwrap().text());
     }
     assert_eq!(k.kept(&e), ["short-tall.mp4", "short-wide.mp4", "thumbnail-tall.jpg", "thumbnail-wide.jpg"]);
+    // one format is all that most videos need: nothing is made of the other one
+    k.studio.files.remove(&e.place).unwrap();
+    k.studio.produce(&e, &b, &[Aspect::Wide], 0.1, &()).unwrap();
+    assert_eq!(k.kept(&e), ["short-wide.mp4", "thumbnail-wide.jpg"]);
     // stopping ends it at every point, and leaves no half film
     for stop in ["tall", "frame", "wide", "check"] {
         k.studio.files.remove(&e.place).unwrap();

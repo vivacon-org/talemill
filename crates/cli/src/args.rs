@@ -43,9 +43,17 @@ pub enum Cmd {
         /// Must it be true? only: no source, no video; found: invented when nothing is found; invented
         #[arg(long, default_value = "only")]
         truth: Truth,
+        /// Begin calmly, without a hook in the first ten seconds
+        #[arg(long)]
+        calm: bool,
         /// How many times the model may correct itself
         #[arg(long, default_value_t = 3)]
         rounds: usize,
+    },
+    /// Write a teaser for a long video: a Short that stops right before the surprise
+    Teaser {
+        /// channel/video
+        video: String,
     },
     /// Turn plain narration (.txt) into a staged script (.vs) next to it, without AI
     Stage {
@@ -63,13 +71,13 @@ pub enum Cmd {
         #[arg(long)]
         look: bool,
     },
-    /// Make the finished videos: sound, picture, thumbnails, report
+    /// Make the finished videos: sound, picture, thumbnail, report. A long one is 16:9, all others 9:16
     Build {
         scripts: Vec<String>,
-        /// Only 9:16
+        /// In 9:16, whatever it is
         #[arg(long)]
         tall: bool,
-        /// Only 16:9
+        /// In 16:9, whatever it is
         #[arg(long)]
         wide: bool,
         /// Half size, for a quick look
@@ -79,10 +87,10 @@ pub enum Cmd {
     /// Paint the pictures of videos in a painted style, to look at them before the film is made
     Paint {
         scripts: Vec<String>,
-        /// Only for 9:16
+        /// For 9:16, whatever it is
         #[arg(long)]
         tall: bool,
-        /// Only for 16:9
+        /// For 16:9, whatever it is
         #[arg(long)]
         wide: bool,
         /// Let the writer describe the pictures first
@@ -95,7 +103,7 @@ pub enum Cmd {
         #[arg(long)]
         styles: bool,
     },
-    /// Only the thumbnails and the text for the upload, without the video
+    /// Only the thumbnail and the text for the upload, without the video
     Package {
         scripts: Vec<String>,
         /// Write captions and upload text of all languages into this folder
@@ -108,7 +116,7 @@ pub enum Cmd {
         /// Languages: es,pt,hi,id,vi,de,fr,ja,ko,ar,ru,zh,it,tr,pl,nl,uk,th
         #[arg(long, value_delimiter = ',', required = true)]
         to: Vec<String>,
-        /// Also make the tall video with these words in the picture
+        /// Also make the video with these words in the picture
         #[arg(long)]
         video: bool,
         /// Write captions and upload text of all languages into this folder

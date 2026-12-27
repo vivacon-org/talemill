@@ -1,7 +1,7 @@
 //! The page of a channel: say what the next video is about; see all videos.
 use crate::api;
 use crate::app::{App, Page, Step, app, portrait};
-use crate::kinds::{KindCards, LengthCards, TruthCards, kind_of};
+use crate::kinds::{HookCards, KindCards, LengthCards, TruthCards, kind_of};
 use crate::parts::{Find, Menu, Pages, Switch, Turn, clock};
 use crate::plan::{ChapterBox, PlanBox};
 use crate::settings::absent;
@@ -82,7 +82,9 @@ fn Ask(channel: Channel) -> impl IntoView {
     let style = RwSignal::new(if turns { String::new() } else { channel.style.clone() });
     let voice = RwSignal::new(channel.voice.clone());
     let music = RwSignal::new(String::new());
-    let formats = RwSignal::new(channel.formats.clone());
+    // the first ten seconds; and what is made together with a long video
+    let calm = RwSignal::new(false);
+    let (teaser, shorts) = (RwSignal::new(true), RwSignal::new(false));
     // every channel tells in one way; this one video may be told in another
     let usual_way = StoredValue::new(channel.kind.clone());
     let way = RwSignal::new(channel.kind.clone());
@@ -95,12 +97,6 @@ fn Ask(channel: Channel) -> impl IntoView {
     let spirit = RwSignal::new(String::new());
     let chosen = RwSignal::new((0u64, String::new()));
     let length = RwSignal::new("short".to_string());
-    let usual = StoredValue::new(channel.formats.clone());
-    let pick_length = Callback::new(move |l: String| {
-        // a long one is wide and gives tall chapters; a very short one is only for phones
-        formats.set(match l.as_str() { "long" => vec!["wide".into(), "tall".into()], "quick" => vec!["tall".into()], _ => usual.get_value() });
-        length.set(l);
-    });
     let is_long = move || length.get() == "long" && !own.get() && !kind.with(|k| k.computed());
     // only a real change builds the planning box anew
     let long = Memo::new(move |_| length.get() == "long");
@@ -148,7 +144,10 @@ fn Ask(channel: Channel) -> impl IntoView {
             style: style.get_untracked(),
             voice: voice.get_untracked(),
             music: music.get_untracked(),
-            formats: formats.get_untracked(),
+            // own words begin as they begin, and a story by code has its own beginning
+            calm: calm.get_untracked() && !own.get_untracked() && !computed.get_untracked(),
+            teaser: teaser.get_untracked(),
+            shorts: shorts.get_untracked(),
             look_first,
             wish: if planning.get_untracked() && can_plan.get_untracked() { wish.get_untracked() } else { Wish::default() },
             ..Default::default()
@@ -241,7 +240,8 @@ fn Ask(channel: Channel) -> impl IntoView {
                         <Pick name="True or invented?" open=open now=Signal::derive(move || TRUTHS.iter().find(|t| t.0 == truth.get()).map_or("", |t| t.2).to_string()) picture=Signal::derive(String::new) />
                     })}
                     {move || (!own.get() && !computed.get()).then(|| view! {
-                        <Pick name="Length" open=open now=Signal::derive(move || { let l = length::length(&length.get()); format!("{}, {}", l.name, l.about.split(',').next().unwrap_or("").replace(" to ", "\u{2013}").replace("seconds", "s").replace("minutes", "min")) }) picture=Signal::derive(String::new) />
+                        <Pick name="First ten seconds" open=open now=Signal::derive(move || if calm.get() { "Calm beginning" } else { "With a hook" }.to_string()) picture=Signal::derive(String::new) />
+                        <Pick name="Length" open=open also=Signal::derive(move || if is_long() && teaser.get() { ", with a teaser" } else { "" }.to_string()) now=Signal::derive(move || { let l = length::length(&length.get()); format!("{}, {}", l.name, l.about.split(',').next().unwrap_or("").replace(" to ", "\u{2013}").replace("seconds", "s").replace("minutes", "min")) }) picture=Signal::derive(String::new) />
                     })}
                     <Pick name="Look" open=open now=Signal::derive(move || { let s = style.get(); if s.is_empty() { "They take turns".into() } else { styles(&s) } })
                         picture=Signal::derive(move || { let s = style.get(); if s.is_empty() { s } else { style_picture(&s) } }) />
@@ -261,12 +261,15 @@ fn Ask(channel: Channel) -> impl IntoView {
                     "True or invented?" => view! {
                         <div class="choosing"><TruthCards value=truth pick=Callback::new(move |t| { pick_truth(t); picked() }) /></div>
                     }.into_any(),
+                    "First ten seconds" => view! {
+                        <div class="choosing"><HookCards calm=calm pick=Callback::new(move |c| { calm.set(c); picked() }) /></div>
+                    }.into_any(),
                     "Length" => view! {
                         <div class="choosing">
-                            <LengthCards value=length pick=Callback::new(move |l: String| { let stay = l == "long"; pick_length.run(l); if !stay { picked() } }) />
+                            <LengthCards value=length pick=Callback::new(move |l: String| { let stay = l == "long"; length.set(l); if !stay { picked() } }) />
                             {move || is_long().then(|| view! {
-                                <Switch label="Also make a tall Short from every chapter" on=Signal::derive(move || formats.with(|f| f.iter().any(|x| x == "tall")))
-                                    set=Callback::new(move |v: bool| formats.set(if v { vec!["wide".into(), "tall".into()] } else { vec!["wide".into()] })) />
+                                <Switch label="Also make a teaser: a Short that stops right before the surprise and sends people to the full video" on=teaser set=Callback::new(move |v| teaser.set(v)) />
+                                <Switch label="Also make a Short from every chapter" on=shorts set=Callback::new(move |v| shorts.set(v)) />
                             })}
                         </div>
                     }.into_any(),
@@ -291,7 +294,6 @@ fn Ask(channel: Channel) -> impl IntoView {
                                     {app.boot.with_untracked(|b| b.tunes.iter().map(|v| view! { <option value=v.id.clone() selected=v.id == music.get_untracked()>{format!("{} \u{2013} {}", v.title, v.tags.join(", "))}</option> }).collect_view())}
                                 </select>
                             </label>
-                            {move || (!is_long()).then(|| view! { <Formats value=formats /> })}
                         </div>
                     }.into_any(),
                     _ => ().into_any(),
@@ -327,31 +329,6 @@ fn Ask(channel: Channel) -> impl IntoView {
             chosen.set((t.id, t.topic.trim().to_string()));
             app.idea.set(t.topic);
         }) />
-    }
-}
-
-/// Tall, wide or both.
-#[component]
-pub fn Formats(value: RwSignal<Vec<String>>) -> impl IntoView {
-    let flip = move |f: &'static str| {
-        value.update(|v| {
-            if v.iter().any(|x| x == f) {
-                if v.len() > 1 {
-                    v.retain(|x| x != f);
-                }
-            } else {
-                v.push(f.into());
-            }
-        })
-    };
-    let has = move |f: &'static str| value.with(|v| v.iter().any(|x| x == f));
-    view! {
-        <div class="field"><span>"Formats"</span>
-            <div class="chips">
-                <button class="chip" class:on=move || has("tall") aria-pressed=move || has("tall").to_string() on:click=move |_| flip("tall")><i class="shape tall"></i>"Tall: Shorts, TikTok, Reels"</button>
-                <button class="chip" class:on=move || has("wide") aria-pressed=move || has("wide").to_string() on:click=move |_| flip("wide")><i class="shape wide"></i>"Wide: YouTube"</button>
-            </div>
-        </div>
     }
 }
 
@@ -523,7 +500,7 @@ fn VideoCard(channel: String, card: Card, line: Option<u64>, changed: Callback<(
     let url = StoredValue::new(format!("/api/videos/{channel}/{}", card.slug));
     let c = StoredValue::new(channel);
     let (mark, word) = state(&card, line.is_some());
-    let broken = !card.broken.is_empty();
+    let (broken, wide) = (!card.broken.is_empty(), card.format == "wide");
     let copy = move |_| {
         spawn_local(async move {
             match api::post::<String>(&format!("{}/copy", url.get_value()), &()).await {
@@ -554,14 +531,18 @@ fn VideoCard(channel: String, card: Card, line: Option<u64>, changed: Callback<(
     view! {
         <article class="card">
             // the title below is the link for the keyboard and for screen readers
-            <a class="poster" href=page.clone() tabindex="-1" aria-hidden="true">
+            <a class="poster" class:wide=wide href=page.clone() tabindex="-1" aria-hidden="true">
                 {if broken {
                     view! { <div class="torn">{card.broken.clone()}</div> }.into_any()
                 } else {
-                    view! { <img loading="lazy" src=format!("{}/poster?a=tall&w=360&v={}-{}", url.get_value(), card.stamp, card.made) alt="" /> }.into_any()
+                    let src = format!("{}/poster?a={}&w=360&v={}-{}", url.get_value(), card.format, card.stamp, card.made);
+                    // a wide picture lies in the middle of its card, on itself
+                    let behind = wide.then(|| view! { <img class="behind" loading="lazy" src=src.clone() alt="" /> });
+                    view! { {behind}<img loading="lazy" src=src.clone() alt="" /> }.into_any()
                 }}
                 <span class=format!("mark {mark}")>{word}</span>
-                {other.map(|o| view! { <span class="told" title="This video is told in another way than the others here">{o}</span> })}
+                {(!card.full.is_empty()).then(|| view! { <span class="told" title="This Short brings people to a long video">"Leads to a long video"</span> })}
+                {other.filter(|_| card.full.is_empty()).map(|o| view! { <span class="told" title="This video is told in another way than the others here">{o}</span> })}
                 {card.score.filter(|_| done).map(|s| view! { <span class="score" title="Quality, out of 100">{format!("{s:.0}")}</span> })}
             </a>
             <footer>

@@ -5,6 +5,7 @@ use crate::channel::Channel;
 use crate::kind::Kind;
 use crate::review::plain;
 use crate::script::Script;
+use crate::teaser::is_teaser;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 
@@ -70,6 +71,7 @@ pub fn earning(s: &Script, seconds: f32, kind: &Kind, others: &[Other], channel:
     const TEMPLATE: &str = "YouTube does not pay for videos made from a template with little change, or for the same people in the same situation with the same ending again and again. A series is fine when every video tells something new.";
     let twin = others.iter().map(|o| (alike(&words, &o.words), o)).max_by(|a, b| a.0.total_cmp(&b.0)).filter(|x| x.0 > 0.18);
     match twin {
+        _ if is_teaser(s) => add(true, "It repeats a chapter of the full video on purpose: it is a teaser. It earns little itself; it brings people to the long one.".into(), TEMPLATE),
         Some((k, o)) => add(false, format!("{:.0}% of the words are also in \"{}\". Tell it in a new way.", k * 100.0, o.title), TEMPLATE),
         None => add(true, "The words are new: no other video of this channel says the same.".into(), TEMPLATE),
     }

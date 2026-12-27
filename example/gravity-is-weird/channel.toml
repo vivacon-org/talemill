@@ -21,9 +21,5 @@ music = [
     "modern",
     "happy",
 ]
-formats = [
-    "tall",
-    "wide",
-]
 footer = ""
 tags = "physics, gravity, science, space, explained, animation"

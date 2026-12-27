@@ -177,7 +177,7 @@ fn a_correction_can_be_stopped() {
 fn an_experiment_needs_no_writer() {
     let k = Kit::new().unwrap();
     k.studio.save_channel(studio_domain::channel::Channel { kind: "experiment".into(), ..k.channel().unwrap() }).unwrap();
-    let write = |idea: &str| k.studio.write(idea, "", CHANNEL, Truth::Only, 1);
+    let write = |idea: &str| k.studio.write(idea, "", CHANNEL, Truth::Only, false, 1);
     let (f, _) = write("Drop a piano from the Eiffel Tower on Mars").unwrap();
     let s = k.studio.open_video(CHANNEL, &f).unwrap().script;
     assert!(s.scenes.iter().any(|x| x.bg == "sim") && s.sources.len() >= 2, "{}", print(&s));

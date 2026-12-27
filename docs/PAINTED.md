@@ -30,12 +30,13 @@ style then says what is missing before any work is done.
 
 ## One picture for both formats
 
-When a film is made tall **and** wide, every picture of the anime style is painted once, as a square with
+A video has one format, so normally every picture has the shape of the film. When a film is made tall
+**and** wide (`build --tall --wide`), every picture of the anime style is painted once, as a square with
 the people in the middle. The tall film sees its middle, the wide one a band across it. The camera
 (`beat` in `crates/paint/src/anime.rs`) looks for the heads: it starts above the hat, it never cuts a
 group in half in the wide film, and in the tall one it goes from one person to the other when they do not
-fit side by side. For one format alone the picture has the shape of the film. What is painted already is
-used first, whatever its shape is, so the films of an older version need nothing new.
+fit side by side. What is painted already is used first, whatever its shape is, so the films of an older
+version need nothing new.
 
 The preview works at once: what is not painted yet is drawn by the flat engine, with the small sign
 *not painted yet*.

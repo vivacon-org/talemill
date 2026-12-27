@@ -31,6 +31,9 @@ impl Studio {
         if kind.fun() && s.get("own").is_empty() {
             s.meta.insert("own".into(), kind.own().into());
         }
+        if kind.calm {
+            s.meta.insert("hook".into(), "no".into());
+        }
         // who made a real picture is said in the description
         for x in &s.scenes {
             if let Some(p) = x.args.get("file").and_then(|f| self.picture_note(f)) {

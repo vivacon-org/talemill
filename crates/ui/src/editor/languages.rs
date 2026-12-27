@@ -4,6 +4,7 @@ use crate::api;
 use crate::parts::*;
 use leptos::prelude::*;
 use leptos::task::spawn_local;
+use studio_api::domain::length::format;
 use studio_api::domain::subtitle::{LANGUAGES, language};
 use studio_api::{Job, NewLine, Part, SubLine, Subtitles};
 
@@ -85,7 +86,7 @@ pub fn Languages(busy: Signal<bool>) -> impl IntoView {
     view! {
         <div class="panel tongues">
             <h3>"Subtitles in other languages"</h3>
-            <p class="hint">"Upload the file on YouTube under Subtitles, and viewers see your video in their language. TikTok and Reels take no such file: for them, make the tall video with the words in the picture. The voice and the signs stay English."</p>
+            <p class="hint">"Upload the file on YouTube under Subtitles, and viewers see your video in their language. TikTok and Reels take no such file: for them, make the video with the words in the picture. The voice and the signs stay English."</p>
             <div class="chips">
                 {LANGUAGES.iter().map(|l| {
                     let state = move || {
@@ -120,7 +121,7 @@ pub fn Languages(busy: Signal<bool>) -> impl IntoView {
                 let c = StoredValue::new(code.clone());
                 let wrong = s.lines.iter().filter(|x| !x.to.is_empty() && !x.mistakes.is_empty()).count();
                 let text = s.lines.iter().filter(|x| !x.what.is_empty()).map(|x| x.to.clone()).collect::<Vec<_>>().join("\n\n");
-                let film = ed.url(&format!("/file/{}-tall-{code}.mp4?save=true&v={}", ed.slug.get_value(), s.made));
+                let film = ed.url(&format!("/file/{}-{}-{code}.mp4?save=true&v={}", ed.slug.get_value(), ed.script.with(format).name(), s.made));
                 Some(view! {
                     <div class="tongue">
                         <p>{match (s.open, wrong) {
@@ -132,8 +133,8 @@ pub fn Languages(busy: Signal<bool>) -> impl IntoView {
                             {(s.open > 0).then(|| view! { <button class="big" disabled=move || working.get().is_some() on:click=move |_| translate(c.get_value())>"Translate them"</button> })}
                             <a class="second" href=format!("{}/srt", url(&code)) download>"Download subtitles"</a>
                             <button class="quiet" on:click=move |_| { copy_text(&text); ed.app.say("Copied.") }>"Copy title and description"</button>
-                            {l.drawable().then(|| view! { <button class="quiet" disabled=move || busy.get() on:click=move |_| make(c.get_value())>{if s.video && !s.old { "Make the tall video again" } else { "Make a tall video with these words" }}</button> })}
-                            {s.video.then(|| view! { <a class="quiet" href=film.clone() download>{if s.old { "Download the old one" } else { "Download the tall video" }}</a> })}
+                            {l.drawable().then(|| view! { <button class="quiet" disabled=move || busy.get() on:click=move |_| make(c.get_value())>{if s.video && !s.old { "Make the video again" } else { "Make a video with these words" }}</button> })}
+                            {s.video.then(|| view! { <a class="quiet" href=film.clone() download>{if s.old { "Download the old one" } else { "Download the video" }}</a> })}
                             <button class="quiet danger" on:click=move |_| remove(c.get_value())>"Remove"</button>
                         </div>
                         <Lines lines=s.lines.clone() lang=l.tag page=page set=Callback::new(move |n: NewLine| correct(c.get_value(), n)) />

@@ -16,6 +16,7 @@ use studio_domain::storyboard::Storyboard;
 use studio_domain::truth::{FICTION, Truth};
 use studio_domain::variety::{Print, beside};
 use studio_domain::style::Style;
+use studio_domain::teaser::is_teaser;
 
 /// The ways of telling that come with the studio, in the order of the page. Each has one channel.
 pub const WAYS: [&str; 11] = ["story", "how-it-works", "experiment", "versus", "talk", "chat", "then-now", "you-are-there", "countdown", "quiz", "photos"];
@@ -164,9 +165,11 @@ impl Studio {
     /// What the payment rules of the platforms say about this video.
     pub fn earning(&self, e: &Episode, seconds: f32) -> Vec<Note> {
         let mut others = vec![];
+        // the chapters of a long video are videos of their own
+        let parts: Vec<&String> = e.script.scenes.iter().filter_map(|x| x.args.get("chapter")).collect();
         for (_, s) in self.scripts(&e.channel.id).into_iter().filter(|s| s.0 != e.slug) {
-            // a long video that shows other videos repeats them on purpose
-            if s.scenes.iter().any(|x| !x.include.is_empty()) {
+            // a long video that shows other videos repeats them on purpose, and so does a teaser
+            if s.scenes.iter().any(|x| !x.include.is_empty()) || is_teaser(&s) || parts.iter().any(|p| *p == s.get("title")) {
                 continue;
             }
             others.push(Other { title: s.get("title").into(), words: s.narration(), kind: s.get("kind").into(), style: s.get("style").into() });
@@ -174,7 +177,7 @@ impl Studio {
         let kind = self.kind_of(&e.script);
         let mut out = earning(&e.script, seconds, &kind, &others, &e.channel);
         // what somebody notices who sees the last videos one after the other
-        let shared = beside(&Print::of(&e.script, &e.channel), &self.prints(&e.channel, &e.slug));
+        let shared = if is_teaser(&e.script) { vec![] } else { beside(&Print::of(&e.script, &e.channel), &self.prints(&e.channel, &e.slug)) };
         const PATTERN: &str = "YouTube looks at the whole channel: does it feel repetitive after several videos in a row? Its spam policy names \"the exact same background music\" as a sign of mass production.";
         out.extend(shared.into_iter().map(|(ok, text)| Note { ok, text, why: PATTERN.into() }));
         out.sort_by_key(|n| n.ok);

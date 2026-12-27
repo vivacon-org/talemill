@@ -2,6 +2,7 @@
 //! fine it proposes changes of the script, the best first. It does not judge them: the
 //! caller measures again and keeps only what is really better (app/polish.rs).
 use crate::edit::{Moment, at, at_mut, entry_args, split_scene};
+use crate::hook::SECONDS;
 use crate::review::{Check, events};
 use crate::script::{Args, Cue, Script};
 use crate::storyboard::{ActorTrack, Storyboard};
@@ -125,6 +126,18 @@ pub fn ideas(s: &Script, b: &Storyboard, c: &Check) -> Vec<Idea> {
         "changes in first 3 s" => {
             for (way, at) in [[1.1, 2.2], [0.8, 1.9], [1.5, 2.6]].iter().enumerate() {
                 out.extend(stirred(s, b, at, way, "Something happens in the first three seconds.".into()));
+            }
+        }
+        "first 10 seconds" => {
+            let mut ev: Vec<f32> = events(b).into_iter().filter(|t| *t < SECONDS).collect();
+            ev.dedup_by(|a, b| (*a - *b).abs() < 0.25);
+            ev.push(SECONDS);
+            let mut gaps: Vec<(f32, f32)> = ev.windows(2).map(|w| (w[1] - w[0], (w[0] + w[1]) / 2.0)).collect();
+            gaps.sort_by(|a, b| b.0.total_cmp(&a.0));
+            let more = 7usize.saturating_sub(ev.iter().filter(|t| **t > 0.05).count() - 1).clamp(1, 4);
+            let at: Vec<f32> = gaps.iter().take(more).map(|g| g.1).collect();
+            for way in 0..3 {
+                out.extend(stirred(s, b, &at, way, "More happens in the first ten seconds.".into()));
             }
         }
         "longest still moment" => {

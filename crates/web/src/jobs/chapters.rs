@@ -8,7 +8,7 @@ use crate::Server;
 use anyhow::{Result, ensure};
 use studio_api::Order;
 use studio_app::topics::in_spirit;
-use studio_domain::storyboard::Aspect;
+use studio_domain::length::format;
 
 /// "again": the studio was closed during the first try.
 pub fn write(s: &Server, d: &Desk, o: &Order, again: bool) -> Result<Next> {
@@ -29,15 +29,18 @@ pub fn write(s: &Server, d: &Desk, o: &Order, again: bool) -> Result<Next> {
         translate(s, d, &e, &b)?;
         return Ok(Next::default());
     }
-    // the chapters become Shorts, one after the other
+    // the chapters become Shorts, one after the other; each says where the full video is
     let mut shorts = vec![];
-    if o.formats.iter().any(|f| f == "tall") {
+    if o.shorts {
         for x in st.read_script(&o.channel, &o.slug)?.scenes.iter().filter(|x| !x.include.is_empty()) {
             let slug = x.include.rsplit('/').next().unwrap_or("").trim();
-            shorts.push((slug.to_string(), st.read_script(&o.channel, slug)?.get("title").to_string()));
+            let mut chapter = st.read_script(&o.channel, slug)?;
+            chapter.meta.insert("full".into(), o.slug.clone());
+            st.save_script(&o.channel, slug, &chapter)?;
+            shorts.push((slug.to_string(), chapter.get("title").to_string()));
         }
     }
-    Ok(Next { formats: vec![Aspect::Wide], shorts })
+    Ok(Next { formats: vec![format(&e.script)], shorts, teaser: true })
 }
 
 /// Writes the chapters and the video that joins them.
@@ -49,7 +52,7 @@ fn script(s: &Server, d: &Desk, o: &Order) -> Result<()> {
             to.clone_from(v);
         }
     }
-    let kind = st.kind(&channel.kind).with(o.truth);
+    let kind = st.kind(&channel.kind).with(o.truth).calm(o.calm);
     // the looks of a channel take turns from video to video, not from chapter to chapter
     if o.style.is_empty() {
         let look = st.recipe(&channel, &kind).style;
@@ -67,6 +70,10 @@ fn script(s: &Server, d: &Desk, o: &Order) -> Result<()> {
     })?;
     if !o.music.is_empty() {
         script.meta.insert("music".into(), o.music.clone());
+    }
+    if o.teaser {
+        // whoever looks first gets the teaser when the film is made
+        script.meta.insert("teaser".into(), "yes".into());
     }
     st.save_script(&o.channel, &o.slug, &script)?;
     st.topic_told(o.topic, &o.channel, &o.slug)?;

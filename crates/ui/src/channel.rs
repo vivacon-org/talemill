@@ -1,7 +1,6 @@
 //! Settings of a channel; also the form for a new one.
 use crate::api;
 use crate::app::{Page, app, portrait};
-use crate::home::Formats;
 use crate::parts::*;
 use crate::kinds::{KindCards, kind_of};
 use crate::settings::{absent, put_away, renew};
@@ -18,7 +17,7 @@ const COLORS: [Named; 10] = [
 ];
 
 /// The parts of this page: only one of them is open.
-const PARTS: [Named; 5] = [("what", "What it is"), ("look", "Face and style"), ("way", "Way of telling"), ("sound", "Voice and music"), ("video", "Formats and subtitles")];
+const PARTS: [Named; 5] = [("what", "What it is"), ("look", "Face and style"), ("way", "Way of telling"), ("sound", "Voice and music"), ("video", "Subtitles")];
 /// So many faces are on one page.
 const FACES: usize = 24;
 
@@ -51,9 +50,8 @@ pub fn Settings(id: Option<String>) -> impl IntoView {
     });
     let whose = move |k: &str| whose.with_value(|f| f(k));
     let c = RwSignal::new(first.clone());
-    let formats = RwSignal::new(first.formats.clone());
     let start = StoredValue::new(first.clone());
-    let changed = Memo::new(move |_| start.with_value(|s| c.with(|c| c != s) || formats.with(|f| *f != s.formats)));
+    let changed = Memo::new(move |_| start.with_value(|s| c.with(|c| c != s)));
     Effect::new(move |_| app.unsaved.set(changed.get()));
     on_cleanup(move || app.unsaved.set(false));
     let saving = RwSignal::new(false);
@@ -63,8 +61,7 @@ pub fn Settings(id: Option<String>) -> impl IntoView {
     // the name of the channel that has the chosen way now
     let sure = RwSignal::new(None::<String>);
     let send = move |swap: bool| {
-        let mut v = c.get_untracked();
-        v.formats = formats.get_untracked();
+        let v = c.get_untracked();
         saving.set(true);
         spawn_local(async move {
             match api::put::<Channel>(if swap { "/api/channels?swap=true" } else { "/api/channels" }, &v).await {
@@ -165,9 +162,8 @@ pub fn Settings(id: Option<String>) -> impl IntoView {
                     </div>
                 </section>
                 <section class="panel" class:hidden=away("video")>
-                    <h2>"What is made of every new video"</h2>
-                    <Formats value=formats />
-                    <p class="label">"Subtitles for every new video"</p>
+                    <h2>"Subtitles for every new video"</h2>
+                    <p class="hint">"They are translated while the video is drawn. You can correct every line later."</p>
                     <div class="chips">
                         {studio_api::domain::subtitle::LANGUAGES.iter().map(|l| view! {
                             <Chip about=l.english on=Signal::derive(move || c.with(|c| c.subtitles.iter().any(|x| x == l.code))) pick=Callback::new(move |()| c.update(|c| {
@@ -186,7 +182,7 @@ pub fn Settings(id: Option<String>) -> impl IntoView {
             })}
             <div class="go sticky">
                 <button class="big" disabled=move || saving.get() || !changed.get() || nameless() on:click=save>{move || if saving.get() { "Saving\u{2026}" } else if new { "Create the channel" } else { "Save" }}</button>
-                {move || (changed.get() && !new).then(|| view! { <button class="second" on:click=move |_| { let s = start.get_value(); formats.set(s.formats.clone()); c.set(s) }>"Take the changes back"</button> })}
+                {move || (changed.get() && !new).then(|| view! { <button class="second" on:click=move |_| c.set(start.get_value())>"Take the changes back"</button> })}
                 <span class="hint" role="status">{move || match (nameless(), new, changed.get()) {
                     (true, ..) => "Give the channel a name first.",
                     (_, true, _) => "",

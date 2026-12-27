@@ -49,6 +49,7 @@ fn words(method: &Method, path: &str) -> Option<(&'static str, String, String)> 
         ["archive", _, _] if put => Some(("put into the archive", String::new(), of(2))),
         ["archive", _, _] if delete => Some(("deleted for good", String::new(), of(2))),
         ["videos", _, _, "make"] => video("ordered the film"),
+        ["videos", _, _, "teaser"] if post => video("ordered a teaser for"),
         ["videos", _, _, "subtitles", l] if post => Some(("translated", of(1), format!("{}, {l}", of(2)))),
         ["videos", _, _, "subtitles", l] if put => Some(("corrected the subtitles", of(1), format!("{}, {l}", of(2)))),
         ["videos", _, _, "subtitles", l] if delete => Some(("removed the subtitles", of(1), format!("{}, {l}", of(2)))),
@@ -89,7 +90,7 @@ mod tests {
     use super::*;
 
     /// Addresses that change nothing: they ask the writer, or try something out.
-    const ONLY_ASK: [&str; 6] = ["/api/plugs/{part}/{plug}/test", "/api/plan/facts", "/api/plan/think", "/api/plan/chapters", "/api/rewrite", "/api/styles/sample"];
+    const ONLY_ASK: [&str; 7] = ["/api/plugs/{part}/{plug}/test", "/api/plan/facts", "/api/plan/think", "/api/plan/chapters", "/api/rewrite", "/api/styles/sample", "/api/videos/{c}/{v}/titles"];
 
     #[test]
     fn every_change_of_the_page_has_its_words() {

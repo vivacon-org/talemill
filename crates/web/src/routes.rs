@@ -1,6 +1,6 @@
 //! The addresses of the web app.
 use crate::history::{self, Tell, tell};
-use crate::jobs::{IMPROVED, WARNINGS, Work, formats, imagine, made, measured};
+use crate::jobs::{IMPROVED, WARNINGS, Work, imagine, made, measured, tease, with_the_film};
 use crate::shelf::prune;
 use crate::{Server, guard, pictures};
 use anyhow::{Context, bail, ensure};
@@ -21,6 +21,8 @@ use studio_app::posts::Film;
 use studio_domain::acting;
 use studio_domain::channel::Channel;
 use studio_domain::files::{self, Source};
+use studio_domain::hook::Pitch;
+use studio_domain::length::format;
 use studio_domain::library::OTHERS;
 use studio_domain::lint::Level;
 use studio_domain::plan::{Sheet, Thoughts};
@@ -29,7 +31,7 @@ use studio_domain::ports::Picture;
 use studio_domain::script::{self, Script};
 use studio_domain::shots::is_painted;
 use studio_domain::stage;
-use studio_domain::storyboard::Storyboard;
+use studio_domain::storyboard::{Aspect, Storyboard};
 use studio_app::subtitles::known;
 use studio_app::topics::in_spirit;
 use studio_domain::style::Style;
@@ -102,6 +104,8 @@ pub fn router(s: Srv) -> Router {
         .route("/api/archive/{what}/{id}", put(put_away).delete(delete_for_good))
         .route("/api/videos/{c}/{v}/plan", get(plan_video))
         .route("/api/videos/{c}/{v}/make", post(make))
+        .route("/api/videos/{c}/{v}/teaser", get(teasers).post(add_teaser))
+        .route("/api/videos/{c}/{v}/titles", post(titles))
         .route("/api/videos/{c}/{v}/subtitles", get(languages))
         .route("/api/videos/{c}/{v}/subtitles/{lang}", post(translate).put(correct).delete(remove_language))
         .route("/api/videos/{c}/{v}/subtitles/{lang}/srt", get(srt))
@@ -330,6 +334,8 @@ fn card(s: &Server, c: &str, v: &str, posted: &BTreeSet<String>, there: &There) 
         series: sc.get("series").into(),
         kind: sc.get("kind").into(),
         style: e.style.id.clone(),
+        format: format(sc).name().into(),
+        full: sc.get("full").into(),
         stale: !ready.is_empty() && made.as_ref().is_none_or(|m| m.key != key),
         ready,
         score: made.map(|m| m.check.score),
@@ -526,7 +532,10 @@ async fn copy_video(State(s): State<Srv>, Path((c, v)): Path<(String, String)>) 
         let mut sc = s.studio.read_script(&c, &v)?;
         let title = format!("{} (copy)", sc.get("title"));
         sc.meta.insert("title".into(), title);
-        sc.meta.remove("posted");
+        // what belongs to the first one only: where it was posted, and the teaser that leads to it
+        for k in ["posted", "teaser"] {
+            sc.meta.remove(k);
+        }
         let slug = s.studio.free_slug(&c, &format!("{v} copy"))?;
         s.studio.save_script(&c, &slug, &sc)?;
         for (_, t, at) in s.studio.tracks_of(&c, &v) {
@@ -554,7 +563,7 @@ fn all_languages(s: &Server, c: &str, v: &str) -> anyhow::Result<Vec<Subtitles>>
         };
         let head = [("title", &t.title), ("about", &t.about)].into_iter().filter(|(k, _)| !e.script.get(k).is_empty());
         let lines: Vec<SubLine> = head.map(|(k, p)| line(k, e.script.get(k), Some(p), 0.0, 0.0)).chain(said.iter().map(|x| line("", &x.text, t.of(&x.text), x.start, x.end - x.start))).collect();
-        let name = e.film(&format!("tall-{}", l.code));
+        let name = e.film(&format!("{}-{}", format(&e.script).name(), l.code));
         let film = there.iter().find(|f| f.name == name).map(|f| f.changed);
         let changed = tracks.iter().filter(|t| t.0.code == l.code).map(|t| t.2).chain([written]).max();
         out.push(Subtitles { code: l.code.into(), open: lines.iter().filter(|x| x.to.is_empty()).count(), lines, video: film.is_some(), old: film < changed, made: film.unwrap_or(0) });
@@ -604,8 +613,9 @@ async fn make_words(State(s): State<Srv>, Path((c, v, lang)): Path<(String, Stri
         ensure!(!s.jobs.busy(&c, &v), "this video is being made already");
         let l = known(&lang)?;
         ensure!(l.drawable(), "the studio has no letters to draw {} into the picture; use the subtitle file", l.english);
-        let title = format!("{} ({})", open(s, &c, &v)?.script.get("title"), l.name);
-        Ok(s.jobs.add(Work::Words { channel: c, slug: v, language: lang }, &title))
+        let e = open(s, &c, &v)?;
+        let title = format!("{} ({})", e.script.get("title"), l.name);
+        Ok(s.jobs.add(Work::Words { channel: c, slug: v, language: lang, wide: format(&e.script) == Aspect::Wide }, &title))
     });
     Ok(Json(j.await?))
 }
@@ -649,18 +659,47 @@ async fn act(State(s): State<Srv>, Path((c, v)): Path<(String, String)>) -> Answ
     Ok(Json(sc.await?))
 }
 
-async fn make(State(s): State<Srv>, Path((c, v)): Path<(String, String)>, Json(names): Json<Vec<String>>) -> Answer<Json<Job>> {
+/// The film, in the one format that this video has.
+async fn make(State(s): State<Srv>, Path((c, v)): Path<(String, String)>) -> Answer<Json<Job>> {
     let j = slow(&s, move |s| {
         ensure!(!s.jobs.busy(&c, &v), "this video is already being made");
         let e = open(s, &c, &v)?;
         s.studio.ready_for(&e.style)?;
         let title = e.script.get("title").to_string();
-        Ok(s.jobs.add(Work::Make { channel: c, slug: v, formats: formats(&names) }, &title))
+        with_the_film(s, &c, &v)?;
+        Ok(s.jobs.add(Work::Make { channel: c, slug: v, formats: vec![format(&e.script)] }, &title))
     });
     Ok(Json(j.await?))
 }
 
-/// What to paint: these formats, and only this shot if one is named.
+/// The Shorts that bring people to a long video.
+async fn teasers(State(s): State<Srv>, Path((c, v)): Path<(String, String)>) -> Answer<Json<Vec<Card>>> {
+    let v = slow(&s, move |s| {
+        let all = s.studio.teasers(&c, &v);
+        let (posted, there) = (s.studio.posted(&c), there(s, &format!("{}/{c}", files::FILMS))?);
+        all.iter().map(|t| card(s, &c, &t.0, &posted, &there)).collect::<anyhow::Result<Vec<Card>>>()
+    });
+    Ok(Json(v.await?))
+}
+
+async fn add_teaser(State(s): State<Srv>, Path((c, v)): Path<(String, String)>) -> Answer<Json<Job>> {
+    let j = slow(&s, move |s| {
+        s.studio.ready_for(&open(s, &c, &v)?.style)?;
+        tease(s, &c, &v)
+    });
+    Ok(Json(j.await?))
+}
+
+/// Titles and thumbnail words with more survival and urgency, to choose from.
+async fn titles(State(s): State<Srv>, Path((c, v)): Path<(String, String)>) -> Answer<Json<Vec<Pitch>>> {
+    let v = slow(&s, move |s| {
+        let e = open(s, &c, &v)?;
+        s.studio.titles(&e, &|| true)
+    });
+    Ok(Json(v.await?))
+}
+
+/// What to paint: these formats, none = the one of the video; and only this shot if one is named.
 #[derive(Deserialize)]
 #[serde(default)]
 #[derive(Default)]
@@ -677,7 +716,8 @@ async fn paint(State(s): State<Srv>, Path((c, v)): Path<(String, String)>, Json(
         ensure!(is_painted(&e.style), "the style \"{}\" is drawn by the studio; nothing has to be painted", e.style.name);
         s.studio.ready_for(&e.style)?;
         let title = e.script.get("title").to_string();
-        Ok(s.jobs.add(Work::Paint { channel: c, slug: v, formats: formats(&b.formats), shot: b.shot }, &title))
+        let named: Vec<Aspect> = [Aspect::Tall, Aspect::Wide].into_iter().filter(|a| b.formats.iter().any(|n| n == a.name())).collect();
+        Ok(s.jobs.add(Work::Paint { channel: c, slug: v, formats: if named.is_empty() { vec![format(&e.script)] } else { named }, shot: b.shot }, &title))
     });
     Ok(Json(j.await?))
 }
@@ -737,20 +777,10 @@ async fn check(State(s): State<Srv>, Path((c, v)): Path<(String, String)>) -> An
         return Ok(Json(Check { earning, improved, measured: measured(&s.studio, &e), ..m.check }));
     }
     let check = pictures::draw(&s, move |s| {
-        let mut out = Check { earning, improved, ..Default::default() };
-        let all = formats(&[e.script.get("formats").to_string()].into_iter().filter(|f| !f.is_empty()).collect::<Vec<_>>());
-        for (i, a) in all.iter().enumerate() {
-            let r = s.studio.check_plan(&e, &b, *a)?;
-            out.score += r.score() / all.len() as f32;
-            for (ok, text, at) in r.advice() {
-                let f = Finding { ok, text, at, ..Default::default() };
-                if !out.findings.contains(&f) && !(ok && i > 0) {
-                    out.findings.push(f);
-                }
-            }
-        }
-        out.findings.extend(heard);
-        Ok(out)
+        let r = s.studio.check_plan(&e, &b, format(&e.script))?;
+        let mut findings: Vec<Finding> = r.advice().into_iter().map(|(ok, text, at)| Finding { ok, text, at, ..Default::default() }).collect();
+        findings.extend(heard);
+        Ok(Check { score: r.score(), findings, earning, improved, ..Default::default() })
     });
     Ok(Json(check.await?))
 }
@@ -843,7 +873,7 @@ struct Save {
 async fn file(State(s): State<Srv>, Path((c, v, name)): Path<(String, String, String)>, Query(q): Query<Save>, req: Request) -> Answer<Response> {
     let e = open(&s, &c, &v)?;
     let ok = [format!("{v}-tall.mp4"), format!("{v}-wide.mp4"), "thumbnail-tall.jpg".into(), "thumbnail-wide.jpg".into()];
-    let words = subtitle::LANGUAGES.iter().any(|l| name == format!("{v}-tall-{}.mp4", l.code));
+    let words = subtitle::LANGUAGES.iter().any(|l| ["tall", "wide"].iter().any(|a| name == format!("{v}-{a}-{}.mp4", l.code)));
     if !ok.contains(&name) && !words {
         return Err(Fail::text("there is no such file"));
     }

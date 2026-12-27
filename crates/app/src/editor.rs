@@ -8,6 +8,7 @@ use crate::faults;
 use crate::wording::about;
 use std::collections::BTreeMap;
 use studio_domain::craft::{self, Found};
+use studio_domain::hook::holds;
 use studio_domain::kind::Kind;
 
 /// First sentences to choose from, besides the old one.
@@ -50,6 +51,8 @@ impl Wanted {
             }
             (first, ending) = (now.first() != before.first(), now.last() != before.last());
         }
+        // nothing in the first ten seconds holds anybody; a few words are no story yet
+        first |= kind.play == "story" && !kind.calm && now.len() > 3 && !holds(&now);
         // the first sentence is chosen, not corrected
         first |= opening && sentences.remove(&0).is_some();
         (!sentences.is_empty() || ending || (first && opening)).then_some(Self { sentences, opening, ending, kind: kind.clone() })
@@ -71,7 +74,7 @@ impl Wanted {
         if self.opening {
             let next = listed.sentences.get(1).map_or("", |s| s);
             let (or, only) = if self.kind.fun() { ("or something that cannot be, said as if it were normal", "what happens in this story") } else { ("or something true that sounds impossible", "what the FACTS say") };
-            o += &format!("The beginning: people decide in one second whether they stay. Write {OPENINGS} other first sentences with at most 12 words: the strangest detail of this story said at once, {or}. Only {only}, and not with \"he\", \"she\" or \"they\": nobody knows yet who that is. The next sentence is \"{next}\": do not say the same. Then choose like a viewer who wants to scroll on: which one stops you, the old one (0) or one of the new ones?\n\n");
+            o += &format!("The beginning: people decide in one second whether they stay. Write {OPENINGS} other first sentences with at most 12 words: the most dangerous or the strangest moment of this story said at once, as if it happened right now, {or}. Only {only}, and not with \"he\", \"she\" or \"they\": nobody knows yet who that is. The next sentence is \"{next}\": do not say the same. Then choose like a viewer who wants to scroll on: which one stops you, the old one (0) or one of the new ones?\n\n");
             form += &format!("{}BEST | the number, 0 to {OPENINGS}\n", "OPEN |\n".repeat(OPENINGS));
         }
         if self.ending {
@@ -155,7 +158,7 @@ pub fn apply(text: &str, changes: &[Change], facts: &str, kind: &Kind) -> String
 }
 
 /// What the form says behind this word.
-fn lines(answer: &str, word: &str) -> Vec<String> {
+pub(crate) fn lines(answer: &str, word: &str) -> Vec<String> {
     let part = |l: &str| l.trim().trim_start_matches(['-', '*', ' ']).split_once('|').filter(|x| x.0.trim().eq_ignore_ascii_case(word)).map(|x| x.1.trim().trim_matches(['"', '*']).trim().to_string());
     answer.lines().filter_map(part).collect()
 }

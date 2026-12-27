@@ -320,10 +320,7 @@ pub fn Player() -> impl IntoView {
                 <button class="play" title="Play or stop (space bar)" on:click=move |_| ed.playing.update(|p| *p = !*p)>{move || if ed.playing.get() { "\u{275a}\u{275a}" } else { "\u{25b6}" }}</button>
                 <span class="time">{move || format!("{} / {}", clock(ed.t.get()), clock(ed.plan.with(|p| p.board.duration)))}</span>
                 <span class="grow"></span>
-                <div class="flip">
-                    <button class:on=move || !ed.wide.get() aria-pressed=move || (!ed.wide.get()).to_string() title="Tall: Shorts, TikTok, Reels" on:click=move |_| { ed.playing.set(false); ed.wide.set(false) }><i class="shape tall"></i></button>
-                    <button class:on=move || ed.wide.get() aria-pressed=move || ed.wide.get().to_string() title="Wide: YouTube" on:click=move |_| { ed.playing.set(false); ed.wide.set(true) }><i class="shape wide"></i></button>
-                </div>
+                {move || if ed.wide.get() { view! { <i class="shape wide" title="Wide: YouTube"></i> } } else { view! { <i class="shape tall" title="Tall: Shorts, TikTok, Reels"></i> } }}
             </div>
             <input class="scrub" type="range" min="0" step="0.04" aria-label="Time" prop:max=move || ed.plan.with(|p| p.board.duration).to_string() prop:value=move || ed.t.get().to_string()
                 on:input=move |e| { ed.playing.set(false); ed.t.set(event_target_value(&e).parse().unwrap_or(0.0)); ed.stopped() } />

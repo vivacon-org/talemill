@@ -45,6 +45,9 @@ pub struct Kind {
     /// What the user decided for the video that is made now.
     #[serde(skip)]
     pub truth: Truth,
+    /// It begins without a hook (domain/hook.rs).
+    #[serde(skip)]
+    pub calm: bool,
 }
 
 impl Default for Kind {
@@ -67,6 +70,7 @@ impl Default for Kind {
             shapes: vec![],
             tale: None,
             truth: Truth::Only,
+            calm: false,
         }
     }
 }
@@ -87,9 +91,15 @@ impl Kind {
     /// This way of telling for one video, as the user wants it.
     pub fn with(&self, truth: Truth) -> Kind {
         match (truth, &self.tale) {
-            (Truth::Invented, Some(t)) => Kind { truth, ..(**t).clone() },
+            (Truth::Invented, Some(t)) => Kind { truth, calm: self.calm, ..(**t).clone() },
             _ => Kind { truth, ..self.clone() },
         }
+    }
+    /// The same without a hook, or with one. An invented story in its place begins in the same way.
+    pub fn calm(mut self, calm: bool) -> Kind {
+        self.calm = calm;
+        self.tale = self.tale.map(|t| Box::new(t.calm(calm)));
+        self
     }
     /// How the story is told when nothing is found about it; None = then there is no story.
     pub fn instead(&self) -> Option<&Kind> {

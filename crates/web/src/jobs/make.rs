@@ -6,6 +6,7 @@ use crate::Server;
 use anyhow::{Context, Result, anyhow, bail};
 use studio_app::Episode;
 use studio_app::production::Watch;
+use studio_domain::length::format;
 use studio_domain::lint::Level;
 use studio_domain::shots::is_painted;
 use studio_domain::script::{self, Script};
@@ -29,6 +30,7 @@ pub fn films(s: &Server, d: &Desk, e: &Episode, formats: &[Aspect]) -> Result<()
     if made(st, e).is_none_or(|m| m.key != key) {
         for a in [Aspect::Tall, Aspect::Wide].iter().filter(|a| !formats.contains(a)) {
             st.files.remove(&e.film(a.name()))?;
+            st.files.remove(&e.file(&format!("thumbnail-{}.jpg", a.name())))?;
         }
     }
     note_made(st, e, key, &formats.iter().copied().zip(reports).collect::<Vec<_>>())?;
@@ -98,7 +100,7 @@ pub fn translate(s: &Server, d: &Desk, e: &Episode, b: &Storyboard) -> Result<()
     })
 }
 
-/// The tall video once more, with the words in the picture in another language.
+/// The video once more, with the words in the picture in another language.
 pub fn words(s: &Server, d: &Desk, e: &Episode, code: &str) -> Result<()> {
     let st = &s.studio;
     let lang = studio_app::subtitles::known(code)?;
@@ -108,8 +110,9 @@ pub fn words(s: &Server, d: &Desk, e: &Episode, code: &str) -> Result<()> {
         st.translate(e, &b, lang, &|t| d.note(t))?;
     }
     let b = st.board_in(e, &b, lang)?;
-    st.paint(&b, &[Aspect::Tall], &|what, done, all| d.painting(what, done, all))?;
-    d.step(drawing(Aspect::Tall))?;
-    st.render(e, &b, Aspect::Tall, 1.0, &|p| d.progress(p)).context("drawing")?;
+    let a = format(&e.script);
+    st.paint(&b, &[a], &|what, done, all| d.painting(what, done, all))?;
+    d.step(drawing(a))?;
+    st.render(e, &b, a, 1.0, &|p| d.progress(p)).context("drawing")?;
     Ok(())
 }

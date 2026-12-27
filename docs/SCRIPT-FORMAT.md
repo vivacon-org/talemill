@@ -29,7 +29,12 @@ source is needed) or `own: fiction` (an invented story, and the description says
 `shape` (the way of telling: straight, backwards, riddle, two-sides, one-day, one-thing,
 recipe, trial, myth, numbers, witness, then-today), `hand` (the camera: lively, calm, near,
 wide) and `ambience: yes` (quiet sounds of the place).
-`thumb: <second> "LINE|LINE"`. `formats: wide` makes only that format.
+`thumb: <second> "LINE|LINE"`; `auto` instead of the second lets the studio look for the best moment.
+`hook: no`: it begins calmly, and nobody checks the first ten seconds for a hook.
+A video has one format: a long one (`length: long`, or chapters, or over 3 minutes) is wide, all others
+are tall. `formats: wide` or `formats: tall` is somebody who wants it otherwise.
+`full: <video>` names the long video of the same channel to which a Short leads; with
+`length: quick` it is a teaser. `teaser: yes` in a long one orders its teaser together with the film.
 Shared characters are in `packs/core/cast.txt`.
 
 ## Scenes

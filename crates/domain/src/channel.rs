@@ -38,7 +38,6 @@ pub struct Channel {
     pub speed: f32,
     /// Moods of music that fit; empty = all.
     pub music: Vec<String>,
-    pub formats: Vec<String>,
     /// Languages every new video gets subtitles in (domain::subtitle).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub subtitles: Vec<String>,
@@ -75,7 +74,6 @@ impl Default for Channel {
             voice: "am_michael".into(),
             speed: 1.12,
             music: vec![],
-            formats: vec!["tall".into(), "wide".into()],
             subtitles: vec![],
             footer: String::new(),
             tags: String::new(),

@@ -16,9 +16,5 @@ kind = "chat"
 voice = "am_michael"
 speed = 1.12
 music = []
-formats = [
-    "tall",
-    "wide",
-]
 footer = ""
 tags = "funny texts, chat story, mom, comedy, relatable"

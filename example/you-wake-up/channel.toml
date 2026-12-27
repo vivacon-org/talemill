@@ -21,9 +21,5 @@ music = [
     "medieval",
     "sneaky",
 ]
-formats = [
-    "tall",
-    "wide",
-]
 footer = ""
 tags = "pov, day in the life, history, facts, animation"

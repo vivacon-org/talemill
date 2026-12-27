@@ -5,15 +5,17 @@ use std::time::{Instant, UNIX_EPOCH};
 use studio_app::{Episode, Studio};
 use studio_app::production::Watch;
 use studio_domain::files::Source;
+use studio_domain::length::format;
 use studio_domain::script::Script;
 use studio_domain::storyboard::{Aspect, Storyboard};
 use studio_domain::subtitle::{mistakes, spoken};
 
-/// The formats that the user wants and the script allows.
+/// The one format that this video has, unless the user names others.
 pub fn formats(tall: bool, wide: bool, script: &Script) -> Vec<Aspect> {
-    let only = script.get("formats");
-    let chosen = |a: Aspect| tall == wide || if a == Aspect::Tall { tall } else { wide };
-    [Aspect::Tall, Aspect::Wide].into_iter().filter(|a| chosen(*a) && (only.is_empty() || only.contains(a.name()))).collect()
+    match (tall, wide) {
+        (false, false) => vec![format(script)],
+        _ => [(tall, Aspect::Tall), (wide, Aspect::Wide)].into_iter().filter(|x| x.0).map(|x| x.1).collect(),
+    }
 }
 
 /// Where somebody finds a file.
@@ -65,10 +67,9 @@ pub fn package(s: &Studio, scripts: Vec<String>, out: Option<&Path>) -> Result<(
     for f in scripts {
         let e = s.find(&f)?;
         let b = s.plan(&e)?;
-        s.thumbnails(&e, &b)?;
-        for name in ["thumbnail-tall.jpg", "thumbnail-wide.jpg"] {
-            println!("{}", find(s, &e.file(name))?);
-        }
+        let a = format(&e.script);
+        s.thumbnails(&e, &b, &[a])?;
+        println!("{}", find(s, &e.file(&format!("thumbnail-{}.jpg", a.name())))?);
         match out {
             Some(dir) => write_papers(s, &e, &b, dir)?,
             None => println!("\n{}", s.publisher().upload_text(&e, &b)),
@@ -108,7 +109,7 @@ pub fn subtitles(s: &Studio, scripts: Vec<String>, to: &[String], video: bool, o
             look.iter().for_each(|l| println!("{l}"));
             if video {
                 let words = s.board_in(&e, &b, lang)?;
-                println!("{}", find(s, &s.render(&e, &words, Aspect::Tall, 1.0, &|_| true)?)?);
+                println!("{}", find(s, &s.render(&e, &words, format(&e.script), 1.0, &|_| true)?)?);
             }
         }
         if let Some(dir) = out {
@@ -146,17 +147,17 @@ pub fn check(s: &Studio, scripts: Vec<String>) -> Result<()> {
 mod tests {
     use super::*;
     #[test]
-    fn the_script_and_the_user_choose_the_formats() {
-        let s = |f: &str| {
+    fn one_video_has_one_format_unless_the_user_names_others() {
+        let s = |length: &str| {
             let mut s = Script::default();
-            s.meta.insert("formats".into(), f.into());
+            s.meta.insert("length".into(), length.into());
             s
         };
         let (t, w) = (Aspect::Tall, Aspect::Wide);
-        assert_eq!(formats(false, false, &s("")), [t, w]);
+        assert_eq!(formats(false, false, &s("")), [t]);
+        assert_eq!(formats(false, false, &s("long")), [w]);
+        assert_eq!(formats(true, false, &s("long")), [t]);
+        assert_eq!(formats(false, true, &s("")), [w]);
         assert_eq!(formats(true, true, &s("")), [t, w]);
-        assert_eq!(formats(true, false, &s("")), [t]);
-        assert_eq!(formats(false, false, &s("wide")), [w]);
-        assert_eq!(formats(true, false, &s("wide")), []);
     }
 }

@@ -156,8 +156,6 @@ fn closed(o: &Order) -> Order {
     Order { file: shut(&o.file), about: format!("Closed eyes for: {}", o.about), words, width: 384, height: 384, like: vec![o.file.clone()], eyes: true, someone: false, ..o.clone() }
 }
 
-const BOTH: [Aspect; 2] = [Aspect::Tall, Aspect::Wide];
-
 /// All pictures of the films in these formats, in the order in which they can be painted. "there" are
 /// the ones that are painted: they are used before new ones are ordered.
 pub fn orders(b: &Storyboard, formats: &[Aspect], there: &BTreeSet<String>) -> Vec<Order> {
@@ -165,11 +163,8 @@ pub fn orders(b: &Storyboard, formats: &[Aspect], there: &BTreeSet<String>) -> V
         return vec![];
     }
     let shots = shots(b);
-    // the thumbnail is made for both formats
-    let thumb = b.thumb().0;
-    let thumb = shots.iter().rposition(|s| s.start <= thumb);
     let people = shots.iter().flat_map(|s| &s.who).map(|f| portrait(b, f));
-    once(people.chain(shots.iter().enumerate().flat_map(|(i, s)| needed(b, s, if thumb == Some(i) { &BOTH } else { formats }, there))))
+    once(people.chain(shots.iter().flat_map(|s| needed(b, s, formats, there))))
 }
 
 /// Only what one shot needs.
@@ -311,6 +306,9 @@ mod tests {
         BTreeSet::new()
     }
 
+    /// Somebody can still ask for both.
+    const BOTH: [Aspect; 2] = [Aspect::Tall, Aspect::Wide];
+
     #[test]
     fn everybody_is_painted_once_and_before_the_pictures() {
         let b = board("anime", "dress");
@@ -319,12 +317,12 @@ mod tests {
         assert_eq!(v[1].like[0], v[0].file);
         assert!(v[1].words.starts_with("Oil on wood. Wide shot") && v[1].words.contains("The rower is a woman") && v[1].words.contains("room on all sides"), "{}", v[1].words);
         let v = orders(&b, &[Aspect::Tall], &none());
-        assert_eq!(v.iter().map(|o| (o.width, o.height)).collect::<Vec<_>>(), [(384, 512), (704, 704), (448, 800)], "the first one is also the thumbnail of the other format");
+        assert_eq!(v.iter().map(|o| (o.width, o.height)).collect::<Vec<_>>(), [(384, 512), (512, 912), (448, 800)], "one format gets nothing that only the other one needs");
         assert!(v[2].words.starts_with("Oil on wood. Tall picture. Medium shot") && !v[2].words.contains("room on all sides"), "{}", v[2].words);
         // a face that is near can close its eyes
         let near = Storyboard { scenes: b.scenes[..1].iter().map(|s| Scene { camera: vec![crate::storyboard::CameraKey { at: s.start, args: [("shot".to_string(), "close".to_string())].into() }], ..s.clone() }).collect(), ..b.clone() };
         let v = orders(&near, &[Aspect::Tall], &none());
-        assert_eq!(v.iter().map(|o| (o.file.ends_with("-shut.jpg"), o.eyes, o.width)).collect::<Vec<_>>(), [(false, false, 384), (false, false, 640), (true, true, 384)], "{v:#?}");
+        assert_eq!(v.iter().map(|o| (o.file.ends_with("-shut.jpg"), o.eyes, o.width)).collect::<Vec<_>>(), [(false, false, 384), (false, false, 448), (true, true, 384)], "{v:#?}");
         assert_eq!(v[2].like, [v[1].file.clone()]);
         // a page looks the same in both formats
         assert_eq!(orders(&board("comic", "dress"), &BOTH, &none()).len(), 3);

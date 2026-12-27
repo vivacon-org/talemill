@@ -17,9 +17,5 @@ kind = "talk"
 voice = "bf_emma"
 speed = 1.12
 music = []
-formats = [
-    "tall",
-    "wide",
-]
 footer = ""
 tags = "comedy, conversation, funny, relatable, skit"

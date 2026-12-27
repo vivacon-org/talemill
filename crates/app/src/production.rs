@@ -41,7 +41,7 @@ impl Studio {
         let (inspector, room) = (&self.inspector(), self.workroom()?);
         let wav = &room.file("sound.wav");
         let reports = scope(|s| {
-            let thumbnails = s.spawn(|| self.thumbnails(e, b));
+            let thumbnails = s.spawn(|| self.thumbnails(e, b, formats));
             self.sound_to(b, wav)?;
             let heard = s.spawn(|| inspector.heard(wav));
             let mut films = vec![];

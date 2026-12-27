@@ -5,19 +5,19 @@ use crate::draft::{Brief, Draft, SYSTEM};
 use crate::topics::in_spirit;
 use anyhow::{Context, Result, bail};
 use studio_domain::improve::Record;
+use studio_domain::length::format;
 use studio_domain::plan::Wish;
 use studio_domain::stage::unsupported;
-use studio_domain::storyboard::Aspect;
 use studio_domain::truth::Truth;
 
 impl Studio {
     /// Topic -> script in a channel, all in one go. Answers the name of the video and what a person
-    /// should look at. "spirit": how this one should feel.
-    pub fn write(&self, topic: &str, spirit: &str, channel: &str, truth: Truth, rounds: usize) -> Result<(String, Vec<String>)> {
+    /// should look at. "spirit": how this one should feel; "calm": without a hook.
+    pub fn write(&self, topic: &str, spirit: &str, channel: &str, truth: Truth, calm: bool, rounds: usize) -> Result<(String, Vec<String>)> {
         let c = self.channel(channel)?;
         // a topic of the list brings its own spirit, and knows whether it is invented
         let known = self.topics(&c.kind)?.into_iter().find(|t| t.topic.eq_ignore_ascii_case(topic.trim())).unwrap_or_default();
-        let kind = self.kind(&c.kind).with(if known.invented { Truth::Invented } else { truth });
+        let kind = self.kind(&c.kind).with(if known.invented { Truth::Invented } else { truth }).calm(calm);
         let c = in_spirit(c, if spirit.is_empty() { &known.spirit } else { spirit });
         let say = |s: &str| {
             eprintln!("{s}");
@@ -25,7 +25,7 @@ impl Studio {
         };
         let mut d = if kind.computed() {
             let (text, warnings) = self.tell(topic, &c)?;
-            Draft { text: self.recipe(&c, &kind).dress(&text), warnings, ..Default::default() }
+            Draft { text: self.recipe(&c, &kind).dress(&self.pitched(&text, &kind, &|| true)?), warnings, ..Default::default() }
         } else {
             let on = self.basis(topic, &kind, &[])?;
             let mut d = self.draft(&Brief { topic, facts: &on.facts, wish: &Wish::default(), channel: &c, kind: &on.kind, rounds }, &say)?;
@@ -39,7 +39,7 @@ impl Studio {
         let slug = self.free_slug(channel, topic)?;
         self.save_script(channel, &slug, &s)?;
         self.topic_told(known.id, channel, &slug)?;
-        let p = self.polish_video(channel, &slug, &[Aspect::Tall, Aspect::Wide], &say)?;
+        let p = self.polish_video(channel, &slug, &[format(&s)], &say)?;
         for t in d.records.iter().map(Record::text).chain([p.text()]) {
             eprintln!("{t}");
         }

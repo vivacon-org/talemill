@@ -44,7 +44,8 @@ fn main() -> Result<()> {
     match Cli::parse().cmd {
         Cmd::Serve { listen, open } => studio_web::serve(studio()?, studio_web::Options { listen, open, password: std::env::var("STUDIO_PASSWORD").ok() }),
         Cmd::Setup { no_writer, painter } => setup::run(&root()?, !no_writer, painter),
-        Cmd::Write { topic, spirit, channel, truth, rounds } => story::write(&studio()?, &topic, &spirit, &channel, truth, rounds),
+        Cmd::Write { topic, spirit, channel, truth, calm, rounds } => story::write(&studio()?, &topic, &spirit, &channel, truth, calm, rounds),
+        Cmd::Teaser { video } => story::teaser(&studio()?, &video),
         Cmd::Stage { texts, kind } => story::stage(&studio()?, texts, &kind),
         Cmd::Bench { topic, writers, channel, out } => story::bench(&studio()?, topic, &writers, &channel, &out),
         Cmd::Lint { scripts } => plan::lint(&studio()?, scripts),

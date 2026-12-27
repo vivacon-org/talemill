@@ -17,9 +17,5 @@ kind = "versus"
 voice = "bm_fable"
 speed = 1.12
 music = []
-formats = [
-    "tall",
-    "wide",
-]
 footer = ""
 tags = "couples, him and her, funny, relationship humor, relatable"

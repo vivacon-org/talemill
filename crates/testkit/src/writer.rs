@@ -16,7 +16,7 @@ pub mod ask {
     /// The narration again, with a list of its mistakes.
     pub const AGAIN: &str = "last draft fix problems complete narration";
     /// Only new sentences for the wrong ones.
-    pub const SMALL: &str = "last draft fix problems do not send the whole text";
+    pub const SMALL: &str = "last draft fix problems fits between its neighbours. do not send the whole text";
     /// Which sentences are not in the articles?
     pub const CHECK: &str = "facts narration compare every sentence";
     /// New sentences for the invented ones.
@@ -25,6 +25,10 @@ pub mod ask {
     pub const EDIT: &str = "facts editor of this story open | best |";
     /// Somebody hears the story for the first time.
     pub const VIEW: &str = "phone thumb leave | retell |";
+    /// Another title, with survival and urgency in it.
+    pub const PITCH: &str = "title thumbnail that is too weak pairs best |";
+    /// Where a teaser of a long video stops, and its last words.
+    pub const TEASER: &str = "make a teaser for it stop | cliff |";
     /// Who acts, and how?
     pub const HINTS: &str = "who: face: pose: thing:";
     /// Lines for the subtitles in another language, and the ones that were wrong once more.
