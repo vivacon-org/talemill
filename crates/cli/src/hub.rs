@@ -40,9 +40,12 @@ pub fn listener(c: &Config) -> &'static str {
     if c.whisper.model.contains("small") { setup::SMALL_LISTENER } else { setup::LISTENER }
 }
 
+/// Where Cloudflare makes a key that may only use the databases; the form is filled in already.
+pub const KEYS_OF_D1: &str = "https://dash.cloudflare.com/profile/api-tokens?permissionGroupKeys=%5B%7B%22key%22%3A%22d1%22%2C%22type%22%3A%22edit%22%7D%5D&accountId=*&zoneId=all&name=Video%20Studio";
+
 /// The variable that may hold the key of a plug-in.
 pub fn variable(id: &str) -> &'static str {
-    writer_server::service(id).map_or("STUDIO_WRITER_KEY", |s| s.variable)
+    if id == "d1" { "STUDIO_D1_KEY" } else { writer_server::service(id).map_or("STUDIO_WRITER_KEY", |s| s.variable) }
 }
 
 impl Hub {
@@ -160,6 +163,8 @@ impl Plugs for Hub {
             "pictures" => &mut p.pictures,
             "listener" => &mut p.listener,
             "painter" => &mut p.painter,
+            // everything on the pages comes from there
+            "ledger" => bail!("The database cannot be changed while the studio is open. Close it, then type: ./run.sh database {plug}"),
             _ => bail!("there is only one plug-in for this so far"),
         } = plug.into();
         self.fill(part, &c)?;
@@ -170,7 +175,7 @@ impl Plugs for Hub {
     fn set(&self, plug: &str, field: &str, value: &str) -> Result<()> {
         let value = value.trim();
         if field == "key" {
-            ensure!(plug == "server" || writer_server::service(plug).is_some(), "this plug-in has no key");
+            ensure!(plug == "server" || plug == "d1" || writer_server::service(plug).is_some(), "this plug-in has no key");
             self.keys.set(plug, value)?;
             self.offers.lock().unwrap_or_else(|e| e.into_inner()).remove(plug);
             // a writer that is at work gets the new key

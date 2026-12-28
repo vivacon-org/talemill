@@ -22,6 +22,7 @@ pub struct Config {
     pub openrouter: Online,
     pub anthropic: Online,
     pub sqlite: Sqlite,
+    pub d1: D1,
     pub folder: Folder,
     pub sdcpp: Sdcpp,
 }
@@ -64,6 +65,16 @@ pub struct Folder {
 #[serde(default, deny_unknown_fields)]
 pub struct Sqlite {
     pub file: String,
+}
+
+/// The database of a team at Cloudflare; its key is not here (keys.rs).
+#[derive(Deserialize, Clone)]
+#[serde(default, deny_unknown_fields)]
+pub struct D1 {
+    pub account: String,
+    pub database: String,
+    /// So many seconds may pass until a page shows what somebody changed on another computer.
+    pub every: u64,
 }
 
 #[derive(Deserialize, Clone)]
@@ -164,6 +175,11 @@ impl Default for Sqlite {
         Self { file: "data/studio.db".into() }
     }
 }
+impl Default for D1 {
+    fn default() -> Self {
+        Self { account: String::new(), database: String::new(), every: 5 }
+    }
+}
 impl Default for Video {
     fn default() -> Self {
         Self { fps: 30, codec: "auto".into(), quality: 18, preset: "faster".into() }
@@ -219,6 +235,14 @@ pub fn chosen(root: &Path, db: &dyn Library) -> Result<Config> {
         }
     }
     toml::from_str(&text).context("studio.toml")
+}
+
+/// Changes a line of studio.toml: for what the studio must know before it can open the database.
+pub fn write(root: &Path, section: &str, name: &str, value: &str) -> Result<()> {
+    let file = root.join("studio.toml");
+    let text = changed(&std::fs::read_to_string(&file).context("studio.toml")?, section, name, value)?;
+    toml::from_str::<Config>(&text).context("studio.toml")?;
+    Ok(std::fs::write(file, text)?)
 }
 
 /// Remembers a choice of the page.

@@ -15,7 +15,7 @@ mod voices;
 use anyhow::{Context, Result};
 use args::{Cli, Cmd};
 use clap::Parser;
-use commands::{channel, film, paint, plan, profile, story, vocab, watch};
+use commands::{channel, database, film, paint, plan, profile, story, vocab, watch};
 use std::path::PathBuf;
 use studio_app::Studio;
 use studio_app::write::How;
@@ -80,6 +80,7 @@ fn main() -> Result<()> {
         Cmd::Again { topic } => channel::again(&studio()?, topic),
         // without the examples: whoever brings channels wants those
         Cmd::Import { folders } => channel::import(&plugins::studio(&root()?)?, &folders),
+        Cmd::Database { to } => database::database(&root()?, to.as_deref()),
         Cmd::Export { folder } => channel::export(&studio()?, &folder),
         Cmd::Move { video, to } => channel::give(&studio()?, &video, &to),
         Cmd::Retire { channel, why } => channel::retire(&studio()?, &channel, &why),

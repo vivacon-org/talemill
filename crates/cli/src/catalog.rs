@@ -1,6 +1,6 @@
 //! The page "Plug-ins": what there is, what it costs, what it needs, and whether it works.
-use crate::hub::{Hub, WRITERS, listener, variable};
-use crate::plugins::{files, writer};
+use crate::hub::{Hub, KEYS_OF_D1, WRITERS, listener, variable};
+use crate::plugins::{d1, files, writer};
 use crate::settings::Config;
 use crate::setup;
 use anyhow::{Context, Result, bail, ensure};
@@ -127,6 +127,14 @@ impl Hub {
             "ffmpeg" => say("FFmpeg", "Makes the video files on this computer."),
             "folder" => say("A folder", &format!("Films are in the folder \"output\", real pictures in \"pictures\"{}. Copy them to keep them safe.", if c.folder.dir == "." { " of the studio".into() } else { format!(" of {}", c.folder.dir) })),
             "sqlite" => say("SQLite", "One file on this computer (data/studio.db). Copy it to keep it safe."),
+            "d1" => {
+                say("Cloudflare D1", "One database for several computers. Each keeps a copy, so the pages are fast and can be read without the internet; what you change is sent to your account at Cloudflare. Films and pictures stay on the computer that made them.");
+                (p.online, p.cost) = (true, "free for a team of normal size".into());
+                p.fields = vec![self.key(id, KEYS_OF_D1)];
+                if p.fields[0].value.is_empty() {
+                    p.problem = "It needs your key.".into();
+                }
+            }
             _ => match writer_server::service(id) {
                 Some(s) => {
                     say(s.name, s.about);
@@ -167,7 +175,7 @@ impl Hub {
             part("voice", "Voice", "Speaks the story.", &p.voice, false, &["kokoro"]),
             part("vietnamese", "Vietnamese voice", "Speaks the videos that are in Vietnamese.", "vieneu", false, &["vieneu"]),
             part("encoder", "Video files", "Makes the files for YouTube, TikTok and Reels.", &p.encoder, false, &["ffmpeg"]),
-            part("ledger", "Database", "Keeps everything that you and your team make: channels, topics, stories, subtitles, posts and numbers.", &p.ledger, false, &["sqlite"]),
+            part("ledger", "Database", "Keeps everything that you and your team make: channels, topics, stories, subtitles, posts and numbers.", &p.ledger, false, &["sqlite", "d1"]),
             part("files", "Films and pictures", "Where finished films and real pictures are kept.", &p.files, false, &["folder"]),
         ]
     }
@@ -223,6 +231,10 @@ impl Hub {
                 "The model is there.".into()
             }
             ("ledger", "sqlite") => "It works: the studio opened its file when it started.".into(),
+            ("ledger", "d1") => {
+                let n = ledger_d1::D1::new(d1(&c, &self.keys))?.videos()?;
+                format!("It works: {n} videos are there. Cloudflare answered in {}.", secs(start))
+            }
             ("files", _) => {
                 let (files, name) = (files(&self.root, &c)?, "output/.test/hello.txt");
                 files.write(name, b"hello")?;

@@ -1,12 +1,15 @@
 //! The database of the studio in one file. SQLite is a part of the program: no server, no address,
 //! no password. library.rs has what people make, this file the jobs and the posts.
 //!
-//! Every method is one or two statements without a dialogue between them, because Cloudflare D1
-//! takes statements only in one packet. A plug-in for D1 can take over the SQL as it is.
+//! The file can also be the copy of a database somewhere else ([`Truth`], plugins/ledger-d1). Then
+//! what the team shares is written there first and read here, and only the jobs stay on this computer.
+//! So everything that is written for the team is a packet of statements without a dialogue between
+//! them, and what became of them is told by RETURNING.
 mod library;
 
 use anyhow::{Context, Result, bail, ensure};
-use rusqlite::{Connection, OptionalExtension, Row, params};
+use rusqlite::types::{Value as Cell, ValueRef};
+use rusqlite::{Connection, Row, params, params_from_iter};
 use serde_json::{Value, json};
 use std::path::Path;
 use std::sync::{Mutex, MutexGuard};
@@ -15,14 +18,14 @@ use studio_domain::ledger::{Job, Kept, Mark, Numbers, Post, STOPPED, Snapshot, S
 use studio_domain::ports::Ledger;
 
 /// The tables, step by step. A file that was used once is never changed; a new one is added.
-const MIGRATIONS: [(&str, &str); 3] = [
+pub const MIGRATIONS: [(&str, &str); 3] = [
     ("0001_start.sql", include_str!("../../../migrations/0001_start.sql")),
     ("0002_library.sql", include_str!("../../../migrations/0002_library.sql")),
     ("0003_invented.sql", include_str!("../../../migrations/0003_invented.sql")),
 ];
 
 /// Which of them were done. The table is the one of Cloudflare's own tools, so they go on from here.
-const DONE: &str = "CREATE TABLE IF NOT EXISTS d1_migrations (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE, applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL)";
+pub const DONE: &str = "CREATE TABLE IF NOT EXISTS d1_migrations (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE, applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL)";
 
 /// So many jobs that are over are still shown.
 const SHOWN: u32 = 40;
@@ -30,12 +33,87 @@ const SHOWN: u32 = 40;
 /// So many copies of the last days are kept.
 const COPIES: usize = 14;
 
+/// One statement and its values.
+pub struct Say(pub String, pub Vec<Value>);
+
+impl Say {
+    /// "with" is a list.
+    pub fn new(sql: impl Into<String>, with: Value) -> Self {
+        Self(sql.into(), if let Value::Array(v) = with { v } else { vec![with] })
+    }
+}
+
+/// What a statement answers.
+pub type Rows = Vec<Vec<Value>>;
+
+/// The place that is right when this file is only a copy of it.
+pub trait Truth: Send + Sync {
+    /// Once, when the studio opens: the copy becomes what the truth is.
+    fn begin(&self, copy: &Mutex<Connection>, file: &Path) -> Result<()>;
+    /// Does all of it or nothing, and the copy has it afterwards.
+    fn write(&self, copy: &Mutex<Connection>, all: &[Say]) -> Result<Vec<Rows>>;
+    /// Before something is read: gets what others wrote, if it is time to look.
+    fn look(&self, copy: &Mutex<Connection>);
+}
+
 pub struct Sqlite {
     db: Mutex<Connection>,
+    truth: Option<Box<dyn Truth>>,
+}
+
+fn cell(v: &Value) -> Cell {
+    match v {
+        Value::Null => Cell::Null,
+        Value::Bool(b) => Cell::Integer(*b as i64),
+        Value::Number(n) => n.as_i64().map_or_else(|| Cell::Real(n.as_f64().unwrap_or_default()), Cell::Integer),
+        Value::String(s) => Cell::Text(s.clone()),
+        v => Cell::Text(v.to_string()),
+    }
+}
+
+/// One statement in this file.
+pub fn rows(db: &Connection, Say(sql, with): &Say) -> Result<Rows> {
+    let mut q = db.prepare_cached(sql)?;
+    let (n, mut found, mut out) = (q.column_count(), q.query(params_from_iter(with.iter().map(cell)))?, vec![]);
+    while let Some(r) = found.next()? {
+        let one = |i| {
+            Ok(match r.get_ref(i)? {
+                ValueRef::Null => Value::Null,
+                ValueRef::Integer(n) => n.into(),
+                ValueRef::Real(x) => x.into(),
+                ValueRef::Text(t) | ValueRef::Blob(t) => String::from_utf8_lossy(t).into(),
+            })
+        };
+        out.push((0..n).map(one).collect::<rusqlite::Result<_>>()?);
+    }
+    Ok(out)
+}
+
+/// All of them or none.
+fn run(db: &mut Connection, all: &[Say]) -> Result<Vec<Rows>> {
+    let t = db.transaction()?;
+    let out = all.iter().map(|s| rows(&t, s)).collect::<Result<_>>()?;
+    t.commit()?;
+    Ok(out)
 }
 
 impl Sqlite {
+    /// The file is the database.
     pub fn open(file: &Path) -> Result<Self> {
+        let s = Self::file(file)?;
+        // it goes its own way from now on; if it becomes a copy again, that begins anew
+        s.db().execute_batch("DROP TABLE IF EXISTS far")?;
+        Ok(s)
+    }
+
+    /// The file is the copy of a database somewhere else.
+    pub fn copy_of(truth: Box<dyn Truth>, file: &Path) -> Result<Self> {
+        let s = Self::file(file)?;
+        truth.begin(&s.db, file)?;
+        Ok(Self { truth: Some(truth), ..s })
+    }
+
+    fn file(file: &Path) -> Result<Self> {
         if let Some(d) = file.parent() {
             std::fs::create_dir_all(d)?;
         }
@@ -48,7 +126,7 @@ impl Sqlite {
             migrate(&mut db, file)?;
             Ok(db)
         };
-        Ok(Self { db: Mutex::new(ready().with_context(|| file.display().to_string())?) })
+        Ok(Self { db: Mutex::new(ready().with_context(|| file.display().to_string())?), truth: None })
     }
 
     /// A copy of today in this folder, unless there is one. It is the only thing that brings back
@@ -74,6 +152,32 @@ impl Sqlite {
 
     fn db(&self) -> MutexGuard<'_, Connection> {
         self.db.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// The same for reading what the team shares.
+    fn shared(&self) -> MutexGuard<'_, Connection> {
+        if let Some(t) = &self.truth {
+            t.look(&self.db);
+        }
+        self.db()
+    }
+
+    /// Writes something that the team shares.
+    fn say(&self, all: &[Say]) -> Result<Vec<Rows>> {
+        match &self.truth {
+            Some(t) => t.write(&self.db, all),
+            None => run(&mut self.db(), all),
+        }
+    }
+
+    /// One statement; the rows that it changed or made, if it ends with RETURNING.
+    fn tell(&self, sql: &str, with: Value) -> Result<Rows> {
+        Ok(self.say(&[Say::new(sql, with)])?.pop().unwrap_or_default())
+    }
+
+    /// A question of somebody who wants to look into the tables.
+    pub fn ask(&self, sql: &str) -> Result<Rows> {
+        rows(&self.shared(), &Say::new(sql, json!([])))
     }
 }
 
@@ -200,63 +304,59 @@ impl Ledger for Sqlite {
     }
 
     fn posts(&self, channel: &str, slug: &str) -> Result<Vec<Post>> {
-        let db = self.db();
+        let db = self.shared();
         let mut q = db.prepare("SELECT *, seconds AS length FROM results WHERE channel = ?1 AND slug = ?2 AND removed_at IS NULL ORDER BY posted_on, id")?;
         Ok(q.query_map([channel, slug], post)?.collect::<rusqlite::Result<_>>()?)
     }
 
     fn posted(&self, channel: &str) -> Result<Vec<String>> {
-        let db = self.db();
+        let db = self.shared();
         let mut q = db.prepare("SELECT DISTINCT slug FROM posts WHERE channel = ?1 AND removed_at IS NULL")?;
         Ok(q.query_map([channel], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?)
     }
 
     fn add_post(&self, p: &Post) -> Result<u64> {
         let w = &p.was;
-        let id = self.db().query_row(
+        let new = self.tell(
             "INSERT INTO posts (channel, slug, platform, aspect, language, link, remote, posted_on, title, kind, style, voice, music, seconds, score, made_from, told)
              VALUES (?1, ?2, ?3, ?4, coalesce(nullif(?5, ''), 'en'), ?6, ?7, coalesce(nullif(?8, ''), date('now')), ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)
              ON CONFLICT (platform, remote) DO NOTHING RETURNING id",
-            params![p.channel, p.slug, p.platform, p.aspect, p.language, p.link, remote(&p.platform, &p.link), p.posted_on, w.title, w.kind, w.style, w.voice, w.music, w.seconds, w.score, w.made_from, serde_json::to_string(&w.told)?],
-            |r| r.get::<_, i64>(0),
-        );
-        Ok(id.optional()?.context("this address is saved already")? as u64)
+            json!([p.channel, p.slug, p.platform, p.aspect, p.language, p.link, remote(&p.platform, &p.link), p.posted_on, w.title, w.kind, w.style, w.voice, w.music, w.seconds, w.score, w.made_from, serde_json::to_string(&w.told)?]),
+        )?;
+        new.first().and_then(|r| r[0].as_u64()).context("this address is saved already")
     }
 
     fn remove_post(&self, id: u64) -> Result<()> {
-        self.db().execute("DELETE FROM posts WHERE id = ?1", [id as i64])?;
-        Ok(())
+        self.tell("DELETE FROM posts WHERE id = ?1", json!([id])).map(|_| ())
     }
 
     fn count(&self, post: u64, n: &Numbers) -> Result<()> {
-        let rows = self.db().execute(
+        let done = self.tell(
             "INSERT INTO numbers (post_id, day, views, likes, comments, shares, followers, minutes, kept, cents)
              SELECT id, coalesce(nullif(?2, ''), date('now')), ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10 FROM posts WHERE id = ?1
              ON CONFLICT (post_id, day) DO UPDATE SET views = coalesce(excluded.views, views), likes = coalesce(excluded.likes, likes),
                comments = coalesce(excluded.comments, comments), shares = coalesce(excluded.shares, shares), followers = coalesce(excluded.followers, followers),
-               minutes = coalesce(excluded.minutes, minutes), kept = coalesce(excluded.kept, kept), cents = coalesce(excluded.cents, cents)",
-            params![post as i64, n.day, n.views, n.likes, n.comments, n.shares, n.followers, n.minutes, n.kept, n.cents],
+               minutes = coalesce(excluded.minutes, minutes), kept = coalesce(excluded.kept, kept), cents = coalesce(excluded.cents, cents)
+             RETURNING day",
+            json!([post, n.day, n.views, n.likes, n.comments, n.shares, n.followers, n.minutes, n.kept, n.cents]),
         )?;
-        ensure!(rows == 1, "this post does not exist any more");
+        ensure!(!done.is_empty(), "this post does not exist any more");
         Ok(())
     }
 
     fn video_removed(&self, channel: &str, slug: &str) -> Result<()> {
-        self.db().execute("UPDATE posts SET removed_at = unixepoch() WHERE channel = ?1 AND slug = ?2 AND removed_at IS NULL", [channel, slug])?;
-        Ok(())
+        self.tell("UPDATE posts SET removed_at = unixepoch() WHERE channel = ?1 AND slug = ?2 AND removed_at IS NULL", json!([channel, slug])).map(|_| ())
     }
 
     fn video_back(&self, channel: &str, slug: &str, when: u64) -> Result<()> {
         // moving the films may take a moment; posts of an older video with this name stay away
-        self.db().execute("UPDATE posts SET removed_at = NULL WHERE channel = ?1 AND slug = ?2 AND removed_at BETWEEN ?3 AND ?3 + 60", params![channel, slug, when as i64])?;
-        Ok(())
+        self.tell("UPDATE posts SET removed_at = NULL WHERE channel = ?1 AND slug = ?2 AND removed_at BETWEEN ?3 AND ?3 + 60", json!([channel, slug, when])).map(|_| ())
     }
 
     fn channel_deleted(&self, channel: &str) -> Result<()> {
         // numbers and steps go with their rows
-        let db = self.db();
-        db.execute("DELETE FROM posts WHERE channel = ?1", [channel])?;
-        db.execute("DELETE FROM jobs WHERE channel = ?1", [channel])?;
+        self.tell("DELETE FROM posts WHERE channel = ?1", json!([channel]))?;
+        self.db().execute("DELETE FROM jobs WHERE channel = ?1", [channel])?;
         Ok(())
     }
 }
@@ -289,10 +389,6 @@ mod tests {
         Kept { job: Job { id, channel: "c".into(), slug: "v".into(), title: "T".into(), steps, over, error: error.into(), seconds: 2.5, ..Default::default() }, work: "{\"a\":1}".into(), doing: !over, tries: 1 }
     }
 
-    fn at(link: &str) -> Post {
-        let was = Snapshot { title: "T".into(), style: "comic".into(), seconds: Some(80.5), score: Some(97.0), told: [("opening".to_string(), "question".to_string())].into(), ..Default::default() };
-        Post { channel: "c".into(), slug: "v".into(), platform: "youtube".into(), aspect: "tall".into(), language: "en".into(), link: link.into(), posted_on: "2026-12-20".into(), was, ..Default::default() }
-    }
 
     #[test]
     fn the_folder_and_the_program_know_the_same_tables() {
@@ -342,74 +438,6 @@ mod tests {
     }
 
     #[test]
-    fn a_post_has_its_newest_numbers() {
-        let r = Room::new("posts");
-        let l = r.open();
-        let id = l.add_post(&at("https://youtu.be/abc")).unwrap();
-        assert_eq!(l.posts("c", "v").unwrap(), [Post { id, ..at("https://youtu.be/abc") }]);
-        // the same video by its other address
-        assert!(l.add_post(&at("https://www.youtube.com/watch?v=abc")).unwrap_err().to_string().contains("saved already"));
-        // without an address there may be several
-        let more = l.add_post(&at("")).unwrap();
-        l.add_post(&at("")).unwrap();
-        l.remove_post(more).unwrap();
-        assert_eq!(l.posts("c", "v").unwrap().len(), 2);
-
-        let day = |day: &str, views, likes| Numbers { day: day.into(), views, likes, ..Default::default() };
-        l.count(id, &day("2026-12-27", Some(500), Some(9))).unwrap();
-        l.count(id, &day("2026-12-22", Some(100), None)).unwrap();
-        assert_eq!(l.posts("c", "v").unwrap()[0].numbers, Some(day("2026-12-27", Some(500), Some(9))), "a day that comes later does not hide a newer one");
-        l.count(id, &day("2026-12-27", Some(650), None)).unwrap();
-        assert_eq!(l.posts("c", "v").unwrap()[0].numbers, Some(day("2026-12-27", Some(650), Some(9))), "what is not known stays");
-        let days: i64 = l.db().query_row("SELECT days FROM results WHERE id = ?1", [id as i64], |r| r.get(0)).unwrap();
-        assert_eq!(days, 7);
-        assert!(l.count(99, &day("", Some(1), None)).is_err());
-        assert!(l.count(id, &day("yesterday", Some(1), None)).is_err() && l.count(id, &day("2026-02-30", Some(1), None)).is_err());
-        assert!(l.count(id, &day("", Some(-1), None)).is_err());
-    }
-
-    #[test]
-    fn a_new_video_does_not_get_the_posts_of_an_old_one() {
-        let r = Room::new("gone");
-        let l = r.open();
-        l.add_post(&at("https://youtu.be/abc")).unwrap();
-        assert_eq!(l.posted("c").unwrap(), ["v"]);
-        l.video_removed("c", "v").unwrap();
-        assert!(l.posted("c").unwrap().is_empty() && l.posts("c", "v").unwrap().is_empty());
-        let n: i64 = l.db().query_row("SELECT count(*) FROM results", [], |r| r.get(0)).unwrap();
-        assert_eq!(n, 1, "its numbers still count");
-    }
-
-    #[test]
-    fn a_video_from_the_trash_gets_its_posts_back() {
-        let r = Room::new("back");
-        let l = r.open();
-        l.add_post(&at("https://youtu.be/abc")).unwrap();
-        l.video_removed("c", "v").unwrap();
-        let when: i64 = l.db().query_row("SELECT removed_at FROM posts", [], |r| r.get(0)).unwrap();
-        l.video_back("c", "v", when as u64 - 500).unwrap();
-        assert!(l.posted("c").unwrap().is_empty(), "that was another video with this name");
-        l.video_back("c", "v", when as u64 - 1).unwrap();
-        assert_eq!(l.posted("c").unwrap(), ["v"]);
-    }
-
-    #[test]
-    fn a_deleted_channel_takes_its_posts_and_jobs_along() {
-        let r = Room::new("deleted");
-        let l = r.open();
-        let mine = l.add_post(&at("https://youtu.be/abc")).unwrap();
-        l.count(mine, &Numbers { views: Some(5), ..Default::default() }).unwrap();
-        l.add_post(&Post { channel: "other".into(), ..at("https://youtu.be/def") }).unwrap();
-        for (id, channel) in [(1, "c"), (2, "other")] {
-            l.keep_job(&Kept { job: Job { id, channel: channel.into(), over: true, steps: vec![Step { name: "Draw".into(), ..Default::default() }], ..Default::default() }, ..Default::default() }).unwrap();
-        }
-        l.channel_deleted("c").unwrap();
-        let rows = |table: &str| l.db().query_row(&format!("SELECT count(*) FROM {table}"), [], |r| r.get::<_, i64>(0)).unwrap();
-        assert_eq!([rows("posts"), rows("numbers"), rows("jobs"), rows("job_steps")], [1, 0, 1, 1]);
-        assert_eq!(l.posted("other").unwrap(), ["v"]);
-    }
-
-    #[test]
     fn there_is_a_copy_of_every_day_but_not_for_ever() {
         let r = Room::new("copies");
         let (l, dir) = (r.open(), r.0.join("copies"));
@@ -418,13 +446,13 @@ mod tests {
             std::fs::write(dir.join(format!("studio-2020-01-{n:02}.db")), "old").unwrap();
         }
         std::fs::write(dir.join("mine.db"), "not ours").unwrap();
-        l.add_post(&at("")).unwrap();
+        l.keep_job(&job(7, true, "")).unwrap();
         l.copy_of_today(&dir).unwrap();
         l.copy_of_today(&dir).unwrap();
         let mut all: Vec<String> = std::fs::read_dir(&dir).unwrap().map(|f| f.unwrap().file_name().into_string().unwrap()).collect();
         all.sort();
         assert_eq!((all.len(), all[0].as_str(), all[1].as_str()), (COPIES + 1, "mine.db", "studio-2020-01-08.db"));
-        assert_eq!(Sqlite::open(&dir.join(&all[COPIES])).unwrap().posted("c").unwrap(), ["v"]);
+        assert_eq!(Sqlite::open(&dir.join(&all[COPIES])).unwrap().last_job().unwrap(), 7);
     }
 
     #[test]

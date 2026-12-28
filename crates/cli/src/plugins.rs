@@ -3,7 +3,7 @@ use crate::hub::{Hub, variable};
 use crate::keys::Keys;
 use crate::settings::{self, Config};
 use crate::voices::Voices;
-use anyhow::{Context, Result, bail, ensure};
+use anyhow::{Context, Result, bail};
 use std::path::Path;
 use std::sync::Arc;
 use studio_app::Studio;
@@ -55,9 +55,19 @@ fn voice(root: &Path, c: &Config) -> Result<Box<dyn Voice>> {
 }
 
 /// The database: what everybody shares, and the memory of the studio.
-fn database(root: &Path, c: &Config) -> Result<Arc<ledger_sqlite::Sqlite>> {
-    ensure!(c.plugins.ledger == "sqlite", "studio.toml: ledger = \"sqlite\" is the only database so far, and the studio does not work without one");
-    Ok(Arc::new(ledger_sqlite::Sqlite::open(&root.join(&c.sqlite.file))?))
+pub fn database(root: &Path, c: &Config) -> Result<Arc<ledger_sqlite::Sqlite>> {
+    let file = root.join(&c.sqlite.file);
+    Ok(Arc::new(match c.plugins.ledger.as_str() {
+        "sqlite" => ledger_sqlite::Sqlite::open(&file)?,
+        // the file is then the copy on this computer
+        "d1" => ledger_d1::open(d1(c, &Keys::load()), &file)?,
+        x => return unknown("database", x),
+    }))
+}
+
+/// Where the database at Cloudflare is, with the key of this computer.
+pub fn d1(c: &Config, keys: &Keys) -> ledger_d1::Place {
+    ledger_d1::Place { account: c.d1.account.clone(), database: c.d1.database.clone(), key: keys.get("d1", variable("d1")).unwrap_or_default(), every: c.d1.every }
 }
 
 /// Where films and real pictures are kept. A bucket of S3 or R2 would be one line more (docs/FILES.md).

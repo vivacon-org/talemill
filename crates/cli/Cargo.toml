@@ -19,6 +19,7 @@ voice-vieneu = { path = "../../plugins/voice-vieneu" }
 asr-whisper = { path = "../../plugins/asr-whisper" }
 encoder-ffmpeg = { path = "../../plugins/encoder-ffmpeg" }
 ledger-sqlite = { path = "../../plugins/ledger-sqlite" }
+ledger-d1 = { path = "../../plugins/ledger-d1" }
 files-folder = { path = "../../plugins/files-folder" }
 anyhow.workspace = true
 log.workspace = true

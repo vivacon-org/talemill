@@ -230,6 +230,8 @@ pub enum Cmd {
         #[arg(required = true)]
         folders: Vec<PathBuf>,
     },
+    /// Where the database is; with a word it moves there: "d1" is Cloudflare, for several computers; "sqlite" a file on this one
+    Database { to: Option<String> },
     /// Write everything that is text into a new folder: channels, topics, scripts, subtitles
     Export { folder: PathBuf },
     /// Give a video to the channel of another way of telling

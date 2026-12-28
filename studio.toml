@@ -10,7 +10,7 @@ translator = "same"   # subtitles in other languages: "same" as the writer, or o
 facts = "all"   # where "studio write" looks things up; "none" to switch off
 pictures = "commons"  # real pictures without copyright, from Wikimedia Commons; "none" to switch off
 encoder = "ffmpeg"
-ledger = "sqlite"     # the database: channels, topics, videos, jobs, posts (docs/DATABASE.md)
+ledger = "sqlite"     # the database: "sqlite", a file here; "d1", at Cloudflare for several computers. Change it with ./run.sh database (docs/DATABASE.md)
 files = "folder"      # films and real pictures, which are too big for the database (docs/FILES.md)
 standin = "ollama"
 painter = "sdcpp"     # paints the pictures of the painted styles; "none" to switch off (docs/PAINTED.md)
@@ -49,6 +49,11 @@ model = "gemini-3.6-flash"
 
 [sqlite]
 file = "data/studio.db"   # one file, not in git; a copy for each day is in data/backups
+
+[d1]                      # Cloudflare D1. These two are no secret; the key is, and every computer has its own
+account = "9c7f6f1e4659a4015207a85eea457552"
+database = "50c38fb8-ed13-4d15-b557-8516b74ec810"
+every = 5                 # so many seconds until a page shows what somebody changed on another computer
 
 [sdcpp]
 dir = "models/painter"    # stable-diffusion.cpp and FLUX.2 klein: ./run.sh setup --painter

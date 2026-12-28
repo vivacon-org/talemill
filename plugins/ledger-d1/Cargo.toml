@@ -1,0 +1,17 @@
+[package]
+name = "ledger-d1"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[dependencies]
+ledger-sqlite = { path = "../ledger-sqlite" }
+studio-net = { path = "../../crates/net" }
+anyhow.workspace = true
+log.workspace = true
+rusqlite = { version = "0.44", features = ["bundled"] }
+serde_json.workspace = true
+ureq = { version = "3.6", features = ["json"] }
+
+[dev-dependencies]
+studio-domain.workspace = true

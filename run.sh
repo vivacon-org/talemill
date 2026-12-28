@@ -6,6 +6,7 @@
 # ./run.sh try         opens a second studio at http://127.0.0.1:4177 to try something out: with your
 #                      videos, but nothing in it changes yours; .try/ can be thrown away
 # ./run.sh clean       throws away old builds; nothing has to be built again (the tests do it too)
+# ./run.sh database    says where the database is, and moves it (docs/DATABASE.md)
 # ./run.sh log         shows what the studio does, line by line (the files are in data/logs)
 # ./run.sh <command>   everything else; ./run.sh help lists it
 cd "$(dirname "$0")" || exit 1
@@ -29,7 +30,8 @@ try() {
   # new pages must not reach a studio that is open: its program is older than they are
   if old; then pages --dist "$PWD/.try/crates/ui/dist" || exit 1; else ln -s "$PWD/crates/ui/dist" .try/crates/ui/dist; fi
   for f in assets models docs example migrations tests setup.toml; do ln -s "$PWD/$f" ".try/$f"; done
-  cp studio.toml .try/
+  # it plays with a copy, never with the database of the team
+  sed 's/^ledger = "d1"/ledger = "sqlite"/' studio.toml > .try/studio.toml
   for f in packs output pictures .cache; do
     # without clones the films stay away: they are too large to copy
     [ ! -e "$f" ] || cp -cR "$f" .try/ 2>/dev/null || cp -R --reflink=always "$f" .try/ 2>/dev/null || { rm -rf ".try/$f"; [ "$f" != packs ] || cp -R packs .try/; }
@@ -39,7 +41,7 @@ try() {
   [ ! -f .try/data/studio.db ] || sqlite3 .try/data/studio.db "delete from job_steps; delete from jobs;" || exit 1
 }
 
-TESTED="-p studio-domain -p studio-onnx -p voice-kokoro -p voice-vieneu -p asr-whisper -p studio-app -p studio-testkit -p studio-audio -p encoder-ffmpeg -p studio-sim -p studio-art3d -p studio-paint -p painter-sdcpp -p writer-server -p writer-claude -p studio-art -p ledger-sqlite -p studio-web -p studio"
+TESTED="-p studio-domain -p studio-onnx -p voice-kokoro -p voice-vieneu -p asr-whisper -p studio-app -p studio-testkit -p studio-audio -p encoder-ffmpeg -p studio-sim -p studio-art3d -p studio-paint -p painter-sdcpp -p writer-server -p writer-claude -p studio-art -p ledger-sqlite -p ledger-d1 -p studio-web -p studio"
 
 # Cargo keeps every version that it ever built: 13 GB after three days. What the studio, its tests and
 # its pages are made of today stays, so nothing has to be built again.

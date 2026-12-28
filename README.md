@@ -89,6 +89,9 @@ computer runs the studio, the others open it in the browser:
 STUDIO_PASSWORD='at least 8 letters' ./run.sh serve --listen 0.0.0.0:4100
 ```
 
+Or every computer runs its own studio, and only the database is common, at Cloudflare (free, needs an
+account): `./run.sh database d1` ([how it works](docs/DATABASE.md#at-cloudflare-d1)).
+
 - **Who did what** is under *Settings*, *History*. Type your name there once.
 - **Two people, one video:** nobody writes over the other. Who saves second is asked which
   version should stay.
@@ -253,7 +256,7 @@ letters, too long to read. It cannot judge whether a joke works in Hindi.
 
 | Path | What |
 |---|---|
-| `data/studio.db` | the database: everything that somebody decided ([docs](docs/DATABASE.md)); not in git, **back this up** |
+| `data/studio.db` | the database: everything that somebody decided ([docs](docs/DATABASE.md)); not in git, **back this up**. With a database at Cloudflare, this computer's copy of it |
 | `data/backups/` | a copy of it for each of the last 14 days on which it was used |
 | `data/logs/` | what the studio did and when, one file a day, the last 14 days |
 | `example/` | one video of every channel as text, to understand the work and to begin with |
@@ -309,6 +312,7 @@ A video is `<channel>/<video>`, as in the address of its page, or a file with a 
 | `learn <file.txt> --channel <channel>` | why people watched a video to its end, and other stories like it (`--invented`, `--many 8`, `--keep`: put them on the list) |
 | `again <number>` | brings back the video of a topic whose words were kept |
 | `import <folders>`, `export <folder>` | the database from and to text files, as in [example/](example/README.md) |
+| `database [d1 or sqlite]` | where the database is; with a word it moves: to Cloudflare for several computers, or into a file on this one |
 | `move <video> <channel>`, `retire <channel> --why "..."` | a video to another channel; a channel goes, its topics stay |
 | `stage <file.txt>` | your own text -> script, without AI |
 | `build <videos>` | the finished videos: a long one wide, all others tall (`--tall`, `--wide`: this format instead; `--draft`) |

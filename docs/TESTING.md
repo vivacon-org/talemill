@@ -37,6 +37,11 @@ that has no paths, as a bucket has none, so code that goes past the port `Files`
 `files.rs` holds the promises that every plug-in for files must keep. Every script in `example` is
 read, printed, checked and timed as well. The database of the tests is in memory; yours is never touched.
 
+`plugins/ledger-sqlite/tests/promises` holds the promises that every database must keep. The file keeps them,
+and so does D1, against a small imitation of Cloudflare's server; there two computers also share, lose the
+internet and miss changes. Against the real Cloudflare, with a database that may be emptied:
+`STUDIO_D1_TEST=<account>/<database> STUDIO_D1_KEY=... cargo test --release -p ledger-d1 -- --ignored`.
+
 `tales.rs` tests invented stories: nothing is looked up or checked, a missing article or a broken
 network does not stop them, the description says that they are invented, and a story that must be
 true is as strict as before.
