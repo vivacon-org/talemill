@@ -40,6 +40,7 @@ fn words(method: &Method, path: &str) -> Option<(&'static str, String, String)> 
         ["orders"] => Some(("ordered a video", String::new(), String::new())),
         ["channels"] if put => Some(("saved the channel", String::new(), String::new())),
         ["channels", _, "topics"] if post => Some(("looked for topics", of(1), String::new())),
+        ["channels", _, "learn"] => Some(("learned from a video for", of(1), String::new())),
         ["channels", _, "topics"] if put => Some(("added a topic", of(1), String::new())),
         ["topics", _] if delete => Some(("dropped a topic", String::new(), of(1))),
         ["topics", _] if post => Some(("put a topic back", String::new(), of(1))),

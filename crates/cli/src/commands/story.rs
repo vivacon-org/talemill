@@ -3,11 +3,11 @@ use crate::plugins;
 use anyhow::Result;
 use std::path::{Path, PathBuf};
 use studio_app::Studio;
+use studio_app::write::How;
 use studio_domain::length::format;
-use studio_domain::truth::Truth;
 
-pub fn write(s: &Studio, topic: &str, spirit: &str, channel: &str, truth: Truth, calm: bool, rounds: usize) -> Result<()> {
-    let (slug, warnings) = s.write(topic, spirit, channel, truth, calm, rounds)?;
+pub fn write(s: &Studio, topic: &str, spirit: &str, channel: &str, how: &How, rounds: usize) -> Result<()> {
+    let (slug, warnings) = s.write(topic, spirit, channel, how, rounds)?;
     println!("{channel}/{slug}");
     for x in warnings {
         println!("  check: {x}");
@@ -15,7 +15,7 @@ pub fn write(s: &Studio, topic: &str, spirit: &str, channel: &str, truth: Truth,
     Ok(())
 }
 
-pub fn teaser(s: &Studio, video: &str) -> Result<()> {
+pub fn teaser(s: &Studio, video: &str, end: &str) -> Result<()> {
     let e = s.find(video)?;
     anyhow::ensure!(!e.channel.id.is_empty(), "a teaser needs a video of the studio, as \"channel/video\"");
     let say = |t: &str| {
@@ -24,7 +24,7 @@ pub fn teaser(s: &Studio, video: &str) -> Result<()> {
         }
         true
     };
-    let script = s.tease(&e.channel.id, &e.slug, &say)?;
+    let script = s.tease(&e.channel.id, &e.slug, end, &say)?;
     let slug = s.free_slug(&e.channel.id, &format!("teaser {}", e.slug))?;
     s.save_script(&e.channel.id, &slug, &script)?;
     s.polish_video(&e.channel.id, &slug, &[format(&script)], &say)?;

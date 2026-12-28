@@ -42,6 +42,23 @@ pub fn topics(s: &Studio, only: Option<&str>) -> Result<()> {
     Ok(())
 }
 
+pub fn learn(s: &Studio, words: &Path, channel: &str, truth: Truth, many: usize, keep: bool) -> Result<()> {
+    let c = s.channel(channel)?;
+    let l = s.learn(&c, &std::fs::read_to_string(words)?, truth, many)?;
+    println!("Why people stay:");
+    l.why.iter().for_each(|w| println!("  {w}"));
+    println!("What they feel, one after the other:");
+    l.steps.iter().for_each(|x| println!("  {}: {}", x.feels, x.does));
+    println!("Other stories that pull in the same way:");
+    for t in l.stories {
+        println!("  {}   {}", t.topic, t.hook);
+        if keep {
+            s.add_topic(&c, t)?;
+        }
+    }
+    Ok(())
+}
+
 pub fn again(s: &Studio, topic: u64) -> Result<()> {
     let (channel, slug) = s.tell_again(topic)?;
     println!("{channel}/{slug}");

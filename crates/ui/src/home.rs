@@ -2,7 +2,7 @@
 use crate::album::MyPictures;
 use crate::api;
 use crate::app::{App, Page, Step, app, portrait};
-use crate::kinds::{HookCards, KindCards, LengthCards, TruthCards, kind_of};
+use crate::kinds::{EndChips, HookCards, KindCards, LengthCards, TensionCards, TruthCards, kind_of};
 use crate::parts::{Find, Menu, Pages, Switch, Turn, clock};
 use crate::plan::{ChapterBox, PlanBox};
 use crate::settings::absent;
@@ -16,6 +16,7 @@ use studio_api::domain::album::speaks;
 use studio_api::domain::channel::Channel;
 use studio_api::domain::length;
 use studio_api::domain::plan::Wish;
+use studio_api::domain::tension::names;
 use studio_api::domain::truth::{TRUTHS, Truth};
 use studio_api::{Card, Job, Mark, Order, Topic, What};
 
@@ -92,6 +93,8 @@ fn Ask(channel: Channel) -> impl IntoView {
     // the first ten seconds; and what is made together with a long video
     let calm = RwSignal::new(false);
     let (teaser, shorts) = (RwSignal::new(true), RwSignal::new(false));
+    // what keeps people in the story, and how the teaser stops; empty = the studio chooses
+    let (tension, teaser_end) = (RwSignal::new(String::new()), RwSignal::new(String::new()));
     // every channel tells in one way; this one video may be told in another
     let usual_way = StoredValue::new(channel.kind.clone());
     let way = RwSignal::new(channel.kind.clone());
@@ -145,6 +148,8 @@ fn Ask(channel: Channel) -> impl IntoView {
     };
     // code tells it: there is nothing to plan, it has one length, and it needs no writer
     let computed = Memo::new(move |_| kind.with(|k| k.computed()) && !own.get());
+    // a talk, a chat or a quiz lives from other things
+    let told = Memo::new(move |_| !own.get() && kind.with(|k| k.free().1));
     let can_plan = Memo::new(move |_| !own.get() && !computed.get() && (length.get() == "long" || kind.with(|k| !matches!(k.play.as_str(), "quiz" | "photos"))));
     let sending = RwSignal::new(false);
     let id = StoredValue::new(channel.id.clone());
@@ -165,7 +170,9 @@ fn Ask(channel: Channel) -> impl IntoView {
             music: music.get_untracked(),
             // own words begin as they begin, and a story by code has its own beginning
             calm: calm.get_untracked() && !own.get_untracked() && !computed.get_untracked(),
+            tension: if told.get_untracked() { tension.get_untracked() } else { String::new() },
             teaser: teaser.get_untracked(),
+            teaser_end: teaser_end.get_untracked(),
             shorts: shorts.get_untracked(),
             look_first,
             wish: if planning.get_untracked() && can_plan.get_untracked() { wish.get_untracked() } else { Wish::default() },
@@ -265,6 +272,9 @@ fn Ask(channel: Channel) -> impl IntoView {
                         <Pick name="First ten seconds" open=open now=Signal::derive(move || if calm.get() { "Calm beginning" } else { "With a hook" }.to_string()) picture=Signal::derive(String::new) />
                         <Pick name="Length" open=open also=Signal::derive(move || if is_long() && teaser.get() { ", with a teaser" } else { "" }.to_string()) now=Signal::derive(move || { let l = length::length(&length.get()); format!("{}, {}", l.name, l.about.split(',').next().unwrap_or("").replace(" to ", "\u{2013}").replace("seconds", "s").replace("minutes", "min")) }) picture=Signal::derive(String::new) />
                     })}
+                    {move || told.get().then(|| view! {
+                        <Pick name="What keeps people in it" open=open now=Signal::derive(move || names(&tension.get())) picture=Signal::derive(String::new) />
+                    })}
                     <Pick name="Look" open=open now=Signal::derive(move || { let s = style.get(); if s.is_empty() { "They take turns".into() } else { styles(&s) } })
                         picture=Signal::derive(move || { let s = style.get(); if s.is_empty() { s } else { style_picture(&s) } }) />
                     <Pick name="Voice and music" open=open now=Signal::derive(sound) picture=Signal::derive(String::new) />
@@ -286,11 +296,18 @@ fn Ask(channel: Channel) -> impl IntoView {
                     "First ten seconds" => view! {
                         <div class="choosing"><HookCards calm=calm pick=Callback::new(move |c| { calm.set(c); picked() }) /></div>
                     }.into_any(),
+                    "What keeps people in it" => view! {
+                        <div class="choosing">
+                            <p class="hint">"Three old tools of storytellers. You can choose several. In a true story they are used only where the facts allow it."</p>
+                            <TensionCards value=tension pick=Callback::new(move |t| tension.set(t)) />
+                        </div>
+                    }.into_any(),
                     "Length" => view! {
                         <div class="choosing">
                             <LengthCards value=length pick=Callback::new(move |l: String| { let stay = l == "long"; length.set(l); if !stay { picked() } }) />
                             {move || is_long().then(|| view! {
                                 <Switch label="Also make a teaser: a Short that stops right before the surprise and sends people to the full video" on=teaser set=Callback::new(move |v| teaser.set(v)) />
+                                {move || teaser.get().then(|| view! { <EndChips value=teaser_end /> })}
                                 <Switch label="Also make a Short from every chapter" on=shorts set=Callback::new(move |v| shorts.set(v)) />
                             })}
                         </div>

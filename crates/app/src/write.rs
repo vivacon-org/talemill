@@ -10,14 +10,24 @@ use studio_domain::plan::Wish;
 use studio_domain::stage::unsupported;
 use studio_domain::truth::Truth;
 
+/// What the user decides about one video.
+#[derive(Debug, Clone, Default)]
+pub struct How {
+    pub truth: Truth,
+    /// Without a hook.
+    pub calm: bool,
+    /// What keeps people in it (domain/tension.rs); "" = the studio chooses.
+    pub tension: String,
+}
+
 impl Studio {
     /// Topic -> script in a channel, all in one go. Answers the name of the video and what a person
-    /// should look at. "spirit": how this one should feel; "calm": without a hook.
-    pub fn write(&self, topic: &str, spirit: &str, channel: &str, truth: Truth, calm: bool, rounds: usize) -> Result<(String, Vec<String>)> {
+    /// should look at. "spirit": how this one should feel.
+    pub fn write(&self, topic: &str, spirit: &str, channel: &str, how: &How, rounds: usize) -> Result<(String, Vec<String>)> {
         let c = self.channel(channel)?;
         // a topic of the list brings its own spirit, and knows whether it is invented
         let known = self.topics(&c.kind)?.into_iter().find(|t| t.topic.eq_ignore_ascii_case(topic.trim())).unwrap_or_default();
-        let kind = self.kind(&c.kind).with(if known.invented { Truth::Invented } else { truth }).calm(calm);
+        let kind = self.kind(&c.kind).with(if known.invented { Truth::Invented } else { how.truth }).calm(how.calm).tension(&how.tension);
         let c = in_spirit(c, if spirit.is_empty() { &known.spirit } else { spirit });
         let say = |s: &str| {
             eprintln!("{s}");

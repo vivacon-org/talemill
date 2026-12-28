@@ -5,22 +5,20 @@ use crate::draft::voice;
 use crate::editor::lines;
 use crate::wording::{clip, unusable};
 use crate::Studio;
-use anyhow::{Result, ensure};
+use anyhow::{Result, bail, ensure};
 use studio_domain::hook::{Pitch, ask_title};
 use studio_domain::kind::Kind;
 use studio_domain::length::is_long;
 use studio_domain::script::Script;
 use studio_domain::stage::unsupported;
-use studio_domain::teaser::{Cut, cut, is_teaser, stops, usual_stop};
-
-/// What is said when the writer has no better idea.
-const CLIFF: &str = "And that was the easy part. How does this end?";
+use studio_domain::teaser::{Cut, ENDS, End, cut, end, end_of, is_teaser, stops, usual_stop};
 
 /// Where a teaser stops, and what is new in it.
 struct Choice {
     chapter: usize,
     stop: usize,
     hook: String,
+    end: End,
     cliff: String,
     pitch: Pitch,
 }
@@ -31,8 +29,9 @@ impl Studio {
         self.scripts(channel).into_iter().filter(|(_, s)| is_teaser(s) && s.get("full") == slug).collect()
     }
 
-    /// The script of a new teaser. "say" hears what is done and answers false to stop.
-    pub fn tease(&self, channel: &str, slug: &str, say: &dyn Fn(&str) -> bool) -> Result<Script> {
+    /// The script of a new teaser. "how": how it stops (domain::teaser::ENDS), "" = in another way than
+    /// the last ones. "say" hears what is done and answers false to stop.
+    pub fn tease(&self, channel: &str, slug: &str, how: &str, say: &dyn Fn(&str) -> bool) -> Result<Script> {
         let long = self.read_script(channel, slug)?;
         ensure!(is_long(&long), "only a long video needs a teaser: this one is a Short itself");
         let mut parts = vec![];
@@ -52,20 +51,34 @@ impl Studio {
         }
         ensure!(!open.is_empty(), "there is too little in this video for a teaser");
         ensure!(say("Looking for the moment to stop"), "stopped");
-        let c = self.choose(&long, &parts, &open, say)?;
+        let ends = match end(how) {
+            Some(e) => vec![e],
+            None if how.trim().is_empty() => self.other_ends(channel),
+            None => bail!("a teaser cannot stop with \"{how}\"; choose one of these: {}", ENDS.map(|e| e.id).join(", ")),
+        };
+        let c = self.choose(&long, &parts, &open, &ends, say)?;
         let host = self.host(&self.channel(channel)?);
-        cut(&Cut { long: &long, slug, chapter: &parts[c.chapter], stop: c.stop, host: &host, hook: &c.hook, cliff: &c.cliff, pitch: &c.pitch })
+        cut(&Cut { long: &long, slug, chapter: &parts[c.chapter], stop: c.stop, host: &host, hook: &c.hook, end: c.end, cliff: &c.cliff, pitch: &c.pitch })
     }
 
-    fn choose(&self, long: &Script, parts: &[Script], open: &[usize], say: &dyn Fn(&str) -> bool) -> Result<Choice> {
+    /// Those with which the teasers of this channel stopped least often.
+    fn other_ends(&self, channel: &str) -> Vec<End> {
+        let told: Vec<&str> = self.scripts(channel).iter().map(|s| &s.1).filter(|s| is_teaser(s)).map(|s| end_of(s).id).collect();
+        let mut all = ENDS.to_vec();
+        all.sort_by_key(|e| told.iter().filter(|t| **t == e.id).count());
+        all.truncate(3);
+        all
+    }
+
+    fn choose(&self, long: &Script, parts: &[Script], open: &[usize], ends: &[End], say: &dyn Fn(&str) -> bool) -> Result<Choice> {
         let kind = self.kind_of(long);
         // the last chapter is the one that the beginning of a long video promises
         let last = open[open.len() - 1];
         let own = |i: usize| Pitch::of(parts[i].get("title"), parts[i].get("thumb"));
-        let mut c = Choice { chapter: last, stop: usual_stop(&parts[last]).unwrap_or(0), hook: String::new(), cliff: CLIFF.into(), pitch: own(last) };
+        let mut c = Choice { chapter: last, stop: usual_stop(&parts[last]).unwrap_or(0), hook: String::new(), end: ends[0], cliff: ends[0].words.into(), pitch: own(last) };
         if let Some(w) = self.writer.as_ref() {
-            match w.write_live(voice(&kind), &question(long, parts, open), &|_| say("")) {
-                Ok(answer) => read(&answer, parts, open, &mut c),
+            match w.write_live(voice(&kind), &question(long, parts, open, ends), &|_| say("")) {
+                Ok(answer) => read(&answer, parts, open, ends, &mut c),
                 Err(e) if format!("{e:#}").ends_with("stopped") => return Err(e),
                 Err(e) => log::warn!("the teaser is cut by the rules: {e:#}"),
             }
@@ -100,7 +113,7 @@ fn numbers(parts: &[Script], open: &[usize]) -> Vec<(usize, usize, bool)> {
         .collect()
 }
 
-fn question(long: &Script, parts: &[Script], open: &[usize]) -> String {
+fn question(long: &Script, parts: &[Script], open: &[usize], ends: &[End]) -> String {
     let mut told = String::new();
     let mut at = usize::MAX;
     let said: Vec<Vec<String>> = parts.iter().map(|p| p.scenes.iter().flat_map(|s| &s.lines).map(|l| l.caption_text()).collect()).collect();
@@ -111,8 +124,13 @@ fn question(long: &Script, parts: &[Script], open: &[usize]) -> String {
         }
         told += &format!("{}{}. {}\n", if may { "*" } else { "" }, n + 1, said[i][l]);
     }
+    // one way is an order; several are a choice
+    let (how, form) = match ends {
+        [e] => (format!("- It stops {}.\n", e.ask), ""),
+        _ => (format!("- END is the way it stops, one of these words, the one that fits this chapter best:\n{}", ends.iter().map(|e| format!("  {}: {}.\n", e.id, e.ask)).collect::<String>()), "END |\n"),
+    };
     format!(
-        "THE TEXT OF A LONG VIDEO, \"{}\", with a number before every sentence:\n{}\nMake a teaser for it: a Short of 30 seconds whose only job is that people want to see the full video. It shows one chapter from its first sentence on and stops right before the surprise. Then somebody says two short sentences that leave everybody hanging.\n- STOP is the number of the last sentence that is shown: the one after which nobody can stop watching. Choose the chapter whose beginning grips most. Only the sentences with a * are possible.\n- HOOK is one sentence with at most 12 words for the very first second: the most dangerous or the strangest thing of this chapter.\n- CLIFF is two sentences with at most 22 words together: what is at stake at this moment, and then a question that only the rest of the video answers. The answer must not be in the sentences that are shown, so never stop after a surprise, only before it.\nNo name and no number that is not in this chapter.\n\n{}\nFill in this form, line by line, and write nothing else:\nSTOP |\nHOOK |\nCLIFF |\nTITLE |\nTHUMB | 2 to 4 words | 1 to 3 words",
+        "THE TEXT OF A LONG VIDEO, \"{}\", with a number before every sentence:\n{}\nMake a teaser for it: a Short of 30 seconds whose only job is that people want to see the full video. It shows one chapter from its first sentence on and stops right before the surprise. Then somebody says two short sentences that leave everybody hanging.\n{how}- STOP is the number of the last sentence that is shown: the one after which nobody can stop watching. Choose the chapter whose beginning grips most. Only the sentences with a * are possible.\n- HOOK is one sentence with at most 12 words for the very first second: the most dangerous or the strangest thing of this chapter.\n- CLIFF is two sentences with at most 22 words together: the last words, as this way to stop wants them. What they leave open must not be in the sentences that are shown, so never stop after a surprise, only before it.\nNo name and no number that is not in this chapter.\n\n{}\nFill in this form, line by line, and write nothing else:\n{form}STOP |\nHOOK |\nCLIFF |\nTITLE |\nTHUMB | 2 to 4 words | 1 to 3 words",
         long.get("title"),
         clip(&told, 16_000),
         ask_title("in this chapter")
@@ -120,7 +138,7 @@ fn question(long: &Script, parts: &[Script], open: &[usize]) -> String {
 }
 
 /// Takes from the answer what can be used; the rest stays as the rules chose it.
-fn read(answer: &str, parts: &[Script], open: &[usize], c: &mut Choice) {
+fn read(answer: &str, parts: &[Script], open: &[usize], ends: &[End], c: &mut Choice) {
     let get = |k: &str| lines(answer, k).into_iter().next().unwrap_or_default().replace('\u{2019}', "'");
     let all = numbers(parts, open);
     let wanted = get("STOP").split(|c: char| !c.is_ascii_digit()).find_map(|p| p.parse::<usize>().ok()).and_then(|n| all.get(n.checked_sub(1)?).copied());
@@ -136,8 +154,12 @@ fn read(answer: &str, parts: &[Script], open: &[usize], c: &mut Choice) {
         c.hook = if hook.ends_with(['.', '!', '?']) { hook } else { hook + "." };
     }
     if (4..=30).contains(&words(&cliff)) && unsupported(&cliff, &story).is_empty() {
+        let said = end(get("END").split(|x: char| !x.is_alphabetic()).next().unwrap_or("")).filter(|e| ends.contains(e));
+        // who forgets the word but asks a question has said it too
+        let asked = ENDS.into_iter().take(1).find(|e| ends.contains(e) && cliff.contains('?'));
+        c.end = said.or(asked).unwrap_or(ends[0]);
         // without a question nobody needs the answer
-        c.cliff = if cliff.trim_end().ends_with('?') { cliff } else { format!("{}. What happens now?", cliff.trim_end().trim_end_matches(['.', '!'])) };
+        c.cliff = if c.end.id != "question" || cliff.trim_end().ends_with('?') { cliff } else { format!("{}. What happens now?", cliff.trim_end().trim_end_matches(['.', '!'])) };
     }
     let thumb = get("THUMB").split('|').map(|w| w.trim().to_uppercase()).filter(|w| !w.is_empty()).collect::<Vec<_>>().join("|");
     let p = Pitch::of(&get("TITLE").replace('"', "").split('|').map(str::trim).collect::<Vec<_>>().join(", "), &thumb.replace('"', ""));
@@ -157,20 +179,26 @@ mod tests {
     #[test]
     fn the_writer_chooses_where_it_stops() {
         let parts = [part("One"), part("Two")];
-        let q = question(&parse("title: Long\n---\n== city\nHi.\n").unwrap(), &parts, &[1]);
+        let q = question(&parse("title: Long\n---\n== city\nHi.\n").unwrap(), &parts, &[1], &ENDS[..3]);
         assert!(q.contains("CHAPTER: Two") && q.contains("\n1. The army") && q.contains("\n*16. The army") && !q.contains("*5."), "the first one has a teaser already: {q}");
         let choose = |a: &str| {
-            let mut c = Choice { chapter: 1, stop: 8, hook: String::new(), cliff: CLIFF.into(), pitch: Pitch::default() };
-            read(a, &parts, &[0, 1], &mut c);
+            let mut c = Choice { chapter: 1, stop: 8, hook: String::new(), end: ENDS[0], cliff: ENDS[0].words.into(), pitch: Pitch::default() };
+            read(a, &parts, &[0, 1], &ENDS, &mut c);
             c
         };
         let c = choose("STOP | 6\nHOOK | The army ran out of time.\nCLIFF | One night was left.\nTITLE | \"One Night Left on the Farm\"\nTHUMB | no way | out");
         assert_eq!((c.chapter, c.stop, c.hook.as_str(), c.cliff.as_str()), (0, 5, "The army ran out of time.", "One night was left. What happens now?"));
         assert_eq!(c.pitch, Pitch { title: "One Night Left on the Farm".into(), thumb: "NO WAY|OUT".into() });
+        // it says how it stops, and only a question has to be one
+        let c = choose("END | Twist.\nSTOP | 6\nCLIFF | Everybody trusted the trucks. That was wrong.");
+        assert_eq!((c.end.id, c.cliff.as_str()), ("twist", "Everybody trusted the trucks. That was wrong."));
+        assert!(q.contains("END is the way it stops") && q.contains("  feeling: right before") && !q.contains("  danger:"));
+        let one = question(&parse("title: Long\n---\n== city\nHi.\n").unwrap(), &parts, &[1], &ENDS[4..]);
+        assert!(one.contains("- It stops at the moment when the danger arrives") && !one.contains("END |"), "{one}");
         // an impossible place, invented numbers and names, no answer at all
         let c = choose("STOP | 11\nHOOK | In 1850 General Custer came.\nCLIFF | Who told Napoleon about the 700 guns?\nTITLE | 99 Hours Left\nTHUMB | RUN|NOW");
-        assert_eq!((c.chapter, c.stop, c.hook.as_str(), c.cliff.as_str(), c.pitch.title.as_str()), (1, 4, "", CLIFF, "Two"));
+        assert_eq!((c.chapter, c.stop, c.hook.as_str(), c.cliff.as_str(), c.pitch.title.as_str()), (1, 4, "", ENDS[0].words, "Two"));
         assert_eq!(choose("Sorry.").stop, 8);
-        assert_eq!(choose("STOP | 300\nCLIFF | One night was left. Who won?").cliff, CLIFF, "these words belong to nothing");
+        assert_eq!(choose("STOP | 300\nCLIFF | One night was left. Who won?").cliff, ENDS[0].words, "these words belong to nothing");
     }
 }

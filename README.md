@@ -42,14 +42,28 @@ dangerous or the strangest moment first, then what is at stake, then a question 
 answers. *Calm beginning* starts where the story starts. The title and the thumbnail always look for
 survival and urgency; *Finish*, *Title and thumbnail*, *Find catchier ones* proposes others.
 
+**What keeps people in it** is chosen for every told story: the viewer knows something that the person in the
+story does not know; one thing comes back three times and means something else each time; the hero really
+loses once before the turn. *They take turns* (this is how it begins) gives every story what the last videos
+did not have; you can also choose one, two or all three, or *Nothing extra*. A true story uses them only
+where the facts allow it.
+
 **One video, one format.** A long video is wide, for YouTube. All others are tall, for Shorts, TikTok
 and Reels. Nothing is made twice; under *Finish* you can choose the other format for one video.
 
 **Teasers.** A long video brings its own advertising: a Short of about 30 seconds that shows the
 beginning of one chapter, stops right before the surprise and sends people to the full video. The switch
-is under *Length*, *Long*. For a video that is there already: *Finish*, *Make a teaser*. In YouTube
+is under *Length*, *Long*, and so is how the teaser stops: with a question, a twist, an unsaid word, half
+of the truth, or danger that arrives. *The writer chooses* takes the one that fits, and not the one of the
+last teasers. For a video that is there already: *Finish*, *Make a teaser*. In YouTube
 Studio, choose the full video as the *Related video* of the Short: links in its description cannot be
 tapped.
+
+**Learn from a video.** Many people watched somebody's video to the end, and you would like to know why? Next
+to *Topics that wait* there is *Learn from a video*: paste its words (on YouTube below the video: *more*,
+*Show transcript*). The writer says why people stay and what they feel step by step, and proposes 3, 5 or 8
+other stories that pull in the same way, with other people, places and events. Take one, or keep it for
+later. The words are not kept, and no sentence of them comes back. True stories are looked up first.
 
 You can change everything at every step, also while the video is being made:
 
@@ -287,8 +301,9 @@ A video is `<channel>/<video>`, as in the address of its page, or a file with a 
 | Command | Does |
 |---|---|
 | `channels`, `topics [channel]` | what there is, and what waits |
-| `write "<topic>" --channel <channel>` | facts, story, pictures: a new video (`--spirit "like a war report"`, `--truth found` or `--truth invented`, `--calm`: without a hook) |
-| `teaser <video>` | a Short that makes people curious about a long video |
+| `write "<topic>" --channel <channel>` | facts, story, pictures: a new video (`--spirit "like a war report"`, `--truth found` or `--truth invented`, `--calm`: without a hook, `--tension knows,thing`: what keeps people in it, or `none`) |
+| `teaser <video>` | a Short that makes people curious about a long video (`--end twist`: how it stops) |
+| `learn <file.txt> --channel <channel>` | why people watched a video to its end, and other stories like it (`--invented`, `--many 8`, `--keep`: put them on the list) |
 | `again <number>` | brings back the video of a topic whose words were kept |
 | `import <folders>`, `export <folder>` | the database from and to text files, as in [example/](example/README.md) |
 | `move <video> <channel>`, `retire <channel> --why "..."` | a video to another channel; a channel goes, its topics stay |

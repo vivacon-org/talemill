@@ -49,6 +49,10 @@ pub enum Cmd {
         /// Begin calmly, without a hook in the first ten seconds
         #[arg(long)]
         calm: bool,
+        /// What keeps people in it: knows (the viewer knows more), thing (one thing comes back), falls (the
+        /// hero loses once), several with commas, or none. Without it they take turns
+        #[arg(long, default_value = "")]
+        tension: String,
         /// How many times the model may correct itself
         #[arg(long, default_value_t = 3)]
         rounds: usize,
@@ -57,6 +61,9 @@ pub enum Cmd {
     Teaser {
         /// channel/video
         video: String,
+        /// How it stops: question, twist, feeling, half or danger. Without it the writer chooses
+        #[arg(long, default_value = "")]
+        end: String,
     },
     /// Turn plain narration (.txt) into a staged script (.vs) next to it, without AI
     Stage {
@@ -198,6 +205,23 @@ pub enum Cmd {
     Topics {
         /// All of them without it
         channel: Option<String>,
+    },
+    /// Learn from a video that many people watched: why they stayed, and other stories that pull in the same way
+    Learn {
+        /// A text file with its words, as they were spoken
+        words: PathBuf,
+        /// The stories are for this channel
+        #[arg(long)]
+        channel: String,
+        /// Invented stories instead of true ones
+        #[arg(long)]
+        invented: bool,
+        /// How many stories
+        #[arg(long, default_value_t = 5)]
+        many: usize,
+        /// Put them on the list of topics
+        #[arg(long)]
+        keep: bool,
     },
     /// Make a video of a removed channel again, from its script: the number in "topics"
     Again { topic: u64 },

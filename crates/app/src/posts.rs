@@ -37,7 +37,7 @@ impl Studio {
         ensure!(link.is_empty() || (link.len() < 500 && at_home(platform, link)), "this is not an address of {}; copy it from there, with https://", place_name(platform, aspect));
         let s = &e.script;
         let p = Print::of(s, &e.channel);
-        let told = [("shape", p.shape.as_str()), ("opening", p.opening), ("ending", p.ending), ("hand", &p.hand), ("place", &p.place), ("length", s.get("length")), ("series", s.get("series"))];
+        let told = [("shape", p.shape.as_str()), ("opening", p.opening), ("ending", p.ending), ("hand", &p.hand), ("tension", &p.tension), ("place", &p.place), ("length", s.get("length")), ("series", s.get("series"))];
         let told: BTreeMap<String, String> = told.into_iter().filter(|t| !t.1.is_empty()).map(|(k, v)| (k.into(), v.into())).collect();
         self.book()?.add_post(&Post {
             channel: e.channel.id.clone(),

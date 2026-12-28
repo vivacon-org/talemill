@@ -29,6 +29,8 @@ pub mod ask {
     pub const PITCH: &str = "title thumbnail that is too weak pairs best |";
     /// Where a teaser of a long video stops, and its last words.
     pub const TEASER: &str = "make a teaser for it stop | cliff |";
+    /// What does a video teach that many people watched?
+    pub const LEARN: &str = "the words of the video why | step | story |";
     /// Who acts, and how?
     pub const HINTS: &str = "who: face: pose: thing:";
     /// Lines for the subtitles in another language, and the ones that were wrong once more.

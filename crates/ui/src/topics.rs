@@ -3,6 +3,7 @@
 use crate::api;
 use crate::app::{Page, Step, app};
 use crate::kinds::kind_of;
+use crate::learn::Learn;
 use crate::parts::{Find, Pages, Switch, Turn};
 use leptos::prelude::*;
 use leptos::task::spawn_local;
@@ -20,6 +21,7 @@ fn from(t: &Topic) -> String {
         "found" => "found by the writer".into(),
         "team" => "from the team".into(),
         "research" => "from research".into(),
+        "learned" => "learned from a video".into(),
         channel => format!("from {channel}"),
     };
     let who = match (t.invented, who.is_empty()) {
@@ -38,7 +40,7 @@ fn from(t: &Topic) -> String {
 pub fn Topics(channel: Channel, /** The way of telling of the next video. */ way: RwSignal<String>, truth: RwSignal<Truth>, pick: Callback<Topic>) -> impl IntoView {
     let app = app();
     let list = RwSignal::new(None::<Vec<Topic>>);
-    let (busy, adding) = (RwSignal::new(false), RwSignal::new(false));
+    let (busy, adding, learning) = (RwSignal::new(false), RwSignal::new(false), RwSignal::new(false));
     let look = RwSignal::new(String::new());
     let (id, usual) = (StoredValue::new(channel.id.clone()), StoredValue::new(channel.kind.clone()));
     // every way of telling has its own list
@@ -116,9 +118,14 @@ pub fn Topics(channel: Channel, /** The way of telling of the next video. */ way
             <button class="second" aria-expanded=move || adding.get().to_string() on:click=move |_| adding.update(|a| *a = !*a)>"Add a topic"</button>
             <div class="tail">
                 {move || (writer && !told.with(|k| k.computed())).then(|| view! { <button class="second" disabled=move || busy.get() on:click=find>{move || if busy.get() { "Thinking\u{2026}" } else if invented() { "Invent new ones" } else { "Find new ones" }}</button> })}
+                {move || (writer && !told.with(|k| k.computed())).then(|| view! { <button class="second" aria-expanded=move || learning.get().to_string() on:click=move |_| learning.update(|l| *l = !*l)>"Learn from a video"</button> })}
                 {move || (count() > FEW).then(|| view! { <Find label="Look for a topic" text=look /> })}
             </div>
             {move || adding.get().then(|| view! { <New url=Signal::derive(url) tales=Signal::derive(move || told.with(|k| k.tale.is_some())) invented=truth.get_untracked() == Truth::Invented done=Callback::new(move |v: Option<Vec<Topic>>| { adding.set(false); if v.is_some() { list.set(v) } }) /> })}
+            {move || (learning.get() && !told.with(|k| k.computed())).then(|| view! {
+                <Learn channel=id.get_value() url=Signal::derive(url) way=way tales=Signal::derive(move || told.with(|k| k.tale.is_some())) invented=truth.get_untracked() == Truth::Invented
+                    pick=pick kept=Callback::new(move |all| list.set(Some(all))) close=Callback::new(move |()| learning.set(false)) />
+            })}
             <div class="row">
                 {move || pages.cut(shown.get()).into_iter().map(|t| view! { <Slip t=t pick=pick drop_it=drop_it again=again /> }).collect_view()}
             </div>

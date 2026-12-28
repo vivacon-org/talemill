@@ -42,7 +42,7 @@ fn one(s: &Server, d: &Desk, job: &Taken) -> Result<Next> {
     match &job.work {
         Work::Order(o) if o.is_long() => return chapters::write(s, d, o),
         Work::Order(o) => return order::write(s, d, o),
-        Work::Teaser { channel, slug, long } => return teaser::write(s, d, channel, slug, long),
+        Work::Teaser { channel, slug, long, end } => return teaser::write(s, d, channel, slug, (long, end)),
         Work::Make { formats, .. } => make::films(s, d, &episode()?, formats)?,
         Work::Words { language, .. } => make::words(s, d, &episode()?, language)?,
         Work::Paint { formats, shot, .. } => make::paint(s, d, &episode()?, formats, *shot)?,

@@ -98,6 +98,9 @@ impl Studio {
             }
         }
         d.text = desk.recipe.dress(&desk.finished(&d.text)?);
+        if desk.recipe.wanted.contains("thing") && !d.text.split("\n---").next().unwrap_or("").contains("\nthing:") {
+            d.warnings.push("You wanted one thing that comes back three times. I could not find it in this story; write it again, or choose something else that keeps people in it.".into());
+        }
         Ok(d)
     }
 }

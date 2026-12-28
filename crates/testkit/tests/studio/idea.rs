@@ -5,13 +5,13 @@ use studio_app::audience::Audience;
 use studio_app::draft::Brief;
 use studio_domain::plan::Wish;
 use studio_domain::script::print;
-use studio_domain::truth::Truth;
+use studio_app::write::How;
 use studio_testkit::writer::{ScriptedWriter, ask};
 use studio_testkit::{CHANNEL, Kit};
 
 /// Idea -> script, as 'studio write' does it. Answers the text of the script.
 fn write(k: &Kit) -> anyhow::Result<(String, Vec<String>)> {
-    let (slug, warnings) = k.studio.write(IDEA, "", CHANNEL, Truth::Only, false, 3)?;
+    let (slug, warnings) = k.studio.write(IDEA, "", CHANNEL, &How::default(), 3)?;
     Ok((k.studio.written(CHANNEL, &slug)?.script, warnings))
 }
 

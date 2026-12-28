@@ -740,3 +740,11 @@ input.look-for { width: 220px; padding: 6px 12px; }
 .go + .after { margin-top: 16px; }
 .album-more > .field { grid-column: auto; margin-top: 12px; }
 @media (max-width: 720px) { .album-more { grid-template-columns: 1fr; } }
+.learn textarea { width: 100%; }
+.learn .field { margin-top: 12px; }
+.learn .row { margin-top: 14px; display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
+.taught { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 8px 28px; margin-top: 18px; }
+.taught h3 { font-size: 17px; margin-bottom: 6px; }
+.taught ul { list-style: disc; margin: 0; padding-left: 20px; }
+.taught ol { list-style: decimal; margin: 0; padding-left: 22px; }
+.taught li { margin: 4px 0; line-height: 1.4; }

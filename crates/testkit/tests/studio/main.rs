@@ -8,6 +8,7 @@ mod hook;
 mod idea;
 mod kit;
 mod languages;
+mod learn;
 mod library;
 mod painted;
 mod scripts;

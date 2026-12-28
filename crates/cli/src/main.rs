@@ -18,6 +18,7 @@ use clap::Parser;
 use commands::{channel, film, paint, plan, profile, story, vocab, watch};
 use std::path::PathBuf;
 use studio_app::Studio;
+use studio_app::write::How;
 use studio_domain::storyboard::Aspect;
 use studio_domain::truth::Truth;
 
@@ -48,8 +49,8 @@ fn main() -> Result<()> {
     match cmd {
         Cmd::Serve { listen, open } => studio_web::serve(studio()?, studio_web::Options { listen, open, password: std::env::var("STUDIO_PASSWORD").ok() }),
         Cmd::Setup { no_writer, painter, vietnamese } => setup::run(&root()?, !no_writer, painter, vietnamese),
-        Cmd::Write { topic, spirit, channel, truth, calm, rounds } => story::write(&studio()?, &topic, &spirit, &channel, truth, calm, rounds),
-        Cmd::Teaser { video } => story::teaser(&studio()?, &video),
+        Cmd::Write { topic, spirit, channel, truth, calm, tension, rounds } => story::write(&studio()?, &topic, &spirit, &channel, &How { truth, calm, tension }, rounds),
+        Cmd::Teaser { video, end } => story::teaser(&studio()?, &video, &end),
         Cmd::Stage { texts, kind } => story::stage(&studio()?, texts, &kind),
         Cmd::Bench { topic, writers, channel, out } => story::bench(&studio()?, topic, &writers, &channel, &out),
         Cmd::Lint { scripts } => plan::lint(&studio()?, scripts),
@@ -74,6 +75,7 @@ fn main() -> Result<()> {
         Cmd::Variety { channel } => channel::variety(&studio()?, channel.as_deref()),
         Cmd::Ideas { channel, invented } => channel::ideas(&studio()?, &channel, if invented { Truth::Invented } else { Truth::Only }),
         Cmd::Channels => channel::channels(&studio()?),
+        Cmd::Learn { words, channel, invented, many, keep } => channel::learn(&studio()?, &words, &channel, if invented { Truth::Invented } else { Truth::Only }, many, keep),
         Cmd::Topics { channel } => channel::topics(&studio()?, channel.as_deref()),
         Cmd::Again { topic } => channel::again(&studio()?, topic),
         // without the examples: whoever brings channels wants those

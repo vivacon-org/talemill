@@ -51,7 +51,8 @@ whole studio, so it can be read, tested and exchanged alone:
 | `research`, `ideas` | idea to articles; topics | writer, facts |
 | `draft`, `faults`, `claims`, `editor` | articles to a true, well told story | writer |
 | `pitch` | titles and thumbnails with survival and urgency; only asked when the first one has none | writer |
-| `teaser` | the Short that brings people to a long video: a chapter up to the cliffhanger (`domain/teaser.rs`) | writer, or none |
+| `teaser` | the Short that brings people to a long video: a chapter up to the cliffhanger, which has five kinds (`domain/teaser.rs`) | writer, or none |
+| `learn` | the words of a video that worked: why people stay, step by step, and other stories with the same pull. No name, place or sentence of it comes back: `domain/lesson.rs` checks that with code | writer, facts |
 | `hints`, `staging`, `polish` | story to a script that moves | writer; none |
 | `album` | "My pictures": from the user's pictures to a script; the question, the reading of the answer and the script are pure code in `domain/album.rs` | writer that can `look`, images; none when every picture has its words |
 | `viewer` | is it boring? The story as somebody hears it for the first time | writer |
@@ -126,7 +127,8 @@ What it has no numbers for it refuses at once, with ideas that work.
 **Not every video the same.** Before the writer begins, `memory.rs` looks at the last videos of
 the channel and `variety.rs` (`domain`) makes a recipe from what was used least: way of telling,
 beginning, ending, camera, look, music. The recipe is a part of the question and lines in the
-header of the script, so it can be read and changed. No AI is asked for it. The beginning that
+header of the script, so it can be read and changed. What keeps people in a story (`domain/tension.rs`)
+takes turns in the same way. No AI is asked for it. The beginning that
 belongs to a kind (`Kind::opens`: "You wake up") stays: the hook, the editor and the check know it.
 
 **Nobody without clothes.** Old articles tell such things, also about children. `earning::bare` finds

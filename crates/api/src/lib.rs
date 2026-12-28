@@ -94,6 +94,13 @@ pub struct Video {
 pub const FACTS: &str = "Finding facts";
 pub const STORY: &str = "Writing the story";
 
+/// The words of a video that many people watched, and how many other stories somebody wants.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Study {
+    pub words: String,
+    pub many: usize,
+}
+
 /// What the user asks for on the first page.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -122,8 +129,12 @@ pub struct Order {
     pub music: String,
     /// It begins calmly, without a hook in the first ten seconds.
     pub calm: bool,
+    /// What keeps people in it: "knows, thing, falls", "none"; "" = the studio chooses.
+    pub tension: String,
     /// Only a long video: also a teaser for it, and a Short from every chapter.
     pub teaser: bool,
+    /// How the teaser stops (domain::teaser::ENDS); "" = the writer chooses.
+    pub teaser_end: String,
     pub shorts: bool,
     /// "short", "quick" or "long" (see domain::length).
     pub length: String,

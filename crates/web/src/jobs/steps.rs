@@ -72,7 +72,7 @@ mod tests {
         assert_eq!(o(|o| (o.fun, o.text) = (true, "word ".repeat(700))), [PICTURES, VOICE, PROOF, WIDE, CHECK], "too long for a Short");
         assert_eq!(o(|o| o.length = "long".into()), [CHAPTERS, LINKS, VOICE, WIDE, CHECK]);
         assert_eq!(o(|o| o.pictures = vec![Default::default()]), [LOOK, VOICE, TALL, CHECK]);
-        assert_eq!(of(&Work::Teaser { channel: String::new(), slug: String::new(), long: String::new() }), [MOMENT, VOICE, PROOF, TALL, CHECK]);
+        assert_eq!(of(&Work::Teaser { channel: String::new(), slug: String::new(), long: String::new(), end: String::new() }), [MOMENT, VOICE, PROOF, TALL, CHECK]);
         assert_eq!(of(&Work::Make { channel: String::new(), slug: String::new(), formats: vec![Aspect::Tall] }), [VOICE, TALL, CHECK]);
     }
 }

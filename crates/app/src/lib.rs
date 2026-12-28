@@ -22,6 +22,7 @@ mod ideas;
 mod imagine;
 pub mod inspector;
 pub mod kinds;
+pub mod learn;
 pub mod lessons;
 pub mod long;
 mod memory;

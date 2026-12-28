@@ -4,6 +4,7 @@ use crate::{IDEA, good, studio};
 use anyhow::{Result, bail};
 use std::sync::Arc;
 use studio_app::audience::Audience;
+use studio_app::write::How;
 use studio_domain::library::Topic;
 use studio_domain::plan::Ready;
 use studio_domain::ports::FactSource;
@@ -22,7 +23,7 @@ fn teller() -> ScriptedWriter {
 }
 
 fn write(k: &Kit, topic: &str, truth: Truth) -> Result<(Script, Vec<String>)> {
-    let (slug, warnings) = k.studio.write(topic, "", CHANNEL, truth, false, 3)?;
+    let (slug, warnings) = k.studio.write(topic, "", CHANNEL, &How { truth, ..Default::default() }, 3)?;
     Ok((k.studio.read_script(CHANNEL, &slug)?, warnings))
 }
 

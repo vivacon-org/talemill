@@ -8,6 +8,7 @@ use crate::earning::alike;
 use crate::kind::Kind;
 use crate::review::plain;
 use crate::script::Script;
+use crate::tension::{self, Tool};
 use serde::{Deserialize, Serialize};
 use std::fmt::Write;
 
@@ -81,6 +82,8 @@ pub struct Print {
     pub opening: &'static str,
     pub ending: &'static str,
     pub hand: String,
+    /// What keeps people in it (tension.rs); "" = nobody wrote it down.
+    pub tension: String,
     pub kind: String,
     pub style: String,
     pub music: String,
@@ -137,6 +140,7 @@ impl Print {
             opening: all.first().map_or("", |s| opening(s)),
             ending: all.last().map_or("", |s| ending(s)),
             hand: or("hand", "lively"),
+            tension: tension::read(s.get("tension")),
             kind: or("kind", "story"),
             style: or("style", &c.style),
             music: s.get("music").into(),
@@ -199,10 +203,11 @@ pub fn look(all: &[Print]) -> Variety {
     }
     let named = |l: &[Way], id: &str| way(l, id).map_or(id.to_string(), |w| w.1.to_string());
     // (what, most frequent, weight, the part of the videos that may share it, advice)
-    let rows: [(&str, (String, usize, usize), f32, f32, &str); 7] = [
+    let rows: [(&str, (String, usize, usize), f32, f32, &str); 8] = [
         ("Way of telling", most(all.iter().map(|p| p.shape.as_str())), 3.0, 0.34, "Let the writer choose: every new video gets another shape by itself."),
         ("First sentence", most(all.iter().map(|p| p.opening)), 2.0, 0.5, "New videos change it by themselves. In a finished one you can change it on the page Story."),
         ("Last sentence", most(all.iter().map(|p| p.ending)), 1.5, 0.5, "New videos change it by themselves. In a finished one you can change it on the page Story."),
+        ("What keeps people in it", most(all.iter().map(|p| p.tension.as_str())), 1.0, 0.6, "Let the studio choose: every new video gets another one by itself."),
         ("Music", most(all.iter().map(|p| p.music.as_str())), 2.5, 0.15, "New videos change it by themselves. For a finished one, choose other music on the page Sound."),
         ("Look", most(all.iter().map(|p| p.style.as_str())), 2.0, 0.7, "Give the channel a second and a third look (Channel settings, \"Other looks\"); they take turns."),
         ("Camera", most(all.iter().map(|p| p.hand.as_str())), 1.0, 0.6, "New videos change it by themselves."),
@@ -229,6 +234,7 @@ pub fn look(all: &[Print]) -> Variety {
             "First sentence" => named(&OPENINGS, &value),
             "Last sentence" => named(&ENDINGS, &value),
             "Camera" => named(&HANDS, &value),
+            "What keeps people in it" => tension::names(&value),
             _ => value,
         };
         out.habits.push(Habit { what: what.into(), value, times, of, ok, advice: if ok { String::new() } else { advice.into() } });
@@ -264,6 +270,9 @@ pub fn beside(this: &Print, before: &[Print]) -> Vec<(bool, String)> {
         let n = last.iter().take(5).filter(|o| o.shape == this.shape).count();
         out.push(if n >= 2 { (false, format!("{n} of the last {} videos are told in the same way ({}).", last.len().min(5), w.1)) } else { (true, format!("It is told in its own way: {}.", w.1)) });
     }
+    if !tension::tools(&this.tension).is_empty() {
+        out.push((true, format!("What keeps people in it: {}.", tension::names(&this.tension).to_lowercase())));
+    }
     let near = &last[..last.len().min(4)];
     for (what, mine, theirs, names) in [("begin", this.opening, near.iter().filter(|o| o.opening == this.opening).count(), &OPENINGS), ("end", this.ending, near.iter().filter(|o| o.ending == this.ending).count(), &ENDINGS)] {
         if let Some(w) = way(names, mine).filter(|w| theirs >= 3 && !PLAIN.contains(&w.0)) {
@@ -281,6 +290,9 @@ pub struct Recipe {
     pub openings: Vec<Way>,
     pub endings: Vec<Way>,
     pub hand: String,
+    /// What keeps people in it, and what the user said about it: "" = the writer takes one of these.
+    pub tension: Vec<Tool>,
+    pub wanted: String,
     pub style: String,
     pub music: String,
     /// The first sentences of the last videos.
@@ -312,7 +324,19 @@ pub fn next(before: &[Print], channel: &Channel, kind: &Kind, tunes: &[String], 
     let looks: Vec<String> = std::iter::once(&channel.style).chain(&channel.looks).filter(|s| !s.is_empty()).cloned().collect();
     let good: Vec<Way> = OPENINGS.iter().filter(|w| !w.2.is_empty()).copied().collect();
     let (opening, ending) = kind.free();
+    // a very short one is over before anything could come back
+    let room = kind.words.1 > 110;
+    let tension = match kind.tension.as_str() {
+        _ if !ending => vec![],
+        "" if room => {
+            let told: Vec<&str> = before.iter().flat_map(|p| tension::tools(&p.tension)).map(|t| t.id).collect();
+            rested(&tension::TOOLS, &told, seed, |t| t.id).into_iter().take(2).collect()
+        }
+        said => tension::tools(said),
+    };
     Recipe {
+        tension,
+        wanted: if ending { kind.tension.clone() } else { String::new() },
         shapes: rested(&fits, &used(|p| &p.shape), seed, |w| w.0).into_iter().take(4).collect(),
         openings: if opening { rested(&good, &used(|p| p.opening), seed, |w| w.0).into_iter().take(2).collect() } else { vec![] },
         endings: if ending { rested(&ENDINGS, &used(|p| p.ending), seed, |w| w.0).into_iter().take(2).collect() } else { vec![] },
@@ -350,6 +374,7 @@ impl Recipe {
         if !self.endings.is_empty() {
             let _ = writeln!(t, "- The last sentence is {}. If people suffered, it is quiet.", ways(&self.endings));
         }
+        t += &tension::ask(&self.tension, self.wanted.is_empty(), self.invented);
         t
     }
 
@@ -360,7 +385,13 @@ impl Recipe {
         // the line of the writer stays where it is, in our spelling; an unknown shape goes
         let mut lines: Vec<String> = head.lines().filter_map(|l| if l.starts_with("shape:") { told.map(|w| format!("shape: {}", w.0)) } else { Some(l.to_string()) }).collect();
         let has = |lines: &[String], k: &str| lines.iter().any(|l| l.strip_prefix(k).is_some_and(|r| r.starts_with(':')));
-        for (k, v) in [("hand", self.hand.as_str()), ("style", &self.style), ("music", &self.music), ("ambience", "yes")] {
+        let said = |k: &str| head.lines().find_map(|l| l.strip_prefix(k)?.strip_prefix(':')).unwrap_or("").trim().to_string();
+        // what the writer says about a thing is only true when it really comes back
+        let thing = Some(said("thing")).filter(|t| tension::scenes_with(body, t) >= tension::TIMES).unwrap_or_default();
+        let tools = if self.wanted.is_empty() { tension::tools(&said("tension")).into_iter().take(1).filter(|t| t.id != "thing" || !thing.is_empty()).map(|t| t.id).collect() } else { self.wanted.clone() };
+        lines.retain(|l| !l.starts_with("tension:") && !l.starts_with("thing:"));
+        let thing = if tools.contains("thing") { thing } else { String::new() };
+        for (k, v) in [("tension", tools.as_str()), ("thing", &thing), ("hand", self.hand.as_str()), ("style", &self.style), ("music", &self.music), ("ambience", "yes")] {
             if !v.is_empty() && !has(&lines, k) {
                 lines.push(format!("{k}: {v}"));
             }

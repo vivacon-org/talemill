@@ -11,6 +11,38 @@ use std::ops::RangeInclusive;
 /// Words of the long video that a teaser shows: enough to care, not enough to know.
 const SHOWN: RangeInclusive<usize> = 35..=75;
 
+/// How a teaser can stop. When all of them stop with a question, nobody hears it any more.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct End {
+    pub id: &'static str,
+    pub name: &'static str,
+    pub about: &'static str,
+    /// What the writer hears: where it stops, and what the last words do.
+    pub ask: &'static str,
+    /// The last words when the writer has no better ones. They are true in every story.
+    pub words: &'static str,
+    /// How the one who says them looks: face, pose, and a sound before it.
+    look: [&'static str; 3],
+}
+
+pub const ENDS: [End; 5] = [
+    End { id: "question", name: "A question", about: "Somebody asks what everybody wants to know now", ask: "right before the answer. The last words say what is at stake, and then ask a question that only the rest of the video answers", words: "And that was the easy part. How does this end?", look: ["sus", "think", "boom"] },
+    End { id: "twist", name: "A twist", about: "What everybody believed is not true", ask: "right before it comes out that something is wrong that everybody believed until now. The last words say that it is wrong, and never what is true", words: "So far everything looks clear. It is not.", look: ["shock", "pointup", "scratch"] },
+    End { id: "feeling", name: "An unsaid word", about: "It stops right before somebody says or does what matters most", ask: "right before somebody says or does what nobody there ever forgets. The last words say who is waiting, and for what, quietly and without a joke", words: "The next sentence is the one that stays with you.", look: ["sad", "stand", ""] },
+    End { id: "half", name: "Half of the truth", about: "One part is told, the stranger part is missing", ask: "after one part of the answer. The last words say that this was only a part, and that the other part is stranger, but not what it is", words: "That is only half of the story. The other half is stranger.", look: ["smug", "hips", "ding"] },
+    End { id: "danger", name: "Danger arrives", about: "It is there, and no time is left", ask: "at the moment when the danger arrives. The last words say how near it is and how little time is left", words: "And that was the quiet part. Now it is here.", look: ["shock", "panic", "boom"] },
+];
+
+/// The one with this name; None = the studio chooses.
+pub fn end(id: &str) -> Option<End> {
+    ENDS.into_iter().find(|e| e.id == id.trim().trim_matches('"').to_lowercase())
+}
+
+/// How this teaser stops. The ones from before there was a choice all ask a question.
+pub fn end_of(s: &Script) -> End {
+    end(s.get("stops")).unwrap_or(ENDS[0])
+}
+
 /// Does this script only make people curious about another video?
 pub fn is_teaser(s: &Script) -> bool {
     !s.get("full").is_empty() && s.get("length") == QUICK.id
@@ -69,6 +101,7 @@ pub struct Cut<'a> {
     /// Who asks the question in the end: a character of the studio.
     pub host: &'a str,
     pub hook: &'a str,
+    pub end: End,
     pub cliff: &'a str,
     pub pitch: &'a Pitch,
 }
@@ -101,13 +134,18 @@ pub fn cut(c: &Cut) -> Result<Script> {
     // the last scene: somebody asks what everybody wants to know now, and not what was just said
     let cliff = plain(c.cliff);
     let mut asked: Vec<&str> = cliff.split_inclusive(['.', '!', '?']).map(str::trim).filter(|x| !x.is_empty() && !first.iter().any(|s| repeats(x, s))).collect();
-    if !asked.iter().any(|x| x.ends_with('?')) {
+    let asks = c.end.id == "question";
+    if if asks { !asked.iter().any(|x| x.ends_with('?')) } else { asked.is_empty() } {
         asked.push("What happens now?");
     }
-    let lead = LEADS[c.slug.len().wrapping_add(c.stop) % LEADS.len()];
+    // only a question has an answer
+    let leads = &LEADS[usize::from(!asks)..];
+    let lead = leads[c.slug.len().wrapping_add(c.stop) % leads.len()];
+    let [face, pose, sound] = c.end.look;
+    let sound = if sound.is_empty() { String::new() } else { format!("{{!{sound}}} ") };
     let card = plain(c.long.get("title")).to_uppercase();
     let host = c.host;
-    let end = format!("title: X\n---\n== rays color=purple cut=whip\n@ {host}#host c face=sus pose=think s=0.8\n{{!boom}} {}\n{{host face=shock pose=pointup; +label#full c.top dy=-90 text=\"THE FULL VIDEO\"; \"{card}\" c.mid dy=-250}} {lead} (0.9)\n", asked.join(" "));
+    let end = format!("title: X\n---\n== rays color=purple cut=whip\n@ {host}#host c face={face} pose={pose} s=0.8\n{sound}{}\n{{host face=shock pose=pointup; +label#full c.top dy=-90 text=\"THE FULL VIDEO\"; \"{card}\" c.mid dy=-250}} {lead} (0.9)\n", asked.join(" "));
     s.scenes.append(&mut parse(&end)?.scenes);
     for (k, v) in &c.long.cast {
         s.cast.entry(k.clone()).or_insert(v.clone());
@@ -123,7 +161,7 @@ pub fn cut(c: &Cut) -> Result<Script> {
     }
     s.meta.remove("thumb");
     c.pitch.put(&mut s);
-    for (k, v) in [("about", plain(c.cliff)), ("length", QUICK.id.into()), ("full", c.slug.into())] {
+    for (k, v) in [("about", plain(c.cliff)), ("length", QUICK.id.into()), ("full", c.slug.into()), ("stops", c.end.id.into())] {
         s.meta.insert(k.into(), v);
     }
     Ok(s)
@@ -156,7 +194,7 @@ mod tests {
     fn a_teaser_shows_the_beginning_and_asks_the_question() {
         let long = parse("title: Ten \"Bad\" Ideas\nstyle: ink\nvoice: af_heart\nlength: long\n---\n== rays\nHello there.\n\n<< birds\n").unwrap();
         let (chapter, pitch) = (chapter(7), Pitch { title: "They Came Back at Night".into(), thumb: "TOO LATE|TO RUN".into() });
-        let c = Cut { long: &long, slug: "ten-bad-ideas", chapter: &chapter, stop: 6, host: "you", hook: "Two guns against {20,000} birds.", cliff: "They had one night left. Who won?", pitch: &pitch };
+        let c = Cut { long: &long, slug: "ten-bad-ideas", chapter: &chapter, stop: 6, host: "you", end: ENDS[0], hook: "Two guns against {20,000} birds.", cliff: "They had one night left. Who won?", pitch: &pitch };
         let s = cut(&c).unwrap();
         assert!(is_teaser(&s) && !is_teaser(&long) && !is_teaser(&chapter));
         assert_eq!((format(&s), s.scenes.len()), (Aspect::Tall, 5));
@@ -170,13 +208,21 @@ mod tests {
         // it can be written down and read again
         assert_eq!(parse(&crate::script::print(&s)).unwrap().narration(), told);
         // the first sentence is not said twice, and the surprise is not told
-        assert!(cut(&Cut { hook: "The army drove to a farm with trucks!", ..Cut { long: &long, slug: "x", chapter: &chapter, stop: 6, host: "you", hook: "", cliff: "Who won?", pitch: &pitch } }).unwrap().narration().starts_with("The army drove to the farm"));
-        let again = cut(&Cut { cliff: "The army drove to the farm with all trucks. Who won?", ..Cut { long: &long, slug: "x", chapter: &chapter, stop: 6, host: "you", hook: "", cliff: "", pitch: &pitch } }).unwrap();
+        assert!(cut(&Cut { hook: "The army drove to a farm with trucks!", ..Cut { long: &long, slug: "x", chapter: &chapter, stop: 6, host: "you", end: ENDS[0], hook: "", cliff: "Who won?", pitch: &pitch } }).unwrap().narration().starts_with("The army drove to the farm"));
+        let again = cut(&Cut { cliff: "The army drove to the farm with all trucks. Who won?", ..Cut { long: &long, slug: "x", chapter: &chapter, stop: 6, host: "you", end: ENDS[0], hook: "", cliff: "", pitch: &pitch } }).unwrap();
         assert!(!again.narration().contains("all trucks") && again.narration().contains("Who won?"), "the end does not repeat what was shown");
-        let again = cut(&Cut { cliff: "Who drove to the farm with trucks?", ..Cut { long: &long, slug: "x", chapter: &chapter, stop: 6, host: "you", hook: "", cliff: "", pitch: &pitch } }).unwrap();
+        let again = cut(&Cut { cliff: "Who drove to the farm with trucks?", ..Cut { long: &long, slug: "x", chapter: &chapter, stop: 6, host: "you", end: ENDS[0], hook: "", cliff: "", pitch: &pitch } }).unwrap();
         assert!(again.narration().contains("What happens now?"), "there is always a question");
         let told = parse(&crate::script::print(&chapter).replacen("The army drove to the farm with trucks. {", "Machine guns. {", 9)).unwrap();
         assert_eq!(stops(&told), [6, 7, 8, 10], "never after two words");
+        // the other ends need no question, and nobody says that there is an answer
+        for e in ENDS {
+            let s = cut(&Cut { end: e, cliff: e.words, ..Cut { long: &long, slug: "x", chapter: &chapter, stop: 6, host: "you", end: ENDS[0], hook: "", cliff: "", pitch: &pitch } }).unwrap();
+            let told = s.narration();
+            assert!(told.contains(e.words) && end_of(&s) == e && told.contains('?') == (e.id == "question"), "{told}");
+            assert!(e.id == "question" || !told.contains("answer"), "{told}");
+        }
+        assert_eq!((end(" Twist"), end("banana"), end_of(&long).id), (Some(ENDS[1]), None, "question"));
         // a chapter that begins with a hook keeps it
         let strong = parse(&crate::script::print(&chapter).replacen("The army drove to the farm with trucks.", "The war was lost in nine days, sir.", 1)).unwrap();
         assert!(cut(&Cut { chapter: &strong, ..c }).unwrap().narration().starts_with("The war was lost"));

@@ -33,10 +33,15 @@ recipe, trial, myth, numbers, witness, then-today), `hand` (the camera: lively, 
 wide) and `ambience: yes` (quiet sounds of the place).
 `thumb: <second> "LINE|LINE"`; `auto` instead of the second lets the studio look for the best moment.
 `hook: no`: it begins calmly, and nobody checks the first ten seconds for a hook.
+`tension:` says what keeps people in the story: `knows` (the viewer knows more than the hero), `thing` (one
+thing comes back three times), `falls` (the hero really loses once), several with commas, or `none`.
+`thing: ticket` names the thing that comes back; it stands there only when it is in at least three scenes.
 A video has one format: a long one (`length: long`, or chapters, or over 3 minutes) is wide, all others
 are tall. `formats: wide` or `formats: tall` is somebody who wants it otherwise.
 `full: <video>` names the long video of the same channel to which a Short leads; with
-`length: quick` it is a teaser. `teaser: yes` in a long one orders its teaser together with the film.
+`length: quick` it is a teaser. `teaser: yes` in a long one orders its teaser together with the film;
+`teaser: twist` also says how it stops (`question`, `twist`, `feeling`, `half`, `danger`). In the teaser itself
+`stops: twist` remembers it, so that the next one stops in another way.
 Shared characters are in `packs/core/cast.txt`.
 
 ## Scenes

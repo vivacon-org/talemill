@@ -49,7 +49,7 @@ fn script(s: &Server, d: &Desk, o: &Order) -> Result<()> {
             to.clone_from(v);
         }
     }
-    let kind = st.kind(&channel.kind).with(o.truth).calm(o.calm);
+    let kind = st.kind(&channel.kind).with(o.truth).calm(o.calm).tension(&o.tension);
     // the looks of a channel take turns from video to video, not from chapter to chapter
     if o.style.is_empty() {
         let look = st.recipe(&channel, &kind).style;
@@ -73,7 +73,7 @@ fn script(s: &Server, d: &Desk, o: &Order) -> Result<()> {
     }
     if o.teaser {
         // whoever looks first gets the teaser when the film is made
-        script.meta.insert("teaser".into(), "yes".into());
+        script.meta.insert("teaser".into(), studio_domain::teaser::end(&o.teaser_end).map_or("yes", |e| e.id).into());
     }
     st.save_script(&o.channel, &o.slug, &script)?;
     st.topic_told(o.topic, &o.channel, &o.slug)?;

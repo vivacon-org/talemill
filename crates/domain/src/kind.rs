@@ -49,6 +49,9 @@ pub struct Kind {
     /// It begins without a hook (domain/hook.rs).
     #[serde(skip)]
     pub calm: bool,
+    /// What keeps people in it (domain/tension.rs); "" = the studio chooses.
+    #[serde(skip)]
+    pub tension: String,
 }
 
 impl Default for Kind {
@@ -72,6 +75,7 @@ impl Default for Kind {
             tale: None,
             truth: Truth::Only,
             calm: false,
+            tension: String::new(),
         }
     }
 }
@@ -92,7 +96,7 @@ impl Kind {
     /// This way of telling for one video, as the user wants it.
     pub fn with(&self, truth: Truth) -> Kind {
         match (truth, &self.tale) {
-            (Truth::Invented, Some(t)) => Kind { truth, calm: self.calm, ..(**t).clone() },
+            (Truth::Invented, Some(t)) => Kind { truth, calm: self.calm, tension: self.tension.clone(), ..(**t).clone() },
             _ => Kind { truth, ..self.clone() },
         }
     }
@@ -100,6 +104,12 @@ impl Kind {
     pub fn calm(mut self, calm: bool) -> Kind {
         self.calm = calm;
         self.tale = self.tale.map(|t| Box::new(t.calm(calm)));
+        self
+    }
+    /// The same with these tools that keep people in it: "knows, falls", "none", or "" for any.
+    pub fn tension(mut self, wanted: &str) -> Kind {
+        self.tension = crate::tension::read(wanted);
+        self.tale = self.tale.map(|t| Box::new(t.tension(wanted)));
         self
     }
     /// How the story is told when nothing is found about it; None = then there is no story.

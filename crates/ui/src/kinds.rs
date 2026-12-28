@@ -1,8 +1,11 @@
 //! Choosing the way of telling, how long a video is, and whether it must be true.
 use crate::app::app;
+use crate::parts::Chip;
 use leptos::prelude::*;
 use studio_api::domain::kind::Kind;
 use studio_api::domain::length::LENGTHS;
+use studio_api::domain::teaser::ENDS;
+use studio_api::domain::tension::{NONE, TOOLS, toggled, tools};
 use studio_api::domain::truth::{TRUTHS, Truth};
 
 /// The kind with this name, or a told story.
@@ -67,6 +70,44 @@ pub fn HookCards(#[prop(into)] calm: Signal<bool>, pick: Callback<bool>) -> impl
                     <b>{name}</b><span>{about}</span><small>{why}</small>
                 </button>
             }).collect_view()}
+        </div>
+    }
+}
+
+/// What keeps people in a story: the studio chooses, nothing extra, or one or several of the tools.
+#[component]
+pub fn TensionCards(#[prop(into)] value: Signal<String>, pick: Callback<String>) -> impl IntoView {
+    let plain = move |id: &'static str, name: &'static str, about: &'static str| view! {
+        <button class="length-card" class:on=move || value.get() == id aria-pressed=move || (value.get() == id).to_string() on:click=move |_| pick.run(id.into())>
+            <b>{name}</b><span>{about}</span>
+        </button>
+    };
+    view! {
+        <div class="lengths">
+            {plain("", "They take turns", "Every story gets the one that the last videos did not have")}
+            {TOOLS.map(|t| {
+                let on = move || tools(&value.get()).contains(&t);
+                view! {
+                    <button class="length-card" class:on=on aria-pressed=move || on().to_string() on:click=move |_| pick.run(toggled(&value.get_untracked(), t.id))>
+                        <b>{t.name}</b><span>{t.about}</span>
+                    </button>
+                }
+            })}
+            {plain(NONE, "Nothing extra", "The writer tells it as it comes")}
+        </div>
+    }
+}
+
+/// How a teaser stops.
+#[component]
+pub fn EndChips(value: RwSignal<String>) -> impl IntoView {
+    view! {
+        <div class="field"><span>"How the teaser stops"</span>
+            <div class="chips">
+                <Chip on=Signal::derive(move || value.with(String::is_empty)) about="The one that fits, and not the one of the last teasers" pick=Callback::new(move |()| value.set(String::new()))>"The writer chooses"</Chip>
+                {ENDS.map(|e| view! { <Chip on=Signal::derive(move || value.with(|v| v == e.id)) about=e.about pick=Callback::new(move |()| value.set(e.id.into()))>{e.name}</Chip> })}
+            </div>
+            <p class="hint">{move || ENDS.iter().find(|e| value.with(|v| v == e.id)).map(|e| format!("{}.", e.about))}</p>
         </div>
     }
 }

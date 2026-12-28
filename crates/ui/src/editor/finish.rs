@@ -5,7 +5,7 @@ use super::posts::Posts;
 use crate::api;
 use crate::app::{Page, Step};
 use crate::home::Steps;
-use crate::kinds::HookCards;
+use crate::kinds::{EndChips, HookCards};
 use crate::media;
 use crate::parts::*;
 use leptos::prelude::*;
@@ -220,6 +220,7 @@ fn Teasers() -> impl IntoView {
     let ed = expect_context::<Ed>();
     let cards = RwSignal::new(Vec::<Card>::new());
     let starting = RwSignal::new(false);
+    let end = RwSignal::new(String::new());
     let long = Memo::new(move |_| ed.script.with(is_long));
     let full = ed.get("full");
     let jobs = Memo::new(move |_| ed.app.jobs.with(|j| j.iter().filter(|j| ed.channel.with_value(|c| *c == j.channel)).map(|j| (j.id, j.over, j.steps.iter().filter(|s| s.mark == Mark::Done).count())).collect::<Vec<_>>()));
@@ -239,7 +240,7 @@ fn Teasers() -> impl IntoView {
         spawn_local(async move {
             // the newest change may still be on its way
             let r = match ed.store().await {
-                Ok(()) => api::post::<Job>(&ed.url("/teaser"), &()).await,
+                Ok(()) => api::post::<Job>(&ed.url("/teaser"), &end.get_untracked()).await,
                 Err(e) => Err(e),
             };
             match r {
@@ -280,6 +281,7 @@ fn Teasers() -> impl IntoView {
                         }
                     }).collect_view()}
                 </ul>
+                <EndChips value=end />
                 <div class="go">
                     <button class="second" disabled=move || { starting.get() || coming() > 0 } on:click=make>{move || if coming() > 0 { "A teaser is being made\u{2026}" } else if cards.with(Vec::is_empty) { "Make a teaser" } else { "Make another teaser" }}</button>
                 </div>

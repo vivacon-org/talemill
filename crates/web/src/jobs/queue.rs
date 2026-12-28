@@ -30,7 +30,14 @@ pub enum Work {
         wide: bool,
     },
     /// A Short that brings people to the video "long".
-    Teaser { channel: String, slug: String, long: String },
+    Teaser {
+        channel: String,
+        slug: String,
+        long: String,
+        /// How it stops; "" = the writer chooses.
+        #[serde(default)]
+        end: String,
+    },
     /// Only the pictures of a painted film; of one shot, or of all.
     Paint { channel: String, slug: String, formats: Vec<Aspect>, shot: Option<usize> },
 }

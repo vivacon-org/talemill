@@ -25,6 +25,7 @@ use studio_domain::album::speaks;
 use studio_domain::channel::Channel;
 use studio_domain::files::{self, Source};
 use studio_domain::hook::Pitch;
+use studio_domain::lesson::Lesson;
 use studio_domain::length::format;
 use studio_domain::library::OTHERS;
 use studio_domain::lint::Level;
@@ -99,6 +100,7 @@ pub fn router(s: Srv) -> Router {
         .route("/api/channels", put(save_channel))
         .route("/api/channels/{c}/videos", get(videos))
         .route("/api/channels/{c}/topics", get(topics).post(find_topics).put(add_topic))
+        .route("/api/channels/{c}/learn", post(learn))
         .route("/api/topics/{id}", delete(drop_topic).post(want_topic))
         .route("/api/topics/{id}/again", post(tell_again))
         .route("/api/history", get(deeds))
@@ -437,6 +439,11 @@ async fn add_topic(State(s): State<Srv>, Path(c): Path<String>, Query(q): Query<
     Ok((said, Json(all.await?)))
 }
 
+/// Why people watched a video, and other stories that pull in the same way. Its words are not kept.
+async fn learn(State(s): State<Srv>, Path(c): Path<String>, Query(q): Query<Which>, Json(b): Json<Study>) -> Answer<Json<Lesson>> {
+    Ok(Json(slow(&s, move |s| s.studio.learn(&s.studio.channel_as(&c, &q.kind)?, &b.words, q.truth, b.many)).await?))
+}
+
 async fn drop_topic(State(s): State<Srv>, Path(id): Path<u64>) -> Told<()> {
     let name = slow(&s, move |s| {
         let t = s.studio.library.topic(id)?.context("this topic does not exist any more")?;
@@ -730,10 +737,11 @@ async fn teasers(State(s): State<Srv>, Path((c, v)): Path<(String, String)>) -> 
     Ok(Json(v.await?))
 }
 
-async fn add_teaser(State(s): State<Srv>, Path((c, v)): Path<(String, String)>) -> Answer<Json<Job>> {
+/// The body: how it stops, "" = the writer chooses.
+async fn add_teaser(State(s): State<Srv>, Path((c, v)): Path<(String, String)>, Json(end): Json<String>) -> Answer<Json<Job>> {
     let j = slow(&s, move |s| {
         s.studio.ready_for(&open(s, &c, &v)?.style)?;
-        tease(s, &c, &v)
+        tease(s, &c, &v, &end)
     });
     Ok(Json(j.await?))
 }

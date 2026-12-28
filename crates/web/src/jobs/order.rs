@@ -75,7 +75,7 @@ fn heard(answer: &str) -> String {
 }
 
 fn kind(st: &Studio, o: &Order) -> Result<Kind> {
-    let kind = st.kind(&st.channel_as(&o.channel, &o.kind)?.kind).with(o.truth).calm(o.calm);
+    let kind = st.kind(&st.channel_as(&o.channel, &o.kind)?.kind).with(o.truth).calm(o.calm).tension(&o.tension);
     Ok(if o.length == "quick" { studio_domain::length::quick(&kind) } else { kind })
 }
 

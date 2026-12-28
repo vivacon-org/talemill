@@ -2,6 +2,7 @@
 //! it should feel. It waits in the database until somebody tells it, also when its channel is gone.
 use crate::Studio;
 use crate::channels::pinned;
+use crate::learn::LEARNED;
 use anyhow::{Context, Result, ensure};
 use std::collections::BTreeSet;
 use studio_domain::channel::Channel;
@@ -24,7 +25,7 @@ impl Studio {
     /// Somebody has an idea for later.
     pub fn add_topic(&self, channel: &Channel, t: Topic) -> Result<()> {
         let line = |t: &str| t.split_whitespace().collect::<Vec<_>>().join(" ");
-        let t = Topic { id: 0, kind: channel.kind.clone(), topic: line(&t.topic), hook: line(&t.hook), spirit: line(&t.spirit), origin: TEAM.into(), country: t.country, invented: t.invented, ..Default::default() };
+        let t = Topic { id: 0, kind: channel.kind.clone(), topic: line(&t.topic), hook: line(&t.hook), spirit: line(&t.spirit), origin: if t.origin == LEARNED { LEARNED } else { TEAM }.into(), country: t.country, invented: t.invented, ..Default::default() };
         ensure!(!t.topic.is_empty(), "write a few words about the topic first");
         ensure!([&t.topic, &t.hook, &t.spirit].iter().all(|x| x.len() < 600) && t.country.len() < 20, "this is too long for a topic");
         if self.library.add_topics(std::slice::from_ref(&t))? == 0 {
