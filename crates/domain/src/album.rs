@@ -278,9 +278,9 @@ mod tests {
         assert_eq!((a.pages[0].focus, a.pages[1].focus), (Some((52, 41)), Some((30, 60))));
         assert_eq!(a.pages[1].text, "Ba mẹ hồi hộp chờ con khen 0.5 .", "nothing in it is a command");
         assert_eq!([spot("500, 410"), spot("50, 100"), spot("the box"), spot("12,96")], [Some((50, 41)), None, None, Some((12, 96))]);
-        let text = script(&a, "", "vi", &[("voice", "vi_f2"), ("music", "")]);
+        let text = script(&a, "", "vi", &[("voice", "vi_truc_ly"), ("music", "")]);
         let s = parse(&text).unwrap();
-        assert_eq!((s.get("language"), s.get("pictures"), s.get("own"), s.get("voice"), s.get("kind"), s.get("speed")), ("vi", OWN, "fun", "vi_f2", "photos", "1.05"));
+        assert_eq!((s.get("language"), s.get("pictures"), s.get("own"), s.get("voice"), s.get("kind"), s.get("speed")), ("vi", OWN, "fun", "vi_truc_ly", "photos", "1.05"));
         assert!(!s.meta.contains_key("music"));
         assert_eq!(s.scenes.len(), 2);
         assert_eq!((s.scenes[0].bg.as_str(), s.scenes[0].args["file"].as_str(), s.scenes[0].args["fit"].as_str(), s.scenes[0].args["focus"].as_str()), ("photo", "own-0.png", "whole", "0.52,0.41"));

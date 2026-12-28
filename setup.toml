@@ -80,11 +80,23 @@ url = "https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/main/v
 sha256 = "c4b235a4c1f2cd3b939fed08b899ce9385638b763f7b73a59616c4fc9bd6c9bc"
 licence = "Apache-2.0"
 
+# The listener hears whether the voice can be understood, in English and in Vietnamese.
 [[file]]
-path = "models/whisper/ggml-small.en.bin"
-url = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.en.bin"
-sha256 = "c6138d6d58ecc8322097e0f987c32f1be8bb0a18532a3f88f734d1bbf9c41e5d"
+path = "models/whisper/ggml-large-v3-turbo-q5_0.bin"
+url = "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-large-v3-turbo-q5_0.bin"
+sha256 = "394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2"
 licence = "MIT"
+only = "listener"
+mb = 574
+
+# a quicker one that makes more mistakes: only with the button under Settings, Plug-ins
+[[file]]
+path = "models/whisper/ggml-small.bin"
+url = "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-small.bin"
+sha256 = "1be3a9b2063867b937e64e2ec7483364a79917e157fa98c5d94b5c1fffea987b"
+licence = "MIT"
+only = "small-listener"
+mb = 488
 
 [[file]]
 path = "models/writer/gemma-4-12b-q4.gguf"
@@ -149,141 +161,103 @@ only = "painter"
 mb = 176
 
 # The Vietnamese voice: only with "./run.sh setup --vietnamese", or with the button under Settings, Plug-ins.
-# Supertonic 3 by Supertone. Its licence allows videos that earn money; the description of a video has to
-# say that a computer speaks, and the studio writes that by itself.
+# VieNeu-TTS v3 Turbo by Pham Nguyen Ngoc Bao. Free, also to earn money; the people behind the voices agreed.
 
 [[file]]
-path = "models/supertonic/vector_estimator.onnx"
-url = "https://huggingface.co/Supertone/supertonic-3/resolve/3cadd1ee6394adea1bd021217a0e650ede09a323/onnx/vector_estimator.onnx"
-sha256 = "883ac868ea0275ef0e991524dc64f16b3c0376efd7c320af6b53f5b780d7c61c"
-licence = "BigScience Open RAIL-M"
+path = "models/vieneu/vieneu_backbone_shared.data"
+url = "https://huggingface.co/pnnbao-ump/VieNeu-TTS-v3-Turbo/resolve/b5daee790bf7f94da74232259b4d8388dd2b80a7/onnx_update/vieneu_backbone_shared.data"
+sha256 = "c7c072193db33d0542457e2612c7272c44c4279d1cafaf0aa4c379964911db2f"
+licence = "Apache-2.0"
 only = "vietnamese"
-mb = 257
+mb = 415
 
 [[file]]
-path = "models/supertonic/vocoder.onnx"
-url = "https://huggingface.co/Supertone/supertonic-3/resolve/3cadd1ee6394adea1bd021217a0e650ede09a323/onnx/vocoder.onnx"
-sha256 = "085de76dd8e8d5836d6ca66826601f615939218f90e519f70ee8a36ed2a4c4ba"
-licence = "BigScience Open RAIL-M"
-only = "vietnamese"
-mb = 102
-
-[[file]]
-path = "models/supertonic/text_encoder.onnx"
-url = "https://huggingface.co/Supertone/supertonic-3/resolve/3cadd1ee6394adea1bd021217a0e650ede09a323/onnx/text_encoder.onnx"
-sha256 = "c7befd5ea8c3119769e8a6c1486c4edc6a3bc8365c67621c881bbb774b9902ff"
-licence = "BigScience Open RAIL-M"
-only = "vietnamese"
-mb = 37
-
-[[file]]
-path = "models/supertonic/duration_predictor.onnx"
-url = "https://huggingface.co/Supertone/supertonic-3/resolve/3cadd1ee6394adea1bd021217a0e650ede09a323/onnx/duration_predictor.onnx"
-sha256 = "c3eb91414d5ff8a7a239b7fe9e34e7e2bf8a8140d8375ffb14718b1c639325db"
-licence = "BigScience Open RAIL-M"
-only = "vietnamese"
-mb = 4
-
-[[file]]
-path = "models/supertonic/LICENSE"
-url = "https://huggingface.co/Supertone/supertonic-3/resolve/3cadd1ee6394adea1bd021217a0e650ede09a323/LICENSE"
-sha256 = "0d944a9110fed9a9602d60e0423a272903e7bd21ab060490774efc77c2275e9f"
-licence = "BigScience Open RAIL-M"
+path = "models/vieneu/vieneu_prefill.onnx"
+url = "https://huggingface.co/pnnbao-ump/VieNeu-TTS-v3-Turbo/resolve/b5daee790bf7f94da74232259b4d8388dd2b80a7/onnx_update/vieneu_prefill.onnx"
+sha256 = "27f8b064f6b57b5448e95d095f1959588c005d614678045c2b97ecccf3b7a0f7"
+licence = "Apache-2.0"
 only = "vietnamese"
 mb = 1
 
 [[file]]
-path = "models/supertonic/tts.json"
-url = "https://huggingface.co/Supertone/supertonic-3/resolve/3cadd1ee6394adea1bd021217a0e650ede09a323/onnx/tts.json"
-sha256 = "42078d3aef1cd43ab43021f3c54f47d2d75ceb4e75f627f118890128b06a0d09"
-licence = "BigScience Open RAIL-M"
+path = "models/vieneu/vieneu_decode_step.onnx"
+url = "https://huggingface.co/pnnbao-ump/VieNeu-TTS-v3-Turbo/resolve/b5daee790bf7f94da74232259b4d8388dd2b80a7/onnx_update/vieneu_decode_step.onnx"
+sha256 = "bedc379cea61ea5d616312750d95ad3924e055856662d19187a889a5edc24ceb"
+licence = "Apache-2.0"
 only = "vietnamese"
 mb = 1
 
 [[file]]
-path = "models/supertonic/unicode_indexer.json"
-url = "https://huggingface.co/Supertone/supertonic-3/resolve/3cadd1ee6394adea1bd021217a0e650ede09a323/onnx/unicode_indexer.json"
-sha256 = "9bf7346e43883a81f8645c81224f786d43c5b57f3641f6e7671a7d6c493cb24f"
-licence = "BigScience Open RAIL-M"
+path = "models/vieneu/vieneu_acoustic_cached.onnx"
+url = "https://huggingface.co/pnnbao-ump/VieNeu-TTS-v3-Turbo/resolve/b5daee790bf7f94da74232259b4d8388dd2b80a7/onnx_update/vieneu_acoustic_cached.onnx"
+sha256 = "f631e3387c788c3d8b9a5ac5df94952af5bc4c4d1049ff8a751e76a246fff2d4"
+licence = "Apache-2.0"
+only = "vietnamese"
+mb = 7
+
+[[file]]
+path = "models/vieneu/vieneu_v3_heads.npz"
+url = "https://huggingface.co/pnnbao-ump/VieNeu-TTS-v3-Turbo/resolve/b5daee790bf7f94da74232259b4d8388dd2b80a7/onnx_update/vieneu_v3_heads.npz"
+sha256 = "fb22484baa424bbb775133a6e5f0d00d6299b2b256fbe3312a864b85b9aed01e"
+licence = "Apache-2.0"
+only = "vietnamese"
+mb = 52
+
+[[file]]
+path = "models/vieneu/config.json"
+url = "https://huggingface.co/pnnbao-ump/VieNeu-TTS-v3-Turbo/resolve/b5daee790bf7f94da74232259b4d8388dd2b80a7/onnx_update/config.json"
+sha256 = "17d89d414ee302a82db7b330bf57b4cdf8541569392119c81f552178cafcb79b"
+licence = "Apache-2.0"
 only = "vietnamese"
 mb = 1
 
 [[file]]
-path = "models/supertonic/voice_styles/F1.json"
-url = "https://huggingface.co/Supertone/supertonic-3/resolve/3cadd1ee6394adea1bd021217a0e650ede09a323/voice_styles/F1.json"
-sha256 = "bbdec6ee00231c2c742ad05483df5334cab3b52fda3ba38e6a07059c4563dbc2"
-licence = "BigScience Open RAIL-M"
+path = "models/vieneu/tokenizer.json"
+url = "https://huggingface.co/pnnbao-ump/VieNeu-TTS-v3-Turbo/resolve/b5daee790bf7f94da74232259b4d8388dd2b80a7/onnx_update/tokenizer.json"
+sha256 = "6cc6bcbe380b8c37bd9f2514e37c5dfa3e00e122c6e3125dae5c4afe48e39158"
+licence = "Apache-2.0"
+only = "vietnamese"
+mb = 1
+
+# how the 25 voices sound
+[[file]]
+path = "models/vieneu/voices.json"
+url = "https://raw.githubusercontent.com/pnnbao97/VieNeu-TTS/63aead5deb7b21c1301c6e4dcd6be1edf19a1bbb/src/vieneu/assets/voices_v3_turbo.json"
+sha256 = "16c4fb501f6ce07a3a39f6a85cc745c76879c163f1470b7ef579ffac2cef8832"
+licence = "Apache-2.0"
+only = "vietnamese"
+mb = 1
+
+# how Vietnamese and English words sound
+[[file]]
+path = "models/vieneu/sea_g2p.bin"
+url = "https://raw.githubusercontent.com/pnnbao97/sea-g2p/5d805f484a5c4ec1c91b72a3ebcb65f76f64777b/python/sea_g2p/sea_g2p.bin"
+sha256 = "4346e690d0711ebc5231e7a42c5c88aaf6e40377e894b4617c018fd81c6f4096"
+licence = "Apache-2.0"
+only = "vietnamese"
+mb = 63
+
+# makes sound of the codes of the voice
+[[file]]
+path = "models/vieneu/codec/moss_audio_tokenizer_decode_shared.data"
+url = "https://huggingface.co/OpenMOSS-Team/MOSS-Audio-Tokenizer-Nano-ONNX/resolve/ceff0d0749bfb3fa2d61149794ec6feef0d1e1ae/moss_audio_tokenizer_decode_shared.data"
+sha256 = "e69d52e0f4e84ca27850557ee54face46632d3a5a16c89bd246c7c408466dcad"
+licence = "Apache-2.0"
+only = "vietnamese"
+mb = 44
+
+[[file]]
+path = "models/vieneu/codec/moss_audio_tokenizer_decode_step.onnx"
+url = "https://huggingface.co/OpenMOSS-Team/MOSS-Audio-Tokenizer-Nano-ONNX/resolve/ceff0d0749bfb3fa2d61149794ec6feef0d1e1ae/moss_audio_tokenizer_decode_step.onnx"
+sha256 = "9527c86a29e1837edec1f74db57d5eeaadb3a715af3382703566460afed25855"
+licence = "Apache-2.0"
 only = "vietnamese"
 mb = 1
 
 [[file]]
-path = "models/supertonic/voice_styles/F2.json"
-url = "https://huggingface.co/Supertone/supertonic-3/resolve/3cadd1ee6394adea1bd021217a0e650ede09a323/voice_styles/F2.json"
-sha256 = "7c722c6a72707b1a77f035d67f0d1351ba187738e06f7683e8c72b1df3477fc6"
-licence = "BigScience Open RAIL-M"
-only = "vietnamese"
-mb = 1
-
-[[file]]
-path = "models/supertonic/voice_styles/F3.json"
-url = "https://huggingface.co/Supertone/supertonic-3/resolve/3cadd1ee6394adea1bd021217a0e650ede09a323/voice_styles/F3.json"
-sha256 = "12f6ef2573baa2defa1128069cb59f203e3ab67c92af77b42df8a0e3a2f7c6ab"
-licence = "BigScience Open RAIL-M"
-only = "vietnamese"
-mb = 1
-
-[[file]]
-path = "models/supertonic/voice_styles/F4.json"
-url = "https://huggingface.co/Supertone/supertonic-3/resolve/3cadd1ee6394adea1bd021217a0e650ede09a323/voice_styles/F4.json"
-sha256 = "c2fa764c1225a76dfc3e2c73e8aa4f70d9ee48793860eb34c295fff01c2e032b"
-licence = "BigScience Open RAIL-M"
-only = "vietnamese"
-mb = 1
-
-[[file]]
-path = "models/supertonic/voice_styles/F5.json"
-url = "https://huggingface.co/Supertone/supertonic-3/resolve/3cadd1ee6394adea1bd021217a0e650ede09a323/voice_styles/F5.json"
-sha256 = "45966e73316415626cf41a7d1c6f3b4c70dbc1ba2bee5c1978ef0ce33244fc8d"
-licence = "BigScience Open RAIL-M"
-only = "vietnamese"
-mb = 1
-
-[[file]]
-path = "models/supertonic/voice_styles/M1.json"
-url = "https://huggingface.co/Supertone/supertonic-3/resolve/3cadd1ee6394adea1bd021217a0e650ede09a323/voice_styles/M1.json"
-sha256 = "e35604687f5d23694b8e91593a93eec0e4eca6c0b02bb8ed69139ab2ea6b0a5b"
-licence = "BigScience Open RAIL-M"
-only = "vietnamese"
-mb = 1
-
-[[file]]
-path = "models/supertonic/voice_styles/M2.json"
-url = "https://huggingface.co/Supertone/supertonic-3/resolve/3cadd1ee6394adea1bd021217a0e650ede09a323/voice_styles/M2.json"
-sha256 = "b76cbf62bac707c710cf0ae5aba5e31eea1a6339a9734bfae33ab98499534a50"
-licence = "BigScience Open RAIL-M"
-only = "vietnamese"
-mb = 1
-
-[[file]]
-path = "models/supertonic/voice_styles/M3.json"
-url = "https://huggingface.co/Supertone/supertonic-3/resolve/3cadd1ee6394adea1bd021217a0e650ede09a323/voice_styles/M3.json"
-sha256 = "ea1ac35ccb91b0d7ecad533a2fbd0eec10c91513d8951e3b25fbba99954e159b"
-licence = "BigScience Open RAIL-M"
-only = "vietnamese"
-mb = 1
-
-[[file]]
-path = "models/supertonic/voice_styles/M4.json"
-url = "https://huggingface.co/Supertone/supertonic-3/resolve/3cadd1ee6394adea1bd021217a0e650ede09a323/voice_styles/M4.json"
-sha256 = "ca8eefad4fcd989c9379032ff3e50738adc547eeb5e221b82593a6d7b3bac303"
-licence = "BigScience Open RAIL-M"
-only = "vietnamese"
-mb = 1
-
-[[file]]
-path = "models/supertonic/voice_styles/M5.json"
-url = "https://huggingface.co/Supertone/supertonic-3/resolve/3cadd1ee6394adea1bd021217a0e650ede09a323/voice_styles/M5.json"
-sha256 = "dd22b92740314321f8ae11c5e87f8dd60d060f15dd3a632b5adf77f471f77af2"
-licence = "BigScience Open RAIL-M"
+path = "models/vieneu/codec/codec_browser_onnx_meta.json"
+url = "https://huggingface.co/OpenMOSS-Team/MOSS-Audio-Tokenizer-Nano-ONNX/resolve/ceff0d0749bfb3fa2d61149794ec6feef0d1e1ae/codec_browser_onnx_meta.json"
+sha256 = "3e291c883bb7d11ff2fe8e964e3e495519760358859f35c951254c7741592731"
+licence = "Apache-2.0"
 only = "vietnamese"
 mb = 1

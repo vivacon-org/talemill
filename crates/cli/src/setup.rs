@@ -18,6 +18,7 @@ struct File {
     url: String,
     sha256: String,
     /// "writer": skipped with --no-writer. "painter", "vietnamese": only with --painter, --vietnamese.
+    /// "small-listener": only with its button.
     #[serde(default)]
     only: String,
     /// For this kind of computer only: "macos-aarch64".
@@ -81,6 +82,9 @@ fn list(root: &Path) -> Result<Vec<File>> {
 /// What only some people need. The painter and the Vietnamese voice come only if somebody wants them.
 pub const PAINTER: &str = "painter";
 pub const VIETNAMESE: &str = "vietnamese";
+/// Everybody gets the first one; the second is quicker and makes more mistakes.
+pub const LISTENER: &str = "listener";
+pub const SMALL_LISTENER: &str = "small-listener";
 
 fn extra(root: &Path, what: &str) -> Result<Vec<File>> {
     let all: Vec<File> = list(root)?.into_iter().filter(|f| f.only == what).collect();
@@ -168,7 +172,7 @@ pub fn run(root: &Path, writer: bool, painter: bool, vietnamese: bool) -> Result
     if painter {
         extra(root, PAINTER)?;
     }
-    for f in list(root)?.iter().filter(|f| match f.only.as_str() { "writer" => writer, PAINTER => painter, VIETNAMESE => vietnamese, _ => true }) {
+    for f in list(root)?.iter().filter(|f| match f.only.as_str() { "writer" => writer, PAINTER => painter, VIETNAMESE => vietnamese, SMALL_LISTENER => false, _ => true }) {
         if f.there(root)? {
             println!("have    {}", f.path);
             continue;

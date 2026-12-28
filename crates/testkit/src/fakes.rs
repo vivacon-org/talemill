@@ -29,7 +29,7 @@ impl Voice for FakeVoice {
     }
     fn voices(&self) -> Vec<Choice> {
         // the last one speaks Vietnamese
-        [("am_michael", ""), ("af_heart", ""), ("vi_f2", "vi")].map(|(v, tag)| Choice { id: v.into(), title: v.into(), tags: tag.split_whitespace().map(String::from).collect(), ..Default::default() }).into()
+        [("am_michael", ""), ("af_heart", ""), ("vi_truc_ly", "vi")].map(|(v, tag)| Choice { id: v.into(), title: v.into(), tags: tag.split_whitespace().map(String::from).collect(), ..Default::default() }).into()
     }
     fn speak(&self, text: &str, voice: &str, speed: f32) -> Result<Speech> {
         let step = WORD / speed.clamp(0.5, 2.0);
@@ -72,10 +72,18 @@ pub struct FakeListener {
     pub hears: Mutex<Option<String>>,
     /// How often it had to listen.
     pub times: std::sync::atomic::AtomicUsize,
+    /// How often a sentence may be said until it is clear; 0 is 1 too.
+    pub takes: std::sync::atomic::AtomicU32,
+    /// The language it was told the last time.
+    pub language: Mutex<String>,
 }
 
 impl Listener for FakeListener {
-    fn transcribe(&self, wav: &Path) -> Result<String> {
+    fn takes(&self) -> u32 {
+        self.takes.load(std::sync::atomic::Ordering::Relaxed).max(1)
+    }
+    fn transcribe(&self, wav: &Path, language: &str) -> Result<String> {
+        *self.language.lock().unwrap_or_else(|e| e.into_inner()) = language.into();
         ensure!(wav.exists(), "there is no sound to hear: {}", wav.display());
         self.times.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         if let Some(t) = self.hears.lock().unwrap_or_else(|e| e.into_inner()).clone() {

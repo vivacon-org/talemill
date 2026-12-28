@@ -60,7 +60,7 @@ impl Studio {
             let heard = done(heard, "the listener")?;
             films
                 .into_iter()
-                .map(|(a, facts)| inspector.judge(&e.script, b, a, &done(facts, "the measuring")?, heard.as_deref()))
+                .map(|(a, facts)| inspector.judge(&e.script, b, a, &done(facts, "the measuring")?, heard.as_ref()))
                 .collect::<Result<Vec<Report>>>()
         })?;
         self.tidy_painted(e, b)?;

@@ -12,7 +12,7 @@ pub struct Config {
     pub plugins: Plugins,
     pub video: Video,
     pub kokoro: Kokoro,
-    pub supertonic: Supertonic,
+    pub vieneu: Vieneu,
     pub whisper: Whisper,
     pub ollama: Ollama,
     pub claude: Claude,
@@ -86,7 +86,7 @@ pub struct Kokoro {
 /// The Vietnamese voice.
 #[derive(Deserialize, Clone)]
 #[serde(default, deny_unknown_fields)]
-pub struct Supertonic {
+pub struct Vieneu {
     pub dir: String,
     pub threads: usize,
 }
@@ -95,6 +95,8 @@ pub struct Supertonic {
 #[serde(default, deny_unknown_fields)]
 pub struct Whisper {
     pub model: String,
+    /// So often a sentence may be said until it is clear; "1" = never again.
+    pub takes: String,
 }
 
 #[derive(Deserialize, Clone)]
@@ -122,6 +124,12 @@ pub struct Server {
 #[serde(default, deny_unknown_fields)]
 pub struct Online {
     pub model: String,
+}
+
+impl Whisper {
+    pub fn at(&self, root: &Path) -> asr_whisper::Whisper {
+        asr_whisper::Whisper::new(&root.join(&self.model), self.takes.parse().unwrap_or(1))
+    }
 }
 
 impl Config {
@@ -166,14 +174,14 @@ impl Default for Kokoro {
         Self { dir: "models/kokoro".into(), threads: 8 }
     }
 }
-impl Default for Supertonic {
+impl Default for Vieneu {
     fn default() -> Self {
-        Self { dir: "models/supertonic".into(), threads: 8 }
+        Self { dir: "models/vieneu".into(), threads: 4 }
     }
 }
 impl Default for Whisper {
     fn default() -> Self {
-        Self { model: "models/whisper/ggml-small.en.bin".into() }
+        Self { model: "models/whisper/ggml-large-v3-turbo-q5_0.bin".into(), takes: "3".into() }
     }
 }
 impl Default for Ollama {

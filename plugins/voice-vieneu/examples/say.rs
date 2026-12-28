@@ -1,9 +1,9 @@
-//! cargo run --release -p voice-supertonic --example say -- models/supertonic vi_f2 out.wav "Xin chào!"
+//! cargo run --release -p voice-vieneu --example say -- models/vieneu vi_truc_ly out.wav "Xin chào!" [threads]
 use studio_domain::ports::Voice;
 
 fn main() -> anyhow::Result<()> {
     let a: Vec<String> = std::env::args().skip(1).collect();
-    let v = voice_supertonic::Supertonic::new(a[0].as_ref(), 8);
+    let v = voice_vieneu::Vieneu::new(a[0].as_ref(), a.get(4).and_then(|t| t.parse().ok()).unwrap_or(8));
     for round in 0..2 {
         let start = std::time::Instant::now();
         let s = v.speak(&a[3], &a[1], 1.0)?;

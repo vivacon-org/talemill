@@ -54,7 +54,7 @@ pub fn profile(s: &Studio, script: &str, secs: f32) -> Result<()> {
     time("measuring the file", String::new(), t);
     if let Some(l) = s.listener.as_ref() {
         let t = Instant::now();
-        l.transcribe(&wav)?;
+        l.transcribe(&wav, e.script.get("language"))?;
         time("listening to it", format!("{whole:.0} s of sound"), t);
     }
     std::fs::remove_dir_all(room)?;

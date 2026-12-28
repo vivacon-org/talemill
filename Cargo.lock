@@ -1603,6 +1603,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4566d79b1fa17cb1520b5ec00f8d8865b2121b8e2e27a6ebbac504f45d86eb36"
 
 [[package]]
+name = "memmap2"
+version = "0.9.12"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6b0ca1155a9ecc25aa12e8313a119f32edf0255fea2f44839c4ac0a12b2ac157"
+dependencies = [
+ "libc",
+]
+
+[[package]]
 name = "mime"
 version = "0.3.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2552,6 +2561,19 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "94143f37725109f92c262ed2cf5e59bce7498c01bcc1502d7b9afe439a4e9f49"
 
 [[package]]
+name = "sea-g2p-rs"
+version = "0.13.1"
+source = "git+https://github.com/pnnbao97/sea-g2p?rev=5d805f484a5c4ec1c91b72a3ebcb65f76f64777b#5d805f484a5c4ec1c91b72a3ebcb65f76f64777b"
+dependencies = [
+ "fancy-regex",
+ "memmap2",
+ "once_cell",
+ "rayon",
+ "regex",
+ "unicode-normalization",
+]
+
+[[package]]
 name = "security-framework"
 version = "3.7.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2898,7 +2920,7 @@ dependencies = [
  "toml_edit",
  "ureq",
  "voice-kokoro",
- "voice-supertonic",
+ "voice-vieneu",
  "writer-claude",
  "writer-ollama",
  "writer-server",
@@ -3553,15 +3575,18 @@ dependencies = [
 ]
 
 [[package]]
-name = "voice-supertonic"
+name = "voice-vieneu"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "asr-whisper",
+ "hound",
  "ort",
+ "sea-g2p-rs",
  "serde_json",
  "studio-domain",
  "studio-onnx",
- "unicode-normalization",
+ "zip",
 ]
 
 [[package]]

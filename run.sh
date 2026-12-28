@@ -39,7 +39,7 @@ try() {
   [ ! -f .try/data/studio.db ] || sqlite3 .try/data/studio.db "delete from job_steps; delete from jobs;" || exit 1
 }
 
-TESTED="-p studio-domain -p studio-onnx -p voice-kokoro -p voice-supertonic -p studio-app -p studio-testkit -p studio-audio -p encoder-ffmpeg -p studio-sim -p studio-art3d -p studio-paint -p painter-sdcpp -p writer-server -p writer-claude -p studio-art -p ledger-sqlite -p studio-web -p studio"
+TESTED="-p studio-domain -p studio-onnx -p voice-kokoro -p voice-vieneu -p asr-whisper -p studio-app -p studio-testkit -p studio-audio -p encoder-ffmpeg -p studio-sim -p studio-art3d -p studio-paint -p painter-sdcpp -p writer-server -p writer-claude -p studio-art -p ledger-sqlite -p studio-web -p studio"
 
 # Cargo keeps every version that it ever built: 13 GB after three days. What the studio, its tests and
 # its pages are made of today stays, so nothing has to be built again.

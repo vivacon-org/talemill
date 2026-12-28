@@ -35,6 +35,11 @@ pub struct Hub {
 
 pub const WRITERS: [&str; 7] = ["ollama", "claude", "gemini", "groq", "openrouter", "anthropic", "server"];
 
+/// What setup.toml calls the listener that is chosen.
+pub fn listener(c: &Config) -> &'static str {
+    if c.whisper.model.contains("small") { setup::SMALL_LISTENER } else { setup::LISTENER }
+}
+
 /// The variable that may hold the key of a plug-in.
 pub fn variable(id: &str) -> &'static str {
     writer_server::service(id).map_or("STUDIO_WRITER_KEY", |s| s.variable)
@@ -90,7 +95,7 @@ impl Hub {
             "translator" => self.translator.set(self.timed(writer(c, &self.keys, &c.plugins.translator)?)),
             "listener" => self.listener.set(match c.plugins.listener.as_str() {
                 // without the model the check simply has one line less
-                "whisper" => Some(asr_whisper::Whisper::new(&self.root.join(&c.whisper.model))).filter(|w| w.ready()).map(|w| Arc::new(w) as _),
+                "whisper" => Some(c.whisper.at(&self.root)).filter(|w| w.ready()).map(|w| Arc::new(w) as _),
                 "none" => None,
                 x => return unknown(part, x),
             }),
@@ -124,7 +129,7 @@ impl Hub {
 
     /// The parts that this plug-in does now get it with its new settings.
     fn refill(&self, plug: &str, c: &Config) -> Result<()> {
-        for (part, by) in [("writer", &c.plugins.writer), ("standin", &c.plugins.standin), ("translator", &c.plugins.translator)] {
+        for (part, by) in [("writer", &c.plugins.writer), ("standin", &c.plugins.standin), ("translator", &c.plugins.translator), ("listener", &c.plugins.listener)] {
             if by == plug {
                 self.fill(part, c)?;
             }
@@ -179,10 +184,13 @@ impl Plugs for Hub {
             ("claude", "model") => &mut c.claude.model,
             ("server", "model") => &mut c.server.model,
             ("server", "url") => &mut c.server.url,
+            ("whisper", "model") => &mut c.whisper.model,
+            ("whisper", "takes") => &mut c.whisper.takes,
             (p, "model") => &mut c.online(p).context("there is no such setting")?.model,
             _ => bail!("there is no such setting"),
         } = value.into();
         ensure!(plug != "claude" || writer_claude::Claude::models().iter().any(|m| m.id == value), "Claude has no model '{value}'");
+        ensure!(plug != "whisper" || self.ears(&c).iter().any(|f| f.id == field && f.options.iter().any(|o| o.id == value)), "the listener has no such choice");
         ensure!(field != "url" || value.starts_with("http://") || value.starts_with("https://"), "an address starts with http:// or https://");
         self.refill(plug, &c)?;
         *self.config() = c;
@@ -206,10 +214,22 @@ impl Plugs for Hub {
                 let root = self.root.clone();
                 Box::new(move |say| setup::get_extra(&root, setup::PAINTER, say))
             }
-            "supertonic" => {
-                ensure!(!voice_supertonic::Supertonic::new(&self.root.join(&c.supertonic.dir), 1).ready(), "it is there already");
+            "vieneu" => {
+                ensure!(!voice_vieneu::Vieneu::new(&self.root.join(&c.vieneu.dir), 1).ready(), "it is there already");
                 let root = self.root.clone();
                 Box::new(move |say| setup::get_extra(&root, setup::VIETNAMESE, say))
+            }
+            "whisper" => {
+                let (root, ear, slot) = (self.root.clone(), c.whisper.at(&self.root), self.listener.clone());
+                ensure!(!ear.ready(), "it is there already");
+                Box::new(move |say| {
+                    setup::get_extra(&root, listener(&c), say)?;
+                    // it listens from now on
+                    if c.plugins.listener == "whisper" {
+                        slot.set(Some(Arc::new(ear)));
+                    }
+                    Ok(())
+                })
             }
             _ => bail!("this plug-in has nothing to download"),
         };

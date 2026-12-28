@@ -300,10 +300,27 @@ makes the voice from them. Unchanged curves give exactly the sound of the whole 
 `cargo run --release -p voice-kokoro --example moods` says one sentence in all moods, and
 `hear` in `asr-whisper` writes down what can be understood.
 
-`voice-supertonic` speaks Vietnamese; `voices.rs` in `cli` gives every sentence to the plug-in that knows
-its voice. A voice that is not English has the code of its language in its tags. The model plans
-Vietnamese too slowly and then leaves holes or words out, so the plug-in says one sentence at a time, limits
-its length by the number of syllables, and tries again when the sound has a hole (`timing.rs`).
+`voice-vieneu` speaks Vietnamese (and English words in it); `voices.rs` in `cli` gives every sentence to the
+plug-in that knows its voice. A voice that is not English has the code of its language in its tags. The model
+writes 12.5 frames of codes a second, one after the other like a writer writes words (`engine.rs`), and a small
+decoder makes sound of them. It does not know how long a sentence shall be, so the speed is changed afterwards
+(`stretch.rs`), and where the words begin is worked out from the sound (`timing.rs`).
+
+**Is it clear?** That model rolls dice: the same sentence is a little different with every "take". So a voice
+can say `varies()`, and then `narrator.rs` lets the listener hear every new sentence; when more than one word in
+twenty is not understood, `again()` says it once more, and the clearest take is kept. Sounds are compared, not
+letters: `Voice::said` tells how a word sounds, because "giơ" and "dơ" are the same for everybody who only listens.
+Measured on 2026-12-28 with 24 hard sentences (numbers, names, English words), misheard words:
+
+| | at once | up to 3 takes |
+|---|---|---|
+| VieNeu, Trúc Ly | 2.0% | 1.0% |
+| VieNeu, Thiện Minh | 3.0% | 1.4% |
+| Supertonic 3, which spoke before | 1.4 and 2.3% | it always says the same |
+
+The listener itself is wrong now and then, so a bad result means "listen yourself". The large Whisper (574 MB) hears a
+sentence in 1 to 2 seconds on a Mac; the small one is five times faster and mishears every tenth word of clean
+Vietnamese. `cargo run --release -p voice-vieneu --example clear` measures it again for any voice and text.
 
 **More cores, or the graphics chip?** Measured on an M5 with 10 cores, 60 s of tall film:
 
@@ -322,6 +339,6 @@ and a small server has no such chip. The writer is where the time is.
 
 Everything here builds for `aarch64-linux`; build on the server or in an ARM
 container. It has **not been run there yet**. Expect it to be several times slower
-than a laptop, so render at night and set `listener = "none"` if memory is short. The voice
+than a laptop, so render at night. Choose the quick listener there and no second takes, or set `listener = "none"` if memory is short. The voice
 takes as many threads as there are cores, and x264 replaces the video chip by itself. `write` with a 12B model fits but is slow;
 write on the laptop and let the server only build.

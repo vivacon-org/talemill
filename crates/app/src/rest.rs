@@ -16,6 +16,9 @@ impl Studio {
     pub(crate) fn make_room(&self) {
         self.voice.rest();
         self.artist.rest();
+        if let Some(l) = self.listener.as_ref() {
+            l.rest();
+        }
         for w in [self.writer.as_ref(), self.translator.as_ref()].into_iter().flatten() {
             w.rest();
         }

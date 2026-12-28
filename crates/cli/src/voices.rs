@@ -1,18 +1,18 @@
 //! All voices behind one plug: the main one, and one for each language that it cannot speak. The name of
-//! a voice says who has it ("vi_f2"), so a script needs nothing else.
+//! a voice says who has it ("vi_truc_ly"), so a script needs nothing else.
 use anyhow::Result;
 use studio_domain::acting::Manner;
-use studio_domain::ports::{Choice, Speech, Voice};
-use voice_supertonic::Supertonic;
+use studio_domain::ports::{Choice, Said, Speech, Voice};
+use voice_vieneu::Vieneu;
 
 pub struct Voices {
     pub main: Box<dyn Voice>,
-    pub vietnamese: Supertonic,
+    pub vietnamese: Vieneu,
 }
 
 impl Voices {
     fn who(&self, voice: &str) -> &dyn Voice {
-        if Supertonic::knows(voice) { &self.vietnamese } else { self.main.as_ref() }
+        if Vieneu::knows(voice) { &self.vietnamese } else { self.main.as_ref() }
     }
 }
 
@@ -29,6 +29,18 @@ impl Voice for Voices {
     }
     fn act(&self, text: &str, voice: &str, speed: f32, how: &Manner) -> Result<Speech> {
         self.who(voice).act(text, voice, speed, how)
+    }
+    fn varies(&self, voice: &str) -> bool {
+        self.who(voice).varies(voice)
+    }
+    fn again(&self, text: &str, voice: &str, speed: f32, how: &Manner, take: u32) -> Result<Speech> {
+        self.who(voice).again(text, voice, speed, how, take)
+    }
+    fn said(&self, text: &str, voice: &str) -> Option<Vec<Said>> {
+        self.who(voice).said(text, voice)
+    }
+    fn today(&self, voice: &str) -> String {
+        self.who(voice).today(voice)
     }
     fn rest(&self) {
         self.main.rest();

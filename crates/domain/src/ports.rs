@@ -20,6 +20,13 @@ pub struct Speech {
     pub words: Vec<(f32, f32)>,
 }
 
+/// A word, and how it sounds. Two words that sound the same are one for somebody who only listens.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Said {
+    pub word: String,
+    pub sound: String,
+}
+
 /// Something to choose from a list: a voice or a piece of music.
 #[derive(Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Choice {
@@ -99,13 +106,37 @@ pub trait Voice: Send + Sync {
     fn act(&self, text: &str, voice: &str, speed: f32, _how: &Manner) -> Result<Speech> {
         self.speak(text, voice, speed)
     }
+    /// Partly chance: this voice can say the same sentence a little differently.
+    fn varies(&self, _voice: &str) -> bool {
+        false
+    }
+    /// Says it once more; every "take" (1, 2, 3...) is a little different.
+    fn again(&self, text: &str, voice: &str, speed: f32, how: &Manner, _take: u32) -> Result<Speech> {
+        self.act(text, voice, speed, how)
+    }
+    /// Every word as this voice says it, with numbers and signs written out, and how it sounds: to compare it
+    /// with what was heard. None = the voice does not know; then the letters are compared.
+    fn said(&self, _text: &str, _voice: &str) -> Option<Vec<Said>> {
+        None
+    }
+    /// Who speaks today for a voice that a script names; an old name may have a new voice.
+    fn today(&self, voice: &str) -> String {
+        voice.into()
+    }
     /// Nobody needs it for a while: gives back the memory that it can fill again by itself.
     fn rest(&self) {}
 }
 
 /// Hears a WAV file and returns the words, to check the voice.
 pub trait Listener: Send + Sync {
-    fn transcribe(&self, wav: &Path) -> Result<String>;
+    /// "language": as in a script ("vi"); "" = English.
+    fn transcribe(&self, wav: &Path, language: &str) -> Result<String>;
+    /// So often a sentence may be said until it is clear; 1 = it is taken as it comes.
+    fn takes(&self) -> u32 {
+        1
+    }
+    /// Nobody needs it for a while: gives back the memory that it can fill again by itself.
+    fn rest(&self) {}
 }
 
 /// Writes text from a prompt (a local model, or anything else).

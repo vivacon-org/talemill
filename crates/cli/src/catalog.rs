@@ -1,5 +1,5 @@
 //! The page "Plug-ins": what there is, what it costs, what it needs, and whether it works.
-use crate::hub::{Hub, WRITERS, variable};
+use crate::hub::{Hub, WRITERS, listener, variable};
 use crate::plugins::{files, writer};
 use crate::settings::Config;
 use crate::setup;
@@ -24,6 +24,25 @@ impl Hub {
     /// The field for the key of a plug-in. The key itself never leaves this program.
     fn key(&self, id: &str, link: &str) -> Field {
         Field { id: "key".into(), name: "Key".into(), value: self.keys.about(id, variable(id)), secret: true, link: link.into(), ..Default::default() }
+    }
+
+    /// What can be chosen for the listener.
+    pub fn ears(&self, c: &Config) -> Vec<Field> {
+        let choice = |id: &str, title: &str, about: &str| Choice { id: id.into(), title: title.into(), about: about.into(), ..Default::default() };
+        let models = vec![
+            choice("models/whisper/ggml-large-v3-turbo-q5_0.bin", "Exact", "Hears Vietnamese and English well. About 2 seconds for a sentence on a Mac."),
+            choice("models/whisper/ggml-small.bin", "Quick", "Five times faster, but in Vietnamese it mishears about every tenth word by itself."),
+        ];
+        let takes = vec![
+            choice("1", "No", "Every sentence is taken as it comes."),
+            choice("2", "Once more", "The clearer one of two is kept."),
+            choice("3", "Up to 3 times", "The clearest one is kept. A sentence that is clear at once is said only once."),
+            choice("5", "Up to 5 times", "For the clearest voice; a video of a minute may need a minute longer."),
+        ];
+        vec![
+            Field { id: "model".into(), name: "Model".into(), value: c.whisper.model.clone(), options: models, ..Default::default() },
+            Field { id: "takes".into(), name: "Say an unclear Vietnamese sentence again".into(), value: c.whisper.takes.clone(), options: takes, ..Default::default() },
+        ]
     }
 
     fn plug(&self, id: &str, c: &Config) -> Plug {
@@ -60,9 +79,11 @@ impl Hub {
                 (p.online, p.cost, p.problem) = (w.online, w.cost, w.problem);
             }
             "whisper" => {
-                say("Whisper", "Listens to the finished video on this computer.");
-                if !asr_whisper::Whisper::new(&self.root.join(&c.whisper.model)).ready() {
-                    p.problem = "The model is missing: run ./run.sh setup once.".into();
+                say("Whisper", "Listens to the voice on this computer, in English and in Vietnamese. It makes mistakes too: a bad result means \"listen yourself\", not \"wrong\".");
+                p.fields = self.ears(c);
+                if !c.whisper.at(&self.root).ready() {
+                    p.problem = "The model is not here yet.".into();
+                    p.fetch = setup::size(&self.root, listener(c)).map(|gb| format!("Download, {gb:.1} GB")).unwrap_or_default();
                 }
             }
             "wikipedia" => {
@@ -96,9 +117,9 @@ impl Hub {
                 }
             }
             "kokoro" => say("Kokoro", "11 voices on this computer."),
-            "supertonic" => {
-                say("Supertonic, on this computer", "10 voices for videos in Vietnamese (\"My pictures\"). Free, also to earn money. It needs about 0.9 GB of memory while it speaks.");
-                if !voice_supertonic::Supertonic::new(&self.root.join(&c.supertonic.dir), 1).ready() {
+            "vieneu" => {
+                say("VieNeu, on this computer", "25 voices from the North, the Centre and the South of Vietnam, for videos in Vietnamese (\"My pictures\"). They say English words right too. Free, also to earn money. It needs about 1.4 GB of memory while it speaks.");
+                if !voice_vieneu::Vieneu::new(&self.root.join(&c.vieneu.dir), 1).ready() {
                     p.problem = "The voices are not here yet.".into();
                     p.fetch = setup::size(&self.root, setup::VIETNAMESE).map(|gb| format!("Download, {gb:.1} GB")).unwrap_or_default();
                 }
@@ -142,9 +163,9 @@ impl Hub {
             part("facts", "Facts", "Where stories are looked up.", &p.facts, true, &["wikipedia", "review", "books", "all"]),
             part("pictures", "Real pictures", "Where photos and paintings come from.", &p.pictures, true, &["commons"]),
             part("painter", "Painter", "Paints the pictures for the painted styles, where every picture is made for the story.", &p.painter, true, &["sdcpp"]),
-            part("listener", "Listener", "Hears the finished voice for the quality check.", &p.listener, true, &["whisper"]),
+            part("listener", "Listener", "Hears whether the voice can be understood: every Vietnamese sentence when it is spoken, and the finished video.", &p.listener, true, &["whisper"]),
             part("voice", "Voice", "Speaks the story.", &p.voice, false, &["kokoro"]),
-            part("vietnamese", "Vietnamese voice", "Speaks the videos that are in Vietnamese.", "supertonic", false, &["supertonic"]),
+            part("vietnamese", "Vietnamese voice", "Speaks the videos that are in Vietnamese.", "vieneu", false, &["vieneu"]),
             part("encoder", "Video files", "Makes the files for YouTube, TikTok and Reels.", &p.encoder, false, &["ffmpeg"]),
             part("ledger", "Database", "Keeps everything that you and your team make: channels, topics, stories, subtitles, posts and numbers.", &p.ledger, false, &["sqlite"]),
             part("files", "Films and pictures", "Where finished films and real pictures are kept.", &p.files, false, &["folder"]),
@@ -198,7 +219,7 @@ impl Hub {
                 format!("It works: painted a small picture in {}.", secs(start))
             }
             ("listener", "whisper") => {
-                ensure!(asr_whisper::Whisper::new(&self.root.join(&c.whisper.model)).ready(), "The model is missing: run ./run.sh setup once.");
+                ensure!(c.whisper.at(&self.root).ready(), "The model is not here yet.");
                 "The model is there.".into()
             }
             ("ledger", "sqlite") => "It works: the studio opened its file when it started.".into(),
@@ -211,9 +232,9 @@ impl Hub {
                 format!("It works: kept a file, read it and removed it in {}.", secs(start))
             }
             ("voice", "kokoro") => "The voices are loaded.".into(),
-            ("vietnamese", "supertonic") => {
-                let v = voice_supertonic::Supertonic::new(&self.root.join(&c.supertonic.dir), c.supertonic.threads);
-                let s = v.speak("Xin chào, mình là giọng nói của phim.", "vi_f2", 1.0)?;
+            ("vietnamese", "vieneu") => {
+                let v = voice_vieneu::Vieneu::new(&self.root.join(&c.vieneu.dir), c.vieneu.threads);
+                let s = v.speak("Xin chào, mình là giọng nói của phim.", "vi_truc_ly", 1.0)?;
                 format!("It works: spoke {:.1} seconds in {}.", s.samples.len() as f32 / s.sample_rate as f32, secs(start))
             }
             ("encoder", "ffmpeg") => {

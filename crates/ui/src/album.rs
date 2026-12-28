@@ -147,7 +147,7 @@ pub fn MyPictures(channel: String) -> impl IntoView {
                 </select>
             </label>
         </div>
-        {move || (!there.get()).then(|| view! { <p class="hint">{format!("The voice for {} is not on this computer yet: 0.4 GB, free. ", tongue(&language.get()).name)}<a href=Place::Plugs.write()>"Get it under Plug-ins"</a>"."</p> })}
+        {move || (!there.get()).then(|| view! { <p class="hint">{format!("The voice for {} is not on this computer yet: 0.6 GB, free. ", tongue(&language.get()).name)}<a href=Place::Plugs.write()>"Get it under Plug-ins"</a>"."</p> })}
         <div class="go">
             <button class="big" disabled=busy on:click=move |_| send(false)>"Make the video"</button>
             <button class="second" disabled=busy on:click=move |_| send(true)>"Write it, then let me look"</button>

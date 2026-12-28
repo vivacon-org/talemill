@@ -45,7 +45,7 @@ impl Studio {
         for p in o.pages {
             ensure!(self.picture_note(&p.file).is_some(), "the picture '{}' is not there any more; add it again", p.file);
         }
-        ensure!(self.voice.voices().iter().any(|v| speaks(v, o.language)), "The voice for {} is not on this computer yet. Get it under Settings, Plug-ins, Vietnamese voice (0.4 GB, free).", tongue(o.language).name);
+        ensure!(self.voice.voices().iter().any(|v| speaks(v, o.language)), "The voice for {} is not on this computer yet. Get it under Settings, Plug-ins, Vietnamese voice (0.6 GB, free).", tongue(o.language).name);
         ensure!(self.writer.is_some() || told(o.pages).is_some(), "Nobody is there to write. Choose a writer under Settings, Plug-ins, or write a line for every picture yourself.");
         Ok(())
     }

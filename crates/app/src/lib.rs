@@ -102,13 +102,13 @@ pub struct Studio {
 /// The parts, each with the ports it needs and no others.
 impl Studio {
     pub fn narrator(&self) -> Narrator<'_> {
-        Narrator { voice: self.voice.as_ref(), dir: self.voice_dir() }
+        Narrator { voice: self.voice.as_ref(), dir: self.voice_dir(), ear: self.listener.as_ref() }
     }
     pub fn film_maker(&self) -> FilmMaker<'_> {
         FilmMaker { artist: self.artist.as_ref(), encoder: self.encoder.as_ref(), fps: self.fps }
     }
     pub fn inspector(&self) -> Inspector<'_> {
-        Inspector { artist: self.artist.as_ref(), meter: self.meter.as_ref(), listener: self.listener.as_ref() }
+        Inspector { artist: self.artist.as_ref(), meter: self.meter.as_ref(), listener: self.listener.as_ref(), voice: self.voice.as_ref() }
     }
     pub fn publisher(&self) -> Publisher<'_> {
         Publisher { artist: self.artist.as_ref(), images: self.images.as_ref(), mixer: self.mixer.as_ref(), files: self.files.as_ref() }
@@ -183,13 +183,13 @@ impl Studio {
         let (i, room) = (self.inspector(), self.workroom()?);
         // FFmpeg and the listener want files of this computer
         let here = |a: &Aspect| {
-            let (name, to) = (e.film(a.name()), room.file(&format!("{}.mp4", a.name())));
+            let (name, to) = (e.film(&format_of(*a, b)), room.file(&format!("{}.mp4", a.name())));
             ensure!(self.files.take(&name, &to)?, "{name} is not there: make the video first");
             Ok(to)
         };
         let films = aspects.iter().map(here).collect::<Result<Vec<_>>>()?;
         let heard = films.first().map(|f| i.heard_in(&e.script, f, &room.file("sound.wav"))).transpose()?.flatten();
-        aspects.iter().zip(&films).map(|(a, f)| i.judge(&e.script, b, *a, &i.film(f)?, heard.as_deref())).collect()
+        aspects.iter().zip(&films).map(|(a, f)| i.judge(&e.script, b, *a, &i.film(f)?, heard.as_ref())).collect()
     }
 
     /// The same review without a finished video: only script, pace and picture.

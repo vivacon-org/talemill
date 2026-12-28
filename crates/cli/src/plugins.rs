@@ -51,7 +51,7 @@ fn voice(root: &Path, c: &Config) -> Result<Box<dyn Voice>> {
         x => return unknown("voice", x),
     };
     // it may be missing; then it has no voices and says how to get them
-    Ok(Box::new(Voices { main, vietnamese: voice_supertonic::Supertonic::new(&root.join(&c.supertonic.dir), c.supertonic.threads) }))
+    Ok(Box::new(Voices { main, vietnamese: voice_vieneu::Vieneu::new(&root.join(&c.vieneu.dir), c.vieneu.threads) }))
 }
 
 /// The database: what everybody shares, and the memory of the studio.

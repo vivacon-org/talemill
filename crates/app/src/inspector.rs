@@ -1,11 +1,12 @@
 //! The quality check: the film is measured, the voice is heard, the pictures are sampled.
 //! Each of the three can be done beside other work; "judge" puts them together.
+use crate::narrator::TELLER;
 use anyhow::Result;
 use rayon::prelude::*;
 use std::path::Path;
 use std::sync::Arc;
-use studio_domain::ports::{Artist, Listener, MediaFacts, Meter};
-use studio_domain::review::{Report, Sample, review};
+use studio_domain::ports::{Artist, Listener, MediaFacts, Meter, Voice};
+use studio_domain::review::{Heard, Report, Sample, listened, review, spelled};
 use studio_domain::script::Script;
 use studio_domain::storyboard::{Aspect, Storyboard};
 
@@ -14,6 +15,8 @@ pub struct Inspector<'a> {
     pub meter: &'a dyn Meter,
     /// Without one the check has a line less.
     pub listener: Option<Arc<dyn Listener>>,
+    /// Knows how its words sound.
+    pub voice: &'a dyn Voice,
 }
 
 impl Inspector<'_> {
@@ -21,13 +24,15 @@ impl Inspector<'_> {
         self.meter.probe(file)
     }
 
-    pub fn heard(&self, s: &Script, wav: &Path) -> Result<Option<String>> {
-        // it knows only English, and would find every other word wrong
-        self.listener.as_ref().filter(|_| s.get("language").is_empty()).map(|l| l.transcribe(wav)).transpose()
+    pub fn heard(&self, s: &Script, wav: &Path) -> Result<Option<Heard>> {
+        let Some(l) = &self.listener else { return Ok(None) };
+        let got = l.transcribe(wav, s.get("language"))?;
+        let teller = if s.get("voice").is_empty() { TELLER } else { s.get("voice") };
+        Ok(Some(listened(s, &|t| self.voice.said(t, teller).unwrap_or_else(|| spelled(t)), &got)))
     }
 
     /// The same from a finished film. "wav": where its sound may be put for that.
-    pub fn heard_in(&self, s: &Script, film: &Path, wav: &Path) -> Result<Option<String>> {
+    pub fn heard_in(&self, s: &Script, film: &Path, wav: &Path) -> Result<Option<Heard>> {
         if self.listener.is_none() {
             return Ok(None);
         }
@@ -35,7 +40,7 @@ impl Inspector<'_> {
         self.heard(s, wav)
     }
 
-    pub fn judge(&self, s: &Script, b: &Storyboard, aspect: Aspect, film: &MediaFacts, heard: Option<&str>) -> Result<Report> {
+    pub fn judge(&self, s: &Script, b: &Storyboard, aspect: Aspect, film: &MediaFacts, heard: Option<&Heard>) -> Result<Report> {
         Ok(review(s, b, aspect, Some(film), &self.samples(b, aspect)?, heard))
     }
 

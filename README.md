@@ -187,8 +187,11 @@ background in the colour of its own paper, and the camera goes gently to what ma
 - **Who sees them?** The writer. *Ollama* works on this computer; Claude and Gemini get the
   pictures sent, small. With a free Gemini key Google may use them.
 - **Vietnamese** needs its voice once: `./run.sh setup --vietnamese`, or *Settings*, *Plug-ins*,
-  *Vietnamese voice*. It takes 0.4 GB on the disk and up to 1 GB of memory while it speaks, and
-  gives most of that back. Ten voices. The quality check does not listen to it: it knows only English.
+  *Vietnamese voice*. It takes 0.6 GB on the disk and 1.4 GB of memory while it speaks, and gives
+  that back when it rests. 25 voices from the North, the Centre and the South.
+- **Is it clear?** This voice says a sentence a little differently every time. So the listener hears
+  every new sentence, and what is not clear is said again, up to three times. Under *Settings*,
+  *Plug-ins*, *Listener* you choose how often, or switch it off.
 - Use only pictures that you made or may use, and name who made them: it goes into the description.
 
 ## Subtitles in other languages
@@ -213,7 +216,8 @@ letters, too long to read. It cannot judge whether a joke works in Hindi.
 | Icons: Fluent Emoji | MIT | no, in videos |
 | Painted pictures: FLUX.2 klein 4B | Apache 2.0, also to earn money | no; the upload text says that an AI model painted them |
 | Voice: Kokoro 82M | Apache 2.0 | no |
-| Vietnamese voice: Supertonic 3 | BigScience Open RAIL-M, also to earn money; not for harm or to deceive | no; but people must know that a computer speaks, so the upload text says it |
+| Vietnamese voice: VieNeu-TTS v3 Turbo | Apache 2.0; its makers allow the preset voices in videos that earn money | no; the upload text says that a computer speaks |
+| Listener: Whisper | MIT | no, nothing of it is in the video |
 | My pictures | yours | the name you typed is in the upload text |
 | Real pictures: Wikimedia Commons | only CC0 and public domain | no, but it is shown and in the upload text |
 | Facts: Wikipedia | CC BY-SA 4.0 | the sources are in the upload text; leave them there |

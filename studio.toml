@@ -4,7 +4,7 @@
 # To add one: docs/ARCHITECTURE.md, "Add a plug-in".
 [plugins]
 voice = "kokoro"      # text to speech
-listener = "whisper"  # hears the finished voice for the quality check; "none" to skip
+listener = "whisper"  # hears whether the voice can be understood; "none" to skip
 writer = "gemini"     # writes the stories: "ollama", "claude", "gemini", "groq", "openrouter", "anthropic", "server"; "none" to switch off
 translator = "same"   # subtitles in other languages: "same" as the writer, or one of the above
 facts = "all"   # where "studio write" looks things up; "none" to switch off
@@ -25,12 +25,13 @@ preset = "faster"     # only for x264: ultrafast ... slow
 dir = "models/kokoro"
 threads = 8           # at most; never more than the computer has
 
-[supertonic]              # the Vietnamese voice: ./run.sh setup --vietnamese
-dir = "models/supertonic"
-threads = 8
+[vieneu]                  # the Vietnamese voice: ./run.sh setup --vietnamese
+dir = "models/vieneu"
+threads = 4
 
 [whisper]
-model = "models/whisper/ggml-small.en.bin"
+model = "models/whisper/ggml-large-v3-turbo-q5_0.bin"   # ggml-small.bin is quicker and makes more mistakes
+takes = "3"           # so often a Vietnamese sentence may be said until it is clear; "1" = never again
 
 [ollama]
 model = "gemma4:12b-nvfp4"   # Gemma 4 12B, Apache 2.0; see README, "Set up"

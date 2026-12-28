@@ -9,3 +9,7 @@ studio-domain.workspace = true
 anyhow.workspace = true
 hound = "3.5"
 whisper-rs = "0.16"
+
+# a Mac listens with its graphics chip
+[target.'cfg(target_os = "macos")'.dependencies]
+whisper-rs = { version = "0.16", features = ["metal"] }

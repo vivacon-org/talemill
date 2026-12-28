@@ -23,14 +23,17 @@ fn pictures_become_a_video() {
     let pages = pictures(&k);
     let o = Shots { pages: &pages, language: "vi", credit: "@somebody", ..Default::default() };
     let s = k.studio.tell_pictures(&o, &k.channel().unwrap(), &|_| true).unwrap();
-    assert_eq!((s.get("voice"), s.get("credit"), s.get("length"), s.get("style")), ("vi_f2", "@somebody", "quick", "modern"));
+    assert_eq!((s.get("voice"), s.get("credit"), s.get("length"), s.get("style")), ("vi_truc_ly", "@somebody", "quick", "modern"));
     assert!(!s.get("music").is_empty());
     let e = k.open("own", &studio_domain::script::print(&s)).unwrap();
     let b = k.studio.plan(&e).unwrap();
     assert_eq!(b.scenes.len(), 2);
     k.studio.thumbnails(&e, &b, &[Aspect::Tall]).unwrap();
     k.studio.render(&e, &b, Aspect::Tall, 0.1, &|_| true).unwrap();
-    // nobody listens with English ears, and nobody asks for a translation into its own language
+    // the listener is told the language; and nobody asks for a translation into its own language
+    let c = k.studio.check(&e, &b, Aspect::Tall).unwrap().checks.into_iter().find(|c| c.name == "voice understood").unwrap();
+    assert!(c.score == 1.0 && c.target.contains("10%"), "{c:?}");
+    assert_eq!(k.listener.language.lock().unwrap().as_str(), "vi");
     assert!(k.studio.languages_of(&e).iter().all(|l| l.code != "vi"));
     let text = String::from_utf8(k.studio.papers(&e, &b).unwrap().into_iter().find(|p| p.0 == "upload.txt").unwrap().1.into()).unwrap();
     assert!(text.contains("Tranh: @somebody") && text.contains("giọng máy tính"), "{text}");

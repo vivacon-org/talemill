@@ -73,13 +73,14 @@ pub fn sentences(words: &[String]) -> Vec<&[String]> {
     out
 }
 
-/// Nothing is missing: no long silence inside, and enough sound for so many syllables.
+/// Nothing is missing: no long silence inside, and enough sound for so many syllables. Between two sentences
+/// the voice takes a breath of up to a second.
 pub fn whole(s: &Speech) -> bool {
     let loud = loudness(&s.samples, s.sample_rate);
     let top = loud.iter().fold(0.0f32, |m, v| m.max(*v));
     let heard = loud.iter().filter(|v| **v > top * QUIET).count() as f32 * LOOK;
     let hole = gaps(&loud, top, (0, loud.len().saturating_sub(1))).iter().map(|g| g.1 - g.0).fold(0.0, f32::max);
-    top > 0.0 && hole < 0.65 && heard > s.words.len() as f32 * 0.09
+    top > 0.0 && hole < 1.0 && heard > s.words.len() as f32 * 0.09
 }
 
 pub fn join(mut a: Speech, b: Speech, pause: f32) -> Speech {
@@ -113,9 +114,21 @@ fn gaps(loud: &[f32], top: f32, (first, last): (usize, usize)) -> Vec<(f32, f32)
     out
 }
 
-/// How long a word takes, compared to others: each syllable the same, a long one a little more.
+/// How long a word takes, compared to others: each syllable the same, a long one a little more. A Vietnamese
+/// word has one group of vowels; an English one may have several.
 fn weight(word: &str) -> f32 {
-    word.split_whitespace().map(|s| 0.8 + 0.06 * s.chars().filter(|c| c.is_alphabetic()).count().min(6) as f32).sum::<f32>().max(0.3)
+    let syllables = |s: &str| {
+        let vowel = |c: char| !matches!(c.to_lowercase().next().unwrap_or(c), 'b'..='d' | 'f'..='h' | 'j'..='n' | 'p'..='t' | 'v'..='x' | 'z' | '\u{111}') && c.is_alphabetic();
+        let mut last = false;
+        s.chars().filter(|c| std::mem::replace(&mut last, vowel(*c)) != last && last).count().max(1)
+    };
+    word.split_whitespace()
+        .map(|s| {
+            let n = syllables(s);
+            0.8 * n as f32 + 0.06 * s.chars().filter(|c| c.is_alphabetic()).count().min(6 * n) as f32
+        })
+        .sum::<f32>()
+        .max(0.3)
 }
 
 fn spread(words: &[String], from: f32, to: f32) -> Vec<(f32, f32)> {
@@ -158,7 +171,8 @@ mod tests {
         assert_eq!(sentences(&w).iter().map(|s| s.len()).collect::<Vec<_>>(), [2, 2, 4, 1]);
         assert!(sentences(&[]).is_empty());
         let (a, b) = (speech(sound(&[(0.5, true)]), 1000, &words("Đẹp quá!")), speech(sound(&[(0.6, true)]), 1000, &words("Con thích")));
-        assert!(whole(&a) && !whole(&speech(sound(&[(0.2, true), (1.0, false), (0.2, true)]), 1000, &words("Con thích lắm"))));
+        assert!(whole(&a) && !whole(&speech(sound(&[(0.2, true), (1.2, false), (0.2, true)]), 1000, &words("Con thích lắm"))));
+        assert!(weight("computer") > 2.0 * weight("con") && weight("nguyệt") < 1.3 * weight("con"));
         let s = join(a, b, 0.3);
         assert!(s.words.len() == 4 && (s.words[2].0 - 0.8).abs() < 0.03 && (s.samples.len() as f32 / 1000.0 - 1.4).abs() < 0.03, "{:?}", s.words);
     }

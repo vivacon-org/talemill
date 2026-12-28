@@ -2,7 +2,8 @@
 //! need it: whoever comes first makes it, and here it stays.
 use anyhow::{Result, anyhow};
 use ort::environment::{self, Environment};
-use ort::session::{Session, builder::SessionBuilder};
+use ort::session::Session;
+use ort::session::builder::{AutoDevicePolicy, SessionBuilder};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
@@ -30,7 +31,8 @@ pub fn session(model: &Path, threads: usize) -> Result<Session> {
 /// Opens a model that only the processor runs. Nothing is compiled, so nothing is written to the disk: for a
 /// model whose sentences all have another length, which the chip of a Mac cannot prepare for.
 pub fn on_processor(model: &Path, threads: usize) -> Result<Session> {
-    builder(threads, None)?.commit_from_file(model).map_err(e)
+    // unless told so, ONNX Runtime takes the chip of a Mac by itself
+    builder(threads, None)?.with_auto_device(AutoDevicePolicy::PreferCPU).map_err(e)?.commit_from_file(model).map_err(e)
 }
 
 /// The same for a part of a model; "model" is the file that it comes from.

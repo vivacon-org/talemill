@@ -30,7 +30,7 @@ pub enum Cmd {
         /// Also the painter for the painted styles: 5.5 GB, only for a Mac with an Apple chip
         #[arg(long)]
         painter: bool,
-        /// Also the voices for videos in Vietnamese: 0.4 GB
+        /// Also the voices for videos in Vietnamese: 0.6 GB
         #[arg(long)]
         vietnamese: bool,
     },

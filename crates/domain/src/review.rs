@@ -1,6 +1,6 @@
 //! The quality check: measures a finished video against fixed targets.
 use crate::hook::SECONDS;
-use crate::ports::MediaFacts;
+use crate::ports::{MediaFacts, Said};
 use crate::script::Script;
 use crate::storyboard::{Aspect, Storyboard};
 use serde::{Deserialize, Serialize};
@@ -105,7 +105,7 @@ fn advice(c: &Check) -> String {
         "sentence length" => format!("Your sentences have {v} on average, better {}.", c.target),
         "speaking pace" => format!("The voice speaks {v}, better {}. Change the speed in Sound, or the pauses.", c.target),
         "sources" => "Name at least two sources, so that people can check the facts.".into(),
-        "voice understood" => format!("Some words are hard to understand ({v}). Listen to them, and use 'Say it like this' to fix them."),
+        "voice understood" => format!("Some words may be hard to understand ({v}). The listener makes mistakes too, so listen yourself, and use 'Say it like this' to fix what is wrong."),
         "longest still moment" => format!("Nothing new happens for {v}. Add something there."),
         "changes per minute" => format!("Only {v} changes per minute. Add more things that move or appear."),
         "changes in first 3 s" => "Not much happens in the first three seconds. Show the most surprising thing at once.".into(),
@@ -148,7 +148,7 @@ pub fn events(b: &Storyboard) -> Vec<f32> {
     ev
 }
 
-pub fn review(script: &Script, b: &Storyboard, aspect: Aspect, m: Option<&MediaFacts>, samples: &[Sample], heard: Option<&str>) -> Report {
+pub fn review(script: &Script, b: &Storyboard, aspect: Aspect, m: Option<&MediaFacts>, samples: &[Sample], heard: Option<&Heard>) -> Report {
     let mut r = Report::default();
     let (w, h) = aspect.size();
     // ---- file ----
@@ -191,8 +191,14 @@ pub fn review(script: &Script, b: &Storyboard, aspect: Aspect, m: Option<&MediaF
         r.add("script", "sources", script.sources.len().to_string(), "2 or more", match script.sources.len() { 0 => 0.0, 1 => 0.5, _ => 1.0 }, 3.0);
     }
     if let Some(heard) = heard {
-        let (e, bad) = word_errors(&text, heard);
-        r.add("script", "voice understood", format!("{:.0}% wrong {}", e * 100.0, bad.join(" ")), "under 6%", within(e, 0.0, 0.06, -1.0, 0.20), 3.0);
+        // the listener knows English best; what it does not understand in another language may be its own fault
+        let (most, worst) = if tongue.code.is_empty() { (0.06, 0.20) } else { (0.10, 0.40) };
+        let unclear: Vec<String> = heard.unclear.iter().take(3).map(|l| format!("\u{201c}{}\u{201d}", l.1)).collect();
+        let listen = if unclear.is_empty() { String::new() } else { format!("; listen to {}", unclear.join(", ")) };
+        r.add("script", "voice understood", format!("{:.0}% wrong {}{listen}", heard.wrong * 100.0, heard.words.join(" ")), &format!("under {:.0}%", most * 100.0), within(heard.wrong, 0.0, most, -1.0, worst), 3.0);
+        // the first word of the first line that is not clear
+        let before = heard.unclear.first().map(|u| script.scenes.iter().flat_map(|s| &s.lines).take(u.0).map(|l| l.words.len()).sum::<usize>());
+        r.at(before.and_then(|n| b.words.get(n)).map(|w| w.start));
     }
 
     // ---- story ----
@@ -374,9 +380,21 @@ fn digits(words: Vec<String>) -> Vec<String> {
     out
 }
 
+/// The words of a text as they are compared: small letters, and numbers as digits.
+pub fn spelled(text: &str) -> Vec<Said> {
+    plain(text).into_iter().map(|w| Said { sound: w.clone(), word: w }).collect()
+}
+
 /// Word error rate, and the script words that were not heard.
 pub fn word_errors(want: &str, got: &str) -> (f32, Vec<String>) {
-    let (a, b) = (plain(want), plain(got));
+    let (e, bad) = misheard(&spelled(want), &spelled(got));
+    (e, bad.into_iter().map(|b| b.1).collect())
+}
+
+/// How many words of all were not heard, and which: the place of the word, and "word>what was heard".
+pub fn misheard(want: &[Said], got: &[Said]) -> (f32, Vec<(usize, String)>) {
+    let (a, b) = (want, got);
+    let differ = |i: usize, j: usize| usize::from(a[i - 1].sound != b[j - 1].sound);
     let mut d = vec![vec![0usize; b.len() + 1]; a.len() + 1];
     for (i, row) in d.iter_mut().enumerate() {
         row[0] = i;
@@ -386,20 +404,20 @@ pub fn word_errors(want: &str, got: &str) -> (f32, Vec<String>) {
     }
     for i in 1..=a.len() {
         for j in 1..=b.len() {
-            d[i][j] = (d[i - 1][j - 1] + usize::from(a[i - 1] != b[j - 1])).min(d[i - 1][j] + 1).min(d[i][j - 1] + 1);
+            d[i][j] = (d[i - 1][j - 1] + differ(i, j)).min(d[i - 1][j] + 1).min(d[i][j - 1] + 1);
         }
     }
     let (mut i, mut j) = (a.len(), b.len());
     let mut bad = vec![];
     while i > 0 {
-        if j > 0 && d[i][j] == d[i - 1][j - 1] + usize::from(a[i - 1] != b[j - 1]) {
-            if a[i - 1] != b[j - 1] {
-                bad.push(format!("{}>{}", a[i - 1], b[j - 1]));
+        if j > 0 && d[i][j] == d[i - 1][j - 1] + differ(i, j) {
+            if differ(i, j) > 0 {
+                bad.push((i - 1, format!("{}>{}", a[i - 1].word, b[j - 1].word)));
             }
             i -= 1;
             j -= 1;
         } else if d[i][j] == d[i - 1][j] + 1 {
-            bad.push(format!("{}>-", a[i - 1]));
+            bad.push((i - 1, format!("{}>-", a[i - 1].word)));
             i -= 1;
         } else {
             j -= 1;
@@ -407,6 +425,36 @@ pub fn word_errors(want: &str, got: &str) -> (f32, Vec<String>) {
     }
     bad.reverse();
     (d[a.len()][b.len()] as f32 / a.len().max(1) as f32, bad)
+}
+
+/// What a listener understood of a whole video.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Heard {
+    /// The part of the words that was not understood, and which.
+    pub wrong: f32,
+    pub words: Vec<String>,
+    /// The sentences that somebody should listen to: the number of the line, from 0, and its words.
+    pub unclear: Vec<(usize, String)>,
+}
+
+/// So many words of a line may be misheard before somebody should listen to it.
+const UNCLEAR: f32 = 0.25;
+
+/// "said" says for every line of the script how its words sound; "got" is what was heard of all.
+pub fn listened(script: &Script, said: &dyn Fn(&str) -> Vec<Said>, got: &str) -> Heard {
+    let lines: Vec<(String, Vec<Said>)> = script.scenes.iter().flat_map(|s| &s.lines).map(|l| (l.caption_text(), said(&l.spoken_text()))).collect();
+    let all: Vec<Said> = lines.iter().flat_map(|l| l.1.clone()).collect();
+    let (wrong, bad) = misheard(&all, &said(got));
+    let mut from = 0;
+    let mut unclear = vec![];
+    for (i, (text, words)) in lines.iter().enumerate() {
+        let n = bad.iter().filter(|b| (from..from + words.len()).contains(&b.0)).count();
+        if n > 1 && n as f32 > words.len() as f32 * UNCLEAR {
+            unclear.push((i, text.clone()));
+        }
+        from += words.len();
+    }
+    Heard { wrong, words: bad.into_iter().map(|b| b.1).collect(), unclear }
 }
 
 #[cfg(test)]
@@ -417,6 +465,20 @@ mod tests {
         let (e, bad) = word_errors("The emus won, basically.", "the emus one basically");
         assert!((e - 0.25).abs() < 0.001);
         assert_eq!(bad, ["won>1"]);
+    }
+    #[test]
+    fn words_that_sound_the_same_are_heard_right() {
+        let said = |t: &str| t.split(' ').map(|w| Said { word: w.into(), sound: w.replace("gi", "d") }).collect::<Vec<_>>();
+        assert_eq!(misheard(&said("người giơ súng"), &said("người dơ súng")), (0.0, vec![]));
+        let (e, bad) = misheard(&said("người giơ súng"), &said("người xuống"));
+        assert!(e > 0.6 && bad == [(1, "giơ>-".into()), (2, "súng>xuống".into())], "{bad:?}");
+    }
+    #[test]
+    fn the_line_that_nobody_understands_is_named() {
+        let s = crate::script::parse("title: T\nlanguage: vi\n---\n== street\nMột hai ba bốn.\nNăm sáu bảy tám.\n").unwrap();
+        let h = listened(&s, &spelled, "Một hai ba bốn. Nam sau bảy tám.");
+        assert_eq!((h.words.len(), h.unclear.clone()), (2, vec![(1, "Năm sáu bảy tám.".to_string())]));
+        assert!(listened(&s, &spelled, "Một hai ba bốn. Năm sáu bảy tắm.").unclear.is_empty(), "one word alone is no reason to worry");
     }
     #[test]
     fn numbers_agree_however_they_are_written() {

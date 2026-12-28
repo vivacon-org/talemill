@@ -63,7 +63,7 @@ impl Publisher<'_> {
         if own && !s.get("credit").is_empty() {
             t += &format!("\n{}: {}", if s.get("language") == "vi" { "Tranh" } else { "Pictures" }, s.get("credit"));
         }
-        // the licence of the voices wants everybody to know that nobody speaks here
+        // everybody shall know that nobody speaks here
         t += if own {
             if s.get("language") == "vi" { "\nGiọng đọc trong video là giọng máy tính." } else { "\nThe narration is a computer voice." }
         } else if real {
