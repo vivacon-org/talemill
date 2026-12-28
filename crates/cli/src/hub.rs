@@ -163,8 +163,6 @@ impl Plugs for Hub {
             "pictures" => &mut p.pictures,
             "listener" => &mut p.listener,
             "painter" => &mut p.painter,
-            // everything on the pages comes from there
-            "ledger" => bail!("The database cannot be changed while the studio is open. Close it, then type: ./run.sh database {plug}"),
             _ => bail!("there is only one plug-in for this so far"),
         } = plug.into();
         self.fill(part, &c)?;

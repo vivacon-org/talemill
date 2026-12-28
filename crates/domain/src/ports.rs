@@ -362,6 +362,11 @@ pub trait Library: Send + Sync {
     fn keep(&self, what: &str, id: &str, value: &str) -> Result<()>;
     fn forget(&self, what: &str, id: &str) -> Result<()>;
 
+    /// What was chosen on the page Plug-ins, as "section.name" and a value as JSON; it wins over
+    /// studio.toml. It belongs to this computer and is not shared. Never a key.
+    fn choices(&self) -> Result<Vec<(String, String)>>;
+    fn choose(&self, name: &str, value: &str) -> Result<()>;
+
     /// Writes down what somebody did. The same again soon after is counted, not listed.
     fn remember(&self, d: &Deed) -> Result<()>;
     /// The last ones, the newest first.

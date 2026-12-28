@@ -1,0 +1,6 @@
+# Git for Windows would change the ends of lines, and then run.sh does not run
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.png binary
+*.ttf binary
+*.otf binary

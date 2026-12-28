@@ -125,11 +125,18 @@ pub fn the_same_deed_is_counted(l: &Sqlite) {
 pub fn small_things_are_kept_by_name(l: &Sqlite) {
     l.keep("style", "my-red", "{}").unwrap();
     l.keep("style", "my-red", "{\"a\":1}").unwrap();
-    l.keep("setting", "plugins.writer", "\"claude\"").unwrap();
+    l.keep("picture", "a.jpg", "{}").unwrap();
     assert_eq!(l.records("style").unwrap(), [("my-red".to_string(), "{\"a\":1}".to_string())]);
     assert!(l.keep("style", "x", "no json").is_err());
     l.forget("style", "my-red").unwrap();
-    assert!(l.records("style").unwrap().is_empty() && l.records("setting").unwrap().len() == 1);
+    assert!(l.records("style").unwrap().is_empty() && l.records("picture").unwrap().len() == 1);
+}
+
+pub fn the_choice_of_plug_ins_wins_by_name(l: &Sqlite) {
+    l.choose("plugins.writer", "\"claude\"").unwrap();
+    l.choose("plugins.writer", "\"gemini\"").unwrap();
+    assert_eq!(l.choices().unwrap(), [("plugins.writer".to_string(), "\"gemini\"".to_string())]);
+    assert!(l.choose("plugins.writer", "no json").is_err());
 }
 
 fn at(link: &str) -> Post {

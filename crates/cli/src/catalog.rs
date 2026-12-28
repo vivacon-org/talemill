@@ -126,9 +126,9 @@ impl Hub {
             }
             "ffmpeg" => say("FFmpeg", "Makes the video files on this computer."),
             "folder" => say("A folder", &format!("Films are in the folder \"output\", real pictures in \"pictures\"{}. Copy them to keep them safe.", if c.folder.dir == "." { " of the studio".into() } else { format!(" of {}", c.folder.dir) })),
-            "sqlite" => say("SQLite", "One file on this computer (data/studio.db). Copy it to keep it safe."),
+            "sqlite" => say("SQLite", "A file on this computer, to try something out (./run.sh try). Nobody else sees what is in it."),
             "d1" => {
-                say("Cloudflare D1", "One database for several computers. Each keeps a copy, so the pages are fast and can be read without the internet; what you change is sent to your account at Cloudflare. Films and pictures stay on the computer that made them.");
+                say("Cloudflare D1", "One database for the whole team. Each computer keeps a copy, so the pages are fast and can be read without the internet; what you change is sent to your account at Cloudflare. Films and pictures stay on the computer that made them.");
                 (p.online, p.cost) = (true, "free for a team of normal size".into());
                 p.fields = vec![self.key(id, KEYS_OF_D1)];
                 if p.fields[0].value.is_empty() {
@@ -175,7 +175,7 @@ impl Hub {
             part("voice", "Voice", "Speaks the story.", &p.voice, false, &["kokoro"]),
             part("vietnamese", "Vietnamese voice", "Speaks the videos that are in Vietnamese.", "vieneu", false, &["vieneu"]),
             part("encoder", "Video files", "Makes the files for YouTube, TikTok and Reels.", &p.encoder, false, &["ffmpeg"]),
-            part("ledger", "Database", "Keeps everything that you and your team make: channels, topics, stories, subtitles, posts and numbers.", &p.ledger, false, &["sqlite", "d1"]),
+            part("ledger", "Database", "Keeps everything that you and your team make: channels, topics, stories, subtitles, posts and numbers.", &p.ledger, false, &[&p.ledger]),
             part("files", "Films and pictures", "Where finished films and real pictures are kept.", &p.files, false, &["folder"]),
         ]
     }
@@ -232,7 +232,7 @@ impl Hub {
             }
             ("ledger", "sqlite") => "It works: the studio opened its file when it started.".into(),
             ("ledger", "d1") => {
-                let n = ledger_d1::D1::new(d1(&c, &self.keys))?.videos()?;
+                let (_, n) = ledger_d1::D1::new(d1(&c, &self.keys))?.holds()?;
                 format!("It works: {n} videos are there. Cloudflare answered in {}.", secs(start))
             }
             ("files", _) => {
@@ -250,7 +250,7 @@ impl Hub {
                 format!("It works: spoke {:.1} seconds in {}.", s.samples.len() as f32 / s.sample_rate as f32, secs(start))
             }
             ("encoder", "ffmpeg") => {
-                let o = std::process::Command::new("ffmpeg").arg("-version").output().context("FFmpeg is not installed (brew install ffmpeg)")?;
+                let o = std::process::Command::new("ffmpeg").arg("-version").output().context("FFmpeg is not installed (README, \"Set up\")")?;
                 String::from_utf8_lossy(&o.stdout).split(" Copyright").next().unwrap_or("It works.").to_string()
             }
             _ => bail!("there is nothing to test"),

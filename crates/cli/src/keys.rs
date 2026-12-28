@@ -15,7 +15,7 @@ impl Keys {
     /// ~/.config/video-studio/keys.toml, or the file that STUDIO_KEYS names.
     pub fn load() -> Self {
         let set = |n: &str| std::env::var_os(n).filter(|v| !v.is_empty()).map(PathBuf::from);
-        let file = set("STUDIO_KEYS").unwrap_or_else(|| set("XDG_CONFIG_HOME").or_else(|| set("HOME").map(|h| h.join(".config"))).unwrap_or_default().join("video-studio/keys.toml"));
+        let file = set("STUDIO_KEYS").unwrap_or_else(|| set("XDG_CONFIG_HOME").or_else(|| std::env::home_dir().map(|h| h.join(".config"))).unwrap_or_default().join("video-studio/keys.toml"));
         Self::at(file)
     }
 

@@ -1,0 +1,37 @@
+# Proves that the studio works on Windows: builds it there and makes a short film.
+# Only when somebody starts it: Actions, Windows, "Run workflow".
+name: Windows
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  film:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools (Rust, CMake, LLVM and Visual Studio are there)
+        run: |
+          choco install ffmpeg --no-progress -y
+          rustup toolchain install stable --target wasm32-unknown-unknown
+          cargo install --locked trunk
+      - name: A database of its own, so that the shared one is never touched
+        run: (Get-Content studio.toml) -replace '^ledger = "d1" ', 'ledger = "sqlite" ' | Set-Content studio.toml
+      - name: Web pages
+        run: .\run ui
+      - name: Voice, listener and music
+        run: .\run setup --no-writer
+      - name: Database and examples
+        run: .\run channels
+      - name: A film
+        run: .\run build example/wrong-answers/videos/octopus-quiz.vs --draft
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: film
+          path: |
+            output
+            data/logs

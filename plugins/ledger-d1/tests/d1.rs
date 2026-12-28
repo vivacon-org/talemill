@@ -22,6 +22,7 @@ promises! {
     a_topic_is_known_once_and_keeps_its_state
     the_same_deed_is_counted
     small_things_are_kept_by_name
+    the_choice_of_plug_ins_wins_by_name
     a_post_has_its_newest_numbers
     a_new_video_does_not_get_the_posts_of_an_old_one
     a_video_from_the_trash_gets_its_posts_back
@@ -74,6 +75,7 @@ fn the_real_cloudflare_keeps_them_too() {
         a_topic_is_known_once_and_keeps_its_state
         the_same_deed_is_counted
         small_things_are_kept_by_name
+        the_choice_of_plug_ins_wins_by_name
         a_post_has_its_newest_numbers
         a_new_video_does_not_get_the_posts_of_an_old_one
         a_video_from_the_trash_gets_its_posts_back
@@ -142,7 +144,7 @@ fn fill(l: &Sqlite) {
     }
     l.save_track("c", "v1", &studio_domain::subtitle::Track { language: "vi".into(), ..Default::default() }, 0).unwrap();
     l.add_topics(&[Topic { kind: "story".into(), topic: "Emu War".into(), ..Default::default() }]).unwrap();
-    l.keep("setting", "plugins.writer", "\"claude\"").unwrap();
+    l.keep("style", "my-red", "{}").unwrap();
     l.remember(&Deed { who: "Ann".into(), what: "changed".into(), ..Default::default() }).unwrap();
     let id = l.add_post(&Post { channel: "c".into(), slug: "v1".into(), platform: "youtube".into(), aspect: "tall".into(), posted_on: "2026-12-20".into(), ..Default::default() }).unwrap();
     l.count(id, &Numbers { day: "2026-12-21".into(), views: Some(5), kept: Some(61.5), ..Default::default() }).unwrap();
@@ -168,6 +170,33 @@ fn what_one_computer_writes_the_other_one_reads() {
     assert_eq!(all(&ann), all(&bob));
     // one who comes later gets everything
     assert_eq!(all(&computer(&c, Path::new(":memory:"), 0)), all(&ann));
+}
+
+#[test]
+fn another_computer_chooses_its_own_plug_ins() {
+    let (c, r) = (Cloudflare::new(), Room::new("choices"));
+    let here = Sqlite::open(&r.file()).unwrap();
+    fill(&here);
+    here.choose("plugins.writer", "\"claude\"").unwrap();
+    drop(here);
+    let place = Place { database: "d".into(), ..Default::default() };
+    assert!(!ledger_d1::is_copy(&place, &r.file()) && !ledger_d1::is_copy(&place, &r.0.join("none.db")));
+    let (ann, bob) = (computer(&c, &r.file(), 0), computer(&c, Path::new(":memory:"), 0));
+    bob.choose("plugins.writer", "\"gemini\"").unwrap();
+    assert_eq!((ann.choices().unwrap()[0].1.as_str(), bob.choices().unwrap()[0].1.as_str()), ("\"claude\"", "\"gemini\""));
+    assert_eq!(c.db.lock().unwrap().query_row("SELECT count(*) FROM choices", [], |r| r.get::<_, i64>(0)).unwrap(), 0);
+    assert!(ledger_d1::is_copy(&place, &r.file()));
+}
+
+#[test]
+fn it_says_how_much_is_there() {
+    let c = Cloudflare::new();
+    let d = || D1::at(c.url.clone(), Place { key: KEY.into(), ..Default::default() }).unwrap();
+    assert_eq!(d().holds().unwrap(), (0, 0), "without tables there is nothing");
+    fill(&computer(&c, Path::new(":memory:"), 0));
+    assert_eq!(d().holds().unwrap(), (2, 5));
+    c.gone.store(true, SeqCst);
+    assert!(d().holds().is_err(), "no answer does not mean that it is empty");
 }
 
 #[test]

@@ -104,8 +104,6 @@ pub mod records {
     pub const STYLES: &str = "style";
     /// Who made a real picture, and why it is free.
     pub const PICTURES: &str = "picture";
-    /// What was chosen on the page Plug-ins; it wins over studio.toml. Never a key.
-    pub const SETTINGS: &str = "setting";
     /// Since when a channel or a style is in the archive.
     pub const AWAY_CHANNELS: &str = "away-channels";
     pub const AWAY_STYLES: &str = "away-styles";

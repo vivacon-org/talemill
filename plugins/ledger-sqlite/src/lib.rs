@@ -2,7 +2,8 @@
 //! no password. library.rs has what people make, this file the jobs and the posts.
 //!
 //! The file can also be the copy of a database somewhere else ([`Truth`], plugins/ledger-d1). Then
-//! what the team shares is written there first and read here, and only the jobs stay on this computer.
+//! what the team shares is written there first and read here; only the jobs and the choice of plug-ins
+//! stay on this computer.
 //! So everything that is written for the team is a packet of statements without a dialogue between
 //! them, and what became of them is told by RETURNING.
 mod library;
@@ -18,10 +19,11 @@ use studio_domain::ledger::{Job, Kept, Mark, Numbers, Post, STOPPED, Snapshot, S
 use studio_domain::ports::Ledger;
 
 /// The tables, step by step. A file that was used once is never changed; a new one is added.
-pub const MIGRATIONS: [(&str, &str); 3] = [
+pub const MIGRATIONS: [(&str, &str); 4] = [
     ("0001_start.sql", include_str!("../../../migrations/0001_start.sql")),
     ("0002_library.sql", include_str!("../../../migrations/0002_library.sql")),
     ("0003_invented.sql", include_str!("../../../migrations/0003_invented.sql")),
+    ("0004_choices.sql", include_str!("../../../migrations/0004_choices.sql")),
 ];
 
 /// Which of them were done. The table is the one of Cloudflare's own tools, so they go on from here.

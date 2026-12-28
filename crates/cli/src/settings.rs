@@ -1,9 +1,8 @@
 //! studio.toml: which plug-in does which job, and how. What somebody chooses on the page Plug-ins
-//! is in the database, for everybody, and wins over the file.
+//! wins over the file. It is in the database too, but only on this computer: another one has other programs.
 use anyhow::{Context, Result};
 use serde::Deserialize;
 use std::path::Path;
-use studio_domain::library::records;
 use studio_domain::ports::Library;
 
 #[derive(Deserialize, Clone, Default)]
@@ -157,7 +156,7 @@ impl Config {
 
 impl Default for Plugins {
     fn default() -> Self {
-        Self { voice: "kokoro".into(), listener: "whisper".into(), writer: "ollama".into(), standin: "none".into(), translator: "same".into(), facts: "wikipedia".into(), pictures: "commons".into(), encoder: "ffmpeg".into(), ledger: "sqlite".into(), files: "folder".into(), painter: "sdcpp".into() }
+        Self { voice: "kokoro".into(), listener: "whisper".into(), writer: "ollama".into(), standin: "none".into(), translator: "same".into(), facts: "wikipedia".into(), pictures: "commons".into(), encoder: "ffmpeg".into(), ledger: "d1".into(), files: "folder".into(), painter: "sdcpp".into() }
     }
 }
 impl Default for Sdcpp {
@@ -217,16 +216,24 @@ impl Default for Server {
 }
 
 pub fn read(root: &Path) -> Result<Config> {
-    Ok(match std::fs::read_to_string(root.join("studio.toml")) {
+    Ok(here(match std::fs::read_to_string(root.join("studio.toml")) {
         Ok(t) => toml::from_str(&t).context("studio.toml")?,
         Err(_) => Config::default(),
-    })
+    }))
+}
+
+/// The file of the project is made on a Mac. A model for its chip is nothing for another computer.
+fn here(mut c: Config) -> Config {
+    if !cfg!(target_os = "macos") && writer_ollama::for_a_mac(&c.ollama.model) {
+        c.ollama.model = "studio-writer".into();
+    }
+    c
 }
 
 /// The file, and over it what was chosen on the page.
 pub fn chosen(root: &Path, db: &dyn Library) -> Result<Config> {
     let mut text = std::fs::read_to_string(root.join("studio.toml")).unwrap_or_default();
-    for (name, value) in db.records(records::SETTINGS)? {
+    for (name, value) in db.choices()? {
         let new = name.split_once('.').and_then(|(section, name)| changed(&text, section, name, &serde_json::from_str::<String>(&value).ok()?).ok());
         // a choice of another version of the studio must not keep this one closed
         match new.filter(|t| toml::from_str::<Config>(t).is_ok()) {
@@ -234,7 +241,7 @@ pub fn chosen(root: &Path, db: &dyn Library) -> Result<Config> {
             None => log::warn!("The choice '{name}' in the database is not known here"),
         }
     }
-    toml::from_str(&text).context("studio.toml")
+    Ok(here(toml::from_str(&text).context("studio.toml")?))
 }
 
 /// Changes a line of studio.toml: for what the studio must know before it can open the database.
@@ -247,7 +254,7 @@ pub fn write(root: &Path, section: &str, name: &str, value: &str) -> Result<()> 
 
 /// Remembers a choice of the page.
 pub fn note(db: &dyn Library, section: &str, name: &str, value: &str) -> Result<()> {
-    db.keep(records::SETTINGS, &format!("{section}.{name}"), &serde_json::to_string(value)?)
+    db.choose(&format!("{section}.{name}"), &serde_json::to_string(value)?)
 }
 
 /// studio.toml with one value changed; comments and order stay.

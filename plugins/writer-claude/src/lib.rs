@@ -4,6 +4,7 @@ use anyhow::{Context, Result, bail};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use serde_json::{Value, json};
+use std::env::consts::EXE_SUFFIX;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
@@ -31,8 +32,8 @@ impl Claude {
 
     fn program() -> Option<PathBuf> {
         let path = std::env::var_os("PATH").unwrap_or_default();
-        let home = std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/bin"));
-        std::env::split_paths(&path).chain(home).chain(["/opt/homebrew/bin".into(), "/usr/local/bin".into()]).map(|d| d.join("claude")).find(|f| f.is_file())
+        let home = std::env::home_dir().map(|h| h.join(".local/bin"));
+        std::env::split_paths(&path).chain(home).chain(["/opt/homebrew/bin".into(), "/usr/local/bin".into()]).map(|d| d.join(format!("claude{EXE_SUFFIX}"))).find(|f| f.is_file())
     }
 
     /// What is missing; empty = ready.

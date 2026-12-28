@@ -37,8 +37,15 @@ fn root() -> Result<PathBuf> {
     }
 }
 
+/// The studio as it is, also without a channel.
+fn open() -> Result<Studio> {
+    let root = root()?;
+    database::ready(&root)?;
+    plugins::studio(&root)
+}
+
 fn studio() -> Result<Studio> {
-    let s = plugins::studio(&root()?)?;
+    let s = open()?;
     channel::begin(&s)?;
     Ok(s)
 }
@@ -79,7 +86,7 @@ fn main() -> Result<()> {
         Cmd::Topics { channel } => channel::topics(&studio()?, channel.as_deref()),
         Cmd::Again { topic } => channel::again(&studio()?, topic),
         // without the examples: whoever brings channels wants those
-        Cmd::Import { folders } => channel::import(&plugins::studio(&root()?)?, &folders),
+        Cmd::Import { folders } => channel::import(&open()?, &folders),
         Cmd::Database { to } => database::database(&root()?, to.as_deref()),
         Cmd::Export { folder } => channel::export(&studio()?, &folder),
         Cmd::Move { video, to } => channel::give(&studio()?, &video, &to),

@@ -2,13 +2,16 @@
 
 Give it an idea, get a finished animated video for YouTube, TikTok and Reels.
 Everything can run on this computer and cost nothing: the writer, the voice, the
-drawing, the music, the captions, the thumbnails and the quality check.
+drawing, the music, the captions, the thumbnails and the quality check. It works on a Mac and on Windows.
 Written in Rust only, the web pages too.
 
 ```sh
 ./run.sh setup     # once: voice, models and music (about 8 GB)
 ./run.sh           # opens the studio in the browser: http://127.0.0.1:4100
 ```
+
+On Windows it is `.\run setup` and `.\run`: the same words after `.\run` as after `./run.sh` everywhere below.
+What has to be installed first is under [Set up](#set-up).
 
 ## From idea to video
 
@@ -81,23 +84,22 @@ again by itself. After a change, *Update the video* makes the files again.
 
 ## Working as a team
 
-Everything that somebody decides is in **one database** that all share: channels, topics and
-their spirit, the words of every video, subtitles, looks, choices, posts and numbers. One
-computer runs the studio, the others open it in the browser:
+Everybody runs the studio on their own computer. What somebody decides is in **one database** that all
+share, at Cloudflare (D1, free): channels, topics and their spirit, the words of every video, subtitles,
+looks, posts and numbers ([how it works](docs/DATABASE.md)).
 
-```sh
-STUDIO_PASSWORD='at least 8 letters' ./run.sh serve --listen 0.0.0.0:4100
-```
-
-Or every computer runs its own studio, and only the database is common, at Cloudflare (free, needs an
-account): `./run.sh database d1` ([how it works](docs/DATABASE.md#at-cloudflare-d1)).
-
+- **The first time** the studio asks for a **key** to the database. The owner of the Cloudflare account
+  makes one for every person; the studio shows the page for it. The key stays on your computer.
+- **The one with the videos starts first.** They go to the shared database then. Everybody who comes later
+  gets them.
+- **Yours alone** are the choices under *Settings*, *Plug-ins* (who writes, who paints), your keys, and
+  the list of jobs. So a Mac and a Windows computer can work side by side.
 - **Who did what** is under *Settings*, *History*. Type your name there once.
 - **Two people, one video:** nobody writes over the other. Who saves second is asked which
   version should stay.
 - **Topics that wait** is one list for all: add yours, take one, or take one off the list.
-- Films are not in the database. They are in `output/` on the computer that runs the studio, and
-  can move to another disk, later to S3 or R2 ([docs/FILES.md](docs/FILES.md)).
+- Films are not in the database. They are in `output/` on the computer that made them. Another one shows
+  the video and its words, and *Update the video* makes the film there too ([docs/FILES.md](docs/FILES.md)).
 
 New here? [example/](example/README.md) shows the whole way as text files, from a topic to the
 finished script. A studio with an empty database begins with them. More about the database and how
@@ -256,7 +258,7 @@ letters, too long to read. It cannot judge whether a joke works in Hindi.
 
 | Path | What |
 |---|---|
-| `data/studio.db` | the database: everything that somebody decided ([docs](docs/DATABASE.md)); not in git, **back this up**. With a database at Cloudflare, this computer's copy of it |
+| `data/studio.db` | this computer's copy of the shared database ([docs](docs/DATABASE.md)), and its own jobs and choices; not in git |
 | `data/backups/` | a copy of it for each of the last 14 days on which it was used |
 | `data/logs/` | what the studio did and when, one file a day, the last 14 days |
 | `example/` | one video of every channel as text, to understand the work and to begin with |
@@ -274,19 +276,45 @@ all measurements, and `package <video> --out <folder>` writes the text as files.
 ## Set up
 
 ```sh
+# Mac
 brew install rust rustup trunk ffmpeg cmake ollama
 /opt/homebrew/opt/rustup/bin/rustup toolchain install stable --target wasm32-unknown-unknown
 ./run.sh setup               # or: ./run.sh setup --no-writer   (1 GB, no AI writer)
+./run.sh
 ```
+
+**Windows** (10 or 11, 64 bit), in PowerShell. The first five lines are needed once for the computer; the third
+one is large, because Rust needs the C++ tools of Microsoft:
+
+```powershell
+winget install Git.Git Rustlang.Rustup Gyan.FFmpeg Kitware.CMake LLVM.LLVM
+winget install Ollama.Ollama        # only if a model on this computer should write
+winget install Microsoft.VisualStudio.2022.BuildTools --override "--wait --passive --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
+# now close this window and open a new one
+rustup toolchain install stable --target wasm32-unknown-unknown
+cargo install --locked trunk
+
+cd video-studio                     # the folder that "git clone" made
+.\run setup --no-writer             # 1 GB; without --no-writer about 8 GB, with a writer for Ollama
+.\run                               # the first time it builds the studio, that takes a while
+```
+
+Windows is new since December 2026. If something does not work there, the message and the newest file in `data\logs`
+say what it was.
+
+Without Ollama choose a writer under *Settings*, *Plug-ins*: Gemini with a free key, or Claude Code. Two things need
+a Mac: the painted styles, and `try`. The rest is the same.
 
 `setup.toml` lists every download with its checksum. Which plug-in does which
 job is in `studio.toml`.
 
-**From another computer or phone:** only with a password, and only in a network
+**From a phone, or a computer without a studio:** only with a password, and only in a network
 you trust, because the connection is not encrypted. On a server, put it behind
 HTTPS (Caddy, a tunnel or a VPN).
 
-The command is above, under *Working as a team*.
+```sh
+STUDIO_PASSWORD='at least 8 letters' ./run.sh serve --listen 0.0.0.0:4100
+```
 
 ## When something goes wrong
 
@@ -312,7 +340,7 @@ A video is `<channel>/<video>`, as in the address of its page, or a file with a 
 | `learn <file.txt> --channel <channel>` | why people watched a video to its end, and other stories like it (`--invented`, `--many 8`, `--keep`: put them on the list) |
 | `again <number>` | brings back the video of a topic whose words were kept |
 | `import <folders>`, `export <folder>` | the database from and to text files, as in [example/](example/README.md) |
-| `database [d1 or sqlite]` | where the database is; with a word it moves: to Cloudflare for several computers, or into a file on this one |
+| `database` | how much is in the shared database; `database d1` asks for a new key if the old one does not work |
 | `move <video> <channel>`, `retire <channel> --why "..."` | a video to another channel; a channel goes, its topics stay |
 | `stage <file.txt>` | your own text -> script, without AI |
 | `build <videos>` | the finished videos: a long one wide, all others tall (`--tall`, `--wide`: this format instead; `--draft`) |

@@ -85,7 +85,7 @@ pub fn serve(studio: Studio, options: Options) -> Result<()> {
             log::info!("job {}: \"{}\" was not finished the last time and goes on", j.id, j.title);
         }
         if server.options.open {
-            let show = if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
+            let show = if cfg!(target_os = "macos") { "open" } else if cfg!(windows) { "explorer" } else { "xdg-open" };
             drop(std::process::Command::new(show).arg(format!("http://{}", socket.local_addr()?)).spawn());
         }
         // open pages always have a question running, so do not wait for them

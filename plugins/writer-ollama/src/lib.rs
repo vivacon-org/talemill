@@ -16,10 +16,15 @@ const GOOD: &[(&str, &str, &str, f32)] = &[
     ("gemma4:12b-nvfp4", "Gemma 4 12B for Apple chips", "about a quarter faster, invents more", 7.7),
 ];
 
+/// Only the chip of a Mac can run it.
+pub fn for_a_mac(model: &str) -> bool {
+    model.ends_with("-nvfp4")
+}
+
 /// The models on this computer, read from the disk: Ollama need not run for it.
 pub fn installed() -> Vec<String> {
     let own = std::env::var_os("OLLAMA_MODELS").map(PathBuf::from);
-    on_disk(&own.unwrap_or_else(|| PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".ollama/models")))
+    on_disk(&own.unwrap_or_else(|| std::env::home_dir().unwrap_or_default().join(".ollama/models")))
 }
 
 fn on_disk(models: &Path) -> Vec<String> {
@@ -39,7 +44,7 @@ fn on_disk(models: &Path) -> Vec<String> {
 /// To choose from: the good ones, and whatever else is there.
 pub fn models() -> Vec<Choice> {
     let have = installed();
-    let good = GOOD.iter().map(|(id, title, about, gb)| {
+    let good = GOOD.iter().filter(|g| cfg!(target_os = "macos") || !for_a_mac(g.0)).map(|(id, title, about, gb)| {
         let about = if have.iter().any(|h| h == id) { about.to_string() } else { format!("{about}; {gb:.0} GB to download") };
         Choice { id: id.to_string(), title: title.to_string(), about, ..Default::default() }
     });
@@ -49,10 +54,10 @@ pub fn models() -> Vec<Choice> {
 
 /// (what is missing, what the button to get it says); both empty = ready.
 pub fn problem(model: &str) -> (String, String) {
-    let there = std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()).chain(["/opt/homebrew/bin".into(), "/usr/local/bin".into()]).any(|d| d.join("ollama").is_file());
+    let there = std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()).chain(["/opt/homebrew/bin".into(), "/usr/local/bin".into()]).any(|d| d.join(format!("ollama{}", std::env::consts::EXE_SUFFIX)).is_file());
     let id = model.strip_suffix(":latest").unwrap_or(model);
     if !there {
-        ("Ollama is not installed on this computer (brew install ollama).".into(), String::new())
+        ("Ollama is not installed on this computer. Get it at ollama.com.".into(), String::new())
     } else if installed().iter().any(|m| m == id) {
         Default::default()
     } else if id == "studio-writer" {
@@ -91,7 +96,7 @@ impl Ollama {
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .spawn()
-            .context("Ollama is not installed (brew install ollama)")?;
+            .context("Ollama is not installed: ollama.com")?;
         *self.server.lock().unwrap() = Some(child);
         for _ in 0..40 {
             std::thread::sleep(Duration::from_millis(250));

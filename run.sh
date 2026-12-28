@@ -6,10 +6,26 @@
 # ./run.sh try         opens a second studio at http://127.0.0.1:4177 to try something out: with your
 #                      videos, but nothing in it changes yours; .try/ can be thrown away
 # ./run.sh clean       throws away old builds; nothing has to be built again (the tests do it too)
-# ./run.sh database    says where the database is, and moves it (docs/DATABASE.md)
+# ./run.sh database    says how much is in the shared database; "database d1" asks for a new key (docs/DATABASE.md)
 # ./run.sh log         shows what the studio does, line by line (the files are in data/logs)
 # ./run.sh <command>   everything else; ./run.sh help lists it
+# On Windows type .\run instead of ./run.sh
 cd "$(dirname "$0")" || exit 1
+
+case "$(uname -s)" in
+  MINGW* | MSYS*)
+    windows=1
+    # their installers do not always tell where they are
+    PATH="$PATH:/c/Program Files/CMake/bin"
+    [ -n "$LIBCLANG_PATH" ] || [ ! -d "/c/Program Files/LLVM/bin" ] || export LIBCLANG_PATH='C:\Program Files\LLVM\bin' ;;
+esac
+
+# Before the first build: names everything that is not installed, not only the first of it.
+tools() {
+  missing=
+  for t in cargo trunk ffmpeg cmake; do command -v $t > /dev/null || missing="$missing $t"; done
+  [ -z "$missing" ] || { echo "Not installed yet:$missing. README.md, \"Set up\", says how to get it. Then open a new window."; exit 1; }
+}
 
 # for the pages: rustup knows WebAssembly; the rust of Homebrew does not
 wasm() {
@@ -26,6 +42,7 @@ old() {
 # Films, pictures, packs and the cache are cloned: they share their place on the disk with the real ones until one
 # of them changes, so this writes almost nothing. The database, the films and the settings are not in git.
 try() {
+  [ -z "$windows" ] || { echo "This needs a Mac or Linux: Windows cannot copy the films without taking their room again."; exit 1; }
   rm -rf .try && mkdir -p .try/data .try/crates/ui
   # new pages must not reach a studio that is open: its program is older than they are
   if old; then pages --dist "$PWD/.try/crates/ui/dist" || exit 1; else ln -s "$PWD/crates/ui/dist" .try/crates/ui/dist; fi
@@ -73,6 +90,7 @@ case "$1" in
     tidy && du -sh target crates/ui/target; exit ;;
   "") set -- serve --open ;;
 esac
+[ -x target/release/studio ] || tools
 if [ "$1" = serve ] && old; then pages || exit 1; fi
 [ -x target/release/studio ] || echo "Building the studio; the first time takes some minutes."
 cargo build -q --release -p studio && exec ./target/release/studio "$@"

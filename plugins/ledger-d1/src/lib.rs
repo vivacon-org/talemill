@@ -4,11 +4,11 @@
 //! A question to D1 takes about 0.2 seconds and a page has dozens, so every computer reads from a copy,
 //! its own data/studio.db. What somebody writes goes to D1 first. There, triggers note every row that
 //! changes in the table "changes"; one packet brings a computer all rows that it does not have yet.
-//! Without the internet people can go on reading. The jobs are never sent: they belong to the computer
-//! that does them.
+//! Without the internet people can go on reading. The jobs and the choice of plug-ins are never sent:
+//! they belong to one computer.
 use anyhow::{Context, Result, anyhow, bail, ensure};
 use ledger_sqlite::{DONE, MIGRATIONS, Rows, Say, Sqlite, Truth, rows};
-use rusqlite::Connection;
+use rusqlite::{Connection, OpenFlags};
 use serde_json::{Value, json};
 use std::path::Path;
 use std::sync::{Mutex, MutexGuard};
@@ -76,6 +76,12 @@ pub fn open(place: Place, file: &Path) -> Result<Sqlite> {
     Sqlite::copy_of(Box::new(D1::new(place)?), file)
 }
 
+/// Whether this file is a copy of this database already. It only looks.
+pub fn is_copy(place: &Place, file: &Path) -> bool {
+    let look = || Connection::open_with_flags(file, OpenFlags::SQLITE_OPEN_READ_ONLY)?.query_row("SELECT 1 FROM far WHERE id = ?1", [&place.database], |_| Ok(()));
+    look().is_ok()
+}
+
 impl D1 {
     pub fn new(place: Place) -> Result<Self> {
         let id = |t: &str| !t.is_empty() && t.chars().all(|c| c.is_ascii_hexdigit() || c == '-');
@@ -103,10 +109,15 @@ impl D1 {
         self.packet(&[Say::new("SELECT 1", json!([]))]).map(|_| ())
     }
 
-    /// How many videos are there, for somebody who wants to know whether it works.
-    pub fn videos(&self) -> Result<u64> {
-        let r = self.packet(&[Say::new("SELECT count(*) FROM videos WHERE removed_at IS NULL", json!([]))])?;
-        r[0][0][0].as_u64().context("this is another database")
+    /// How many channels and videos are there. Without tables there is nothing yet.
+    pub fn holds(&self) -> Result<(u64, u64)> {
+        match self.packet(&[Say::new("SELECT (SELECT count(*) FROM channels), (SELECT count(*) FROM videos WHERE removed_at IS NULL)", json!([]))]) {
+            Err(e) if e.to_string().contains("no such table") => Ok((0, 0)),
+            r => {
+                let r = &r?[0][0];
+                r[0].as_u64().zip(r[1].as_u64()).context("this is another database")
+            }
+        }
     }
 
     fn packet(&self, all: &[Say]) -> Result<Vec<Rows>> {

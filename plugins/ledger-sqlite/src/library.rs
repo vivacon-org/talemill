@@ -1,5 +1,5 @@
 //! What everybody shares, in the same file: channels, topics, videos, subtitles, small things, deeds.
-use crate::{Say, Sqlite};
+use crate::{Say, Sqlite, run};
 use anyhow::{Context, Error, Result, anyhow, ensure};
 use rusqlite::{OptionalExtension, Row};
 use serde_json::json;
@@ -234,6 +234,17 @@ impl Library for Sqlite {
 
     fn forget(&self, what: &str, id: &str) -> Result<()> {
         self.tell("DELETE FROM records WHERE what = ?1 AND id = ?2", json!([what, id])).map(|_| ())
+    }
+
+    fn choices(&self) -> Result<Vec<(String, String)>> {
+        let db = self.db();
+        let mut q = db.prepare("SELECT name, value FROM choices ORDER BY name")?;
+        Ok(q.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<rusqlite::Result<_>>()?)
+    }
+
+    fn choose(&self, name: &str, value: &str) -> Result<()> {
+        let new = Say::new("INSERT INTO choices (name, value) VALUES (?1, ?2) ON CONFLICT (name) DO UPDATE SET value = excluded.value, changed_at = unixepoch()", json!([name, value]));
+        run(&mut self.db(), &[new]).map(|_| ())
     }
 
     fn remember(&self, d: &Deed) -> Result<()> {

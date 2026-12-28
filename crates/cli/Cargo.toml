@@ -41,3 +41,5 @@ pictures-commons = { path = "../../plugins/pictures-commons" }
 painter-sdcpp = { path = "../../plugins/painter-sdcpp" }
 zip = { version = "9", default-features = false, features = ["deflate"] }
 serde.workspace = true
+# a key that is typed is not shown (Apache-2.0)
+rpassword = "8"
