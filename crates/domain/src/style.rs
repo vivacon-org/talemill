@@ -60,6 +60,8 @@ pub struct Style {
     // ---- the whole picture ----
     pub grain: f32,
     pub vignette: f32,
+    /// How near the camera comes to people, 0..1; only the drawn look of the 3D engine asks for it.
+    pub close: f32,
     /// Size of one picture point; 0 or 1 = off.
     pub pixel: u32,
     /// What the picture points are: "" (flat squares), "lamp" (a stadium screen),
@@ -144,6 +146,7 @@ impl Default for Style {
             shadow: 1.0,
             grain: 1.0,
             vignette: 1.0,
+            close: 1.0,
             pixel: 0,
             cell: String::new(),
             dots: 0.0,

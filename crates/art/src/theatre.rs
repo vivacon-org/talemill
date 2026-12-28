@@ -1125,7 +1125,7 @@ fn camera(st: &Stage, sc: &Scene, t: f32) -> Camera {
                     let alive = a.kind == "person" || ANIMALS.contains(&a.kind.as_str());
                     let q = place(st, a, t, alive);
                     let sunk = if a.kind == "person" && a.args.contains_key("bust") { if face { 350.0 } else { 195.0 } } else { 0.0 };
-                    let h = if alive { (if face { 545.0 } else { 330.0 } - sunk) * a.args.get("s").and_then(|s| s.parse::<f32>().ok()).unwrap_or(1.0) } else if q.1 == 0.0 { 130.0 } else { 0.0 };
+                    let h = if alive { (num("up").unwrap_or(if face { 545.0 } else { 330.0 }) - sunk) * a.args.get("s").and_then(|s| s.parse::<f32>().ok()).unwrap_or(1.0) } else if q.1 == 0.0 { 130.0 } else { 0.0 };
                     (q.0, q.1 - h)
                 });
                 x = lerp(x, to.0, p);

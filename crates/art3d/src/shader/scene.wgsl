@@ -15,6 +15,9 @@ struct View {
   fill: vec4f,      // light that comes from everywhere; w = how much light is thrown back
   moon: vec4f,      // place in the sky and size; w = how full
   grade: vec4f,     // colour of the lights in the film, w = saturation
+  rim: vec4f,       // only for the drawn look: light from behind on the left, w = how strong
+  wash: vec4f,      // light from behind on the right; w = the first body that is not the place
+  ink: vec4f,       // colour of the lines, w = how strong
 }
 struct Shape {
   m0: vec4f, m1: vec4f, m2: vec4f, // from the room to the shape

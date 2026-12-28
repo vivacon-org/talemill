@@ -1,9 +1,9 @@
 //! Both engines as one: every storyboard goes to the engine that its style asks for.
 use crate::build::{Build, Scene as Room, around, turn, v};
-use crate::gpu::{Gpu, Quality};
+use crate::gpu::{Gpu, Look, Quality};
 use crate::things::Things;
 use crate::toy::Person;
-use crate::{acting, beasts, camera, crowd, cuts, places};
+use crate::{acting, beasts, camera, crowd, cuts, dress, places};
 use anyhow::{Result, anyhow};
 use glam::Vec3;
 use std::path::Path;
@@ -49,7 +49,16 @@ impl Both {
     pub fn room(&self, style: &Style, sc: &Scene, aspect: Aspect, t: f32, thumb: bool) -> (Room, Boxes) {
         let st = Stage::new(aspect);
         let mut b3 = Build::new();
-        places::build(&mut b3, &sc.bg, &sc.args, st.tall(), t, acting::width(&st, sc));
+        let (l, r) = acting::width(&st, sc);
+        // the camera of the drawn look is nearer: furniture in front goes further aside
+        let more = if drawn(style) { 1.6 } else { 0.0 };
+        places::build(&mut b3, &sc.bg, &sc.args, st.tall(), t, if l < 0.0 && r < 0.0 { (l, r) } else { (l + more, r + more) });
+        if drawn(style) {
+            b3.scene.look = Look::Drawn;
+            dress::dress(&mut b3, &sc.bg, &sc.args, st.tall(), t, style);
+        }
+        b3.next();
+        let first = b3.bodies();
         let mut shot = acting::camera(&st, sc, t);
         if thumb {
             // a little closer, like the flat engine
@@ -68,6 +77,9 @@ impl Both {
                 boxes.push((format!("actor/{}", p.track.id), r));
             }
         }
+        if drawn(style) {
+            dress::finish(&mut b3, first);
+        }
         (b3.scene, boxes)
     }
 
@@ -83,7 +95,8 @@ impl Both {
         let held = |k: &str| Some(s.s(k, "")).filter(|v| !matches!(*v, "" | "0" | "none" | "off")).map(str::to_string);
         match kind {
             "person" => {
-                let hands = Person::new(s).draw(b);
+                let who = Person::new(s);
+                let hands = if drawn(style) { who.draw_slim(b) } else { who.draw(b) };
                 if let Some(k) = held("hold") {
                     self.things.hold(b, &self.flat, style, hands.right, &k, s.f("holds", 0.5), s.f("holdrot", 0.0));
                 }
@@ -110,6 +123,15 @@ impl Both {
         }
     }
 
+    /// A storyboard of this scene only, with its people near enough. Both engines draw the same one, so speech bubbles stay at their heads.
+    fn near(&self, b: &Storyboard, i: usize, aspect: Aspect) -> Storyboard {
+        let (st, sc) = (Stage::new(aspect), &b.scenes[i]);
+        let sc = if drawn(&b.style) { acting::framed(&st, sc, &|k| self.size(k), b.style.close) } else { acting::nearer(&st, sc) };
+        // the flat engine has people of its own for "anime", with other heads and another camera
+        let style = Style { figure: "chibi".into(), ..b.style.clone() };
+        Storyboard { style, scenes: vec![sc], ..Default::default() }
+    }
+
     /// One scene without captions, and what lies where. Without "paint" only the second is right, but it costs almost nothing.
     fn scene(&self, b: &Storyboard, i: usize, aspect: Aspect, t: f32, scale: f32, paint: bool) -> Result<(Vec<u8>, Boxes)> {
         let (w, h) = pixels(aspect, scale);
@@ -118,7 +140,7 @@ impl Both {
             let boxes = self.flat.over(b, aspect, t, scale, &mut px, Over::Scene(i))?;
             return Ok((px, boxes));
         }
-        let one = near(b, i, aspect);
+        let one = self.near(b, i, aspect);
         let (room, mut boxes) = self.room(&b.style, &one.scenes[0], aspect, t, false);
         if paint {
             px = self.gpu()?.draw(&room, w as u32, h as u32, self.quality.unwrap_or(Quality::at(scale)))?.rgba;
@@ -145,10 +167,6 @@ impl Both {
     }
 }
 
-/// A storyboard of this scene only, with its people near enough. Both engines draw the same one, so speech bubbles stay at their heads.
-fn near(b: &Storyboard, i: usize, aspect: Aspect) -> Storyboard {
-    Storyboard { style: b.style.clone(), scenes: vec![acting::nearer(&Stage::new(aspect), &b.scenes[i])], ..Default::default() }
-}
 /// Places that explain something are drawings; they stay flat.
 fn flat_place(bg: &str) -> bool {
     sky::is_drawing(bg) || matches!(bg, "photo" | "chat")
@@ -157,6 +175,10 @@ fn pixels(aspect: Aspect, scale: f32) -> (usize, usize) {
     let (w, h) = aspect.size();
     // even sizes, as video needs
     ((w as f32 * scale) as usize & !1, (h as f32 * scale) as usize & !1)
+}
+/// The drawn look: slim people, flat light, lines. Without it everybody is a toy.
+fn drawn(s: &Style) -> bool {
+    s.figure == "anime"
 }
 fn is_3d(s: &Style) -> bool {
     s.engine == "3d"
@@ -219,7 +241,7 @@ impl Artist for Both {
             return self.flat.thumbnail(b, aspect, scale);
         }
         let (w, h) = pixels(aspect, scale);
-        let one = near(b, i, aspect);
+        let one = self.near(b, i, aspect);
         let (room, boxes) = self.room(&b.style, &one.scenes[0], aspect, t, true);
         let mut px = self.gpu()?.draw(&room, w as u32, h as u32, self.quality.unwrap_or(Quality::FULL))?.rgba;
         self.flat.over(&one, aspect, t, scale, &mut px, Over::Cards { scene: 0, thumb: true })?;

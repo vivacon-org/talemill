@@ -4,7 +4,7 @@ use crate::relief::Relief;
 use anyhow::{Context, Result, anyhow};
 use bytemuck::{Pod, Zeroable};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Condvar, Mutex};
+use std::sync::{Arc, Condvar, Mutex, OnceLock};
 use wgpu::*;
 
 pub const NO_CHIP: &str = "This style needs a graphics chip; choose another style.";
@@ -26,6 +26,18 @@ pub struct View {
     pub fill: [f32; 4],
     pub moon: [f32; 4],
     pub grade: [f32; 4],
+    pub rim: [f32; 4],
+    pub wash: [f32; 4],
+    pub ink: [f32; 4],
+}
+/// Two ways to light the same shapes.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Look {
+    /// Soft plastic under real lamps.
+    #[default]
+    Toy,
+    /// Flat light with one hard edge, light from behind, lines of ink.
+    Drawn,
 }
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Pod, Zeroable)]
@@ -102,6 +114,8 @@ pub struct Gpu {
     device: Device,
     queue: Queue,
     pipes: Pipes,
+    /// Made when the first picture of the drawn look is wanted.
+    drawn: OnceLock<std::result::Result<Drawn, String>>,
     soft: Sampler,
     tiled: Sampler,
     dust: TextureView,
@@ -132,6 +146,13 @@ struct Pipes {
     larger: ComputePipeline,
     develop: ComputePipeline,
 }
+/// The programs that are different in the drawn look.
+struct Drawn {
+    picture: ComputePipeline,
+    edges: ComputePipeline,
+    ink: ComputePipeline,
+    print: ComputePipeline,
+}
 #[derive(Default)]
 struct Shelf {
     keys: Vec<(u64, u64)>,
@@ -145,6 +166,7 @@ struct Pool {
 /// Everything one picture needs while it is drawn.
 struct Slot {
     size: (u32, u32),
+    look: Look,
     view: Buffer,
     shapes: Buffer,
     stuffs: Buffer,
@@ -234,12 +256,12 @@ impl Gpu {
         };
         let prints = shelf("prints", PRINT, TextureFormat::Rgba8Unorm, 5);
         let heights = shelf("heights", HEIGHT, TextureFormat::Rg16Float, 1);
-        Ok(Self { device, queue, pipes, soft, tiled, dust, prints, heights, room_format, slots: Mutex::default(), free: Condvar::new(), shelf: Mutex::default(), ill, name: info.name })
+        Ok(Self { device, queue, pipes, drawn: OnceLock::new(), soft, tiled, dust, prints, heights, room_format, slots: Mutex::default(), free: Condvar::new(), shelf: Mutex::default(), ill, name: info.name })
     }
 
     /// Draws a scene. The answer depends only on the scene.
     pub fn draw(&self, scene: &Scene, width: u32, height: u32, q: Quality) -> Result<Picture> {
-        let slot = self.take(width, height);
+        let slot = self.take(width, height, scene.look)?;
         let done = self.draw_in(&slot, scene, q);
         self.give(slot);
         if self.ill.swap(false, Ordering::Relaxed) {
@@ -251,7 +273,7 @@ impl Gpu {
     /// How long every pass takes, in milliseconds: for docs/3D.md and for whoever makes it faster.
     pub fn cost(&self, scene: &Scene, width: u32, height: u32, q: Quality) -> Result<Vec<(String, f64)>> {
         self.draw(scene, width, height, q)?;
-        let slot = self.take(width, height);
+        let slot = self.take(width, height, scene.look)?;
         let mut all: Vec<(String, f64)> = vec![];
         for p in &slot.work {
             let mut ms = f64::MAX;
@@ -280,11 +302,23 @@ impl Gpu {
         self.queue.write_buffer(&s.groups, 0, bytemuck::cast_slice(&[0u32, 1, 1, 0]));
     }
 
-    fn take(&self, width: u32, height: u32) -> Slot {
+    fn drawn(&self) -> Result<&Drawn> {
+        let made = self.drawn.get_or_init(|| {
+            let wrong = self.device.push_error_scope(ErrorFilter::Validation);
+            let d = Drawn::new(&self.device);
+            pollster::block_on(wrong.pop()).map_or(Ok(d), |e| Err(e.to_string()))
+        });
+        made.as_ref().map_err(|e| anyhow!("{e}").context(NO_CHIP))
+    }
+
+    fn take(&self, width: u32, height: u32, look: Look) -> Result<Slot> {
+        if look == Look::Drawn {
+            self.drawn()?;
+        }
         let mut pool = self.slots.lock().unwrap_or_else(|e| e.into_inner());
         loop {
-            if let Some(i) = pool.idle.iter().position(|s| s.size == (width, height)) {
-                return pool.idle.swap_remove(i);
+            if let Some(i) = pool.idle.iter().position(|s| s.size == (width, height) && s.look == look) {
+                return Ok(pool.idle.swap_remove(i));
             }
             if pool.made < SLOTS {
                 pool.made += 1;
@@ -297,7 +331,7 @@ impl Gpu {
             pool = self.free.wait(pool).unwrap_or_else(|e| e.into_inner());
         }
         drop(pool);
-        Slot::new(self, width, height)
+        Ok(Slot::new(self, width, height, look))
     }
     fn give(&self, s: Slot) {
         self.slots.lock().unwrap_or_else(|e| e.into_inner()).idle.push(s);
@@ -406,7 +440,7 @@ impl Pipes {
         let fill = module("fill", source(&[scene, map, &fill]));
         let bounce = module("bounce", source(&[scene, map, stuff, light, include_str!("shader/bounce.wgsl")]));
         let half = module("half", include_str!("shader/half.wgsl").to_string());
-        let picture = module("picture", source(&[scene, map, stuff, light, include_str!("shader/picture.wgsl")]));
+        let picture = module("picture", source(&[scene, map, stuff, light, include_str!("shader/clay.wgsl"), include_str!("shader/picture.wgsl")]));
         let lens = module("lens", include_str!("shader/lens.wgsl").to_string());
         let pipe = |module: &ShaderModule, name: &str| d.create_compute_pipeline(&ComputePipelineDescriptor { label: Some(name), layout: None, module, entry_point: Some(name), compilation_options: Default::default(), cache: None });
         Self {
@@ -428,8 +462,18 @@ impl Pipes {
     }
 }
 
+impl Drawn {
+    fn new(d: &Device) -> Self {
+        let module = |label: &str, text: String| d.create_shader_module(ShaderModuleDescriptor { label: Some(label), source: ShaderSource::Wgsl(text.into()) });
+        let picture = module("drawn", source(&[include_str!("shader/scene.wgsl"), include_str!("shader/map.wgsl"), include_str!("shader/stuff.wgsl"), include_str!("shader/light.wgsl"), include_str!("shader/drawn.wgsl"), include_str!("shader/picture.wgsl")]));
+        let lens = module("print", source(&[include_str!("shader/lens.wgsl"), include_str!("shader/print.wgsl")]));
+        let pipe = |module: &ShaderModule, name: &str| d.create_compute_pipeline(&ComputePipelineDescriptor { label: Some(name), layout: None, module, entry_point: Some(name), compilation_options: Default::default(), cache: None });
+        Self { picture: pipe(&picture, "picture"), edges: pipe(&picture, "edges"), ink: pipe(&picture, "ink"), print: pipe(&lens, "print") }
+    }
+}
+
 impl Slot {
-    fn new(g: &Gpu, w: u32, h: u32) -> Self {
+    fn new(g: &Gpu, w: u32, h: u32, look: Look) -> Self {
         let d = &g.device;
         let buffer = |label, size: u64, usage| d.create_buffer(&BufferDescriptor { label: Some(label), size, usage, mapped_at_creation: false });
         let list = |label, n: usize, one: usize| buffer(label, (n * one) as u64, BufferUsages::STORAGE | BufferUsages::COPY_DST);
@@ -488,6 +532,8 @@ impl Slot {
         let mut work = vec![];
         let mut add = |name, pipe: &ComputePipeline, groups: Vec<BindGroup>, size: [u32; 3]| work.push(Pass { name, pipe: pipe.clone(), groups, size, counted: None });
         let p = &g.pipes;
+        let own = (look == Look::Drawn).then(|| g.drawn().ok()).flatten();
+        let (picture, edges, develop) = own.map_or((&p.picture, &p.edges, &p.develop), |d| (&d.picture, &d.edges, &d.print));
         add("sort", &p.sort, vec![group(&p.sort, 0, &some)], [by(CELLS[0] as u32, 4), by(CELLS[1] as u32, 4), by(CELLS[2] as u32, 4)]);
         add("fill", &p.fill, vec![group(&p.fill, 0, &some), group(&p.fill, 1, &[(0, tv(&room))])], ROOM.map(|n| by(n, 4)));
         let glow0 = level(&glow, 0);
@@ -500,8 +546,14 @@ impl Slot {
         add("ahead", &p.ahead, vec![group(&p.ahead, 0, &[all[0].clone(), all[7].clone()]), group(&p.ahead, 1, &[(0, tv(&room)), (14, tv(&ahead))])], [by(w, 64), by(h, 64), 1]);
         add("trace", &p.trace, vec![group(&p.trace, 0, &some), group(&p.trace, 1, &[(0, tv(&room)), (2, tv(&hits)), (15, tv(&ahead))])], screen);
         add("veil", &p.veil, vec![group(&p.veil, 0, &[all[0].clone(), all[3].clone(), all[7].clone(), all[8].clone(), all[9].clone()]), group(&p.veil, 1, &[(0, tv(&room)), (1, tv(&glow_all)), (3, tv(&hits)), (4, tv(&veil_a)), (5, tv(&veil_b)), (6, tv(&veil_c))])], [by(hw, 8), by(hh, 8), 1]);
-        add("picture", &p.picture, vec![group(&p.picture, 0, &all), group(&p.picture, 1, &[&known[..], &[(11, list.as_entire_binding()), (12, groups.as_entire_binding())]].concat())], screen);
-        add("edges", &p.edges, vec![group(&p.edges, 0, &all), group(&p.edges, 1, &[&known[..], &[(13, list.as_entire_binding())]].concat())], screen);
+        add("picture", picture, vec![group(picture, 0, &all), group(picture, 1, &[&known[..], &[(11, list.as_entire_binding()), (12, groups.as_entire_binding())]].concat())], screen);
+        add("edges", edges, vec![group(edges, 0, &all), group(edges, 1, &[&known[..], &[(13, list.as_entire_binding())]].concat())], screen);
+        let lined = own.map(|d| {
+            let lined = flat("lined", w, h);
+            add("ink", &d.ink, vec![group(&d.ink, 0, &[all[0].clone()]), group(&d.ink, 1, &[(3, tv(&hits)), (10, tv(&lined)), (16, tv(&first))])], screen);
+            lined
+        });
+        let first = lined.unwrap_or(first);
         let soft = || BindingResource::Sampler(&g.soft);
         let reach = flat("reach", w.div_ceil(32), h.div_ceil(32));
         add("reach", &p.reach, vec![group(&p.reach, 0, &[(0, lens[0].as_entire_binding()), (1, tv(&first)), (3, tv(&reach))])], [by(w, 128), by(h, 128), 1]);
@@ -516,11 +568,11 @@ impl Slot {
             let from = if i == SHINES - 2 { &down[SHINES - 1] } else { &up[i + 1] };
             add("larger", &p.larger, vec![group(&p.larger, 0, &[(1, tv(from)), (2, soft()), (3, tv(&up[i])), (4, tv(&down[i]))])], [by((w >> (i + 1)).max(1), 8), by((h >> (i + 1)).max(1), 8), 1]);
         }
-        add("develop", &p.develop, vec![group(&p.develop, 0, &[(0, lens[0].as_entire_binding()), (1, tv(&second)), (2, soft()), (4, tv(&up[0])), (5, film.as_entire_binding())])], screen);
+        add("develop", develop, vec![group(develop, 0, &[(0, lens[0].as_entire_binding()), (1, tv(&second)), (2, soft()), (4, tv(&up[0])), (5, film.as_entire_binding())])], screen);
         for p in work.iter_mut().filter(|p| p.name == "edges") {
             p.counted = Some(groups.clone());
         }
-        Self { size: (w, h), view, shapes, stuffs, lights, lens, list, groups, film, read, work }
+        Self { size: (w, h), look, view, shapes, stuffs, lights, lens, list, groups, film, read, work }
     }
 }
 

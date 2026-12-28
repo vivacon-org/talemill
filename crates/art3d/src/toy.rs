@@ -613,7 +613,7 @@ fn ermine() -> Stuff {
     cloth(0xf6f0e4).like(SPOTS, 0x241c20, 3.0, 1.0, 0.5).fuzzy(1.4)
 }
 /// Numbers made of strokes, painted on a shirt.
-fn digits(b: &mut Build, text: &str, at: Vec3, high: f32, s: Stuff) {
+pub(crate) fn digits(b: &mut Build, text: &str, at: Vec3, high: f32, s: Stuff) {
     // top, upper left, upper right, middle, lower left, lower right, bottom
     const LINES: [u8; 10] = [0b1110111, 0b0010010, 0b1011101, 0b1011011, 0b0111010, 0b1101011, 0b1101111, 0b1010010, 0b1111111, 0b1111011];
     let all: Vec<u32> = text.chars().filter_map(|c| c.to_digit(10)).take(3).collect();

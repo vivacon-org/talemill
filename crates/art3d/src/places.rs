@@ -125,7 +125,7 @@ pub fn build(b: &mut Build, bg: &str, args: &Args, tall: bool, now: f32, people:
     }
     for w in ["snow", "rain", "dust"] {
         if args.contains_key(w) && bg != "room" {
-            weather(b, w, now, r.pick(6.0, 11.0), r.pick(14.0, 10.0));
+            b.bare(|b| weather(b, w, now, r.pick(6.0, 11.0), r.pick(14.0, 10.0)));
         }
     }
 }

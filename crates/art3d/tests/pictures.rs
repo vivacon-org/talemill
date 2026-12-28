@@ -34,6 +34,10 @@ fn both() -> Option<&'static Both> {
 fn style(engine: &str) -> Style {
     Style { engine: engine.into(), ..Default::default() }
 }
+/// The toys and the drawn people.
+fn looks() -> [Style; 2] {
+    [style("3d"), toml::from_str(&std::fs::read_to_string(root().join("packs/styles/anime3d.toml")).unwrap()).unwrap()]
+}
 /// A storyboard from the body of a script; every word takes the same time.
 fn board(body: &str, style: &Style) -> Storyboard {
     let mut s = script::parse(&format!("title: Test\n---\n{body}")).unwrap();
@@ -56,9 +60,9 @@ const STORY: &str = "== room style=living cut=cut\n@ general#a l; king#b r\nThis
 #[test]
 fn the_same_moment_is_the_same_picture_in_any_order_and_from_any_thread() {
     let Some(both) = both() else { return };
-    let b = board(&STORY.replace("> walk#c person c in=walk\n", ""), &style("3d"));
-    let times: Vec<f32> = (0..24).map(|i| i as f32 * b.duration / 24.0).collect();
-    for aspect in [Aspect::Tall, Aspect::Wide] {
+    for (look, aspect) in looks().iter().flat_map(|l| [(l, Aspect::Tall), (l, Aspect::Wide)]) {
+        let b = board(&STORY.replace("> walk#c person c in=walk\n", ""), look);
+        let times: Vec<f32> = (0..24).map(|i| i as f32 * b.duration / 24.0).collect();
         let one: Vec<Frame> = times.iter().map(|t| both.frame(&b, aspect, *t, 0.25).unwrap()).collect();
         // backwards, many at once, mixed with another size, and by a new engine
         let other = engine();
@@ -90,8 +94,8 @@ fn other_styles_are_drawn_by_the_flat_engine_bit_by_bit() {
 fn everything_a_script_can_name_is_drawn() {
     let Some(both) = both() else { return };
     let (kinds, places) = both.vocabulary();
-    let look = style("3d");
-    for bg in places {
+    let look = &looks()[0];
+    for (bg, look) in places.iter().flat_map(|p| looks().map(|l| (p, l))) {
         let b = board(&format!("== {bg} cut=cut\n@ leo#a l\nThis is it.\n"), &look);
         for aspect in [Aspect::Tall, Aspect::Wide] {
             let f = both.frame(&b, aspect, 0.8, 0.1).unwrap();
@@ -101,9 +105,9 @@ fn everything_a_script_can_name_is_drawn() {
     }
     // some effects are short, some are small
     let moments = [0.25, 0.8];
-    let empty = moments.map(|t| both.frame(&board("== paper cut=cut\nThis is it.\n", &look), Aspect::Wide, t, 0.2).unwrap());
+    let empty = moments.map(|t| both.frame(&board("== paper cut=cut\nThis is it.\n", look), Aspect::Wide, t, 0.2).unwrap());
     let missing: Vec<String> = kinds.into_par_iter().filter(|kind| {
-        let b = board(&format!("== paper cut=cut\n@ {kind}#a c text=\"Hello\" side=both\nThis is it.\n"), &look);
+        let b = board(&format!("== paper cut=cut\n@ {kind}#a c text=\"Hello\" side=both\nThis is it.\n"), look);
         !moments.iter().zip(&empty).any(|(t, e)| {
             let f = both.frame(&b, Aspect::Wide, *t, 0.2).unwrap();
             f.rgba.iter().zip(&e.rgba).filter(|(x, y)| x.abs_diff(**y) > 20).count() > 20
@@ -115,18 +119,34 @@ fn everything_a_script_can_name_is_drawn() {
 #[test]
 fn a_general_a_king_and_a_doctor_are_three_people() {
     let Some(both) = both() else { return };
-    let look = style("3d");
-    let all: Vec<Frame> = ["general", "king", "doctor"].iter().map(|k| both.frame(&board(&format!("== paper cut=cut\n@ {k}#a c\nThis is it.\n"), &look), Aspect::Tall, 0.8, 0.2).unwrap()).collect();
-    for (i, j) in [(0, 1), (0, 2), (1, 2)] {
-        assert!(apart(&all[i], &all[j]) > 4.0, "{i} {j}: {}", apart(&all[i], &all[j]));
+    for look in looks() {
+        let all: Vec<Frame> = ["general", "king", "doctor"].iter().map(|k| both.frame(&board(&format!("== paper cut=cut\n@ {k}#a c\nThis is it.\n"), &look), Aspect::Tall, 0.8, 0.2).unwrap()).collect();
+        for (i, j) in [(0, 1), (0, 2), (1, 2)] {
+            assert!(apart(&all[i], &all[j]) > 4.0, "{i} {j}: {}", apart(&all[i], &all[j]));
+        }
     }
+}
+
+#[test]
+fn the_drawn_people_wear_and_feel_everything() {
+    let Some(both) = both() else { return };
+    let [toys, look] = looks();
+    let one = |args: &str, look: &Style| both.frame(&board(&format!("== paper cut=cut\n@ person#a c {args}\nThis is it.\n"), look), Aspect::Tall, 0.8, 0.12).unwrap();
+    let plain = one("", &look);
+    assert!(apart(&plain, &one("", &toys)) > 10.0, "this is the old look");
+    use studio_domain::catalog::*;
+    let kinds = [("wear", WEAR), ("hat", HATS), ("beard", BEARDS), ("style", HAIRCUTS), ("face", FACES), ("pose", POSES)];
+    let same: Vec<String> = kinds.iter().flat_map(|(k, all)| all.iter().map(move |n| format!("{k}={}", n.0))).collect::<Vec<_>>().into_par_iter()
+        .filter(|a| one(a, &look).rgba == plain.rgba).collect();
+    // what a person has anyway changes nothing
+    assert!(same.len() <= kinds.len(), "no difference: {same:?}");
 }
 
 #[test]
 fn the_plan_can_be_measured_without_drawing() {
     let Some(both) = both() else { return };
-    let b = board(STORY.replace("> walk#c person c in=walk\n", "").as_str(), &style("3d"));
-    for aspect in [Aspect::Tall, Aspect::Wide] {
+    for (look, aspect) in looks().iter().flat_map(|l| [(l, Aspect::Tall), (l, Aspect::Wide)]) {
+        let b = board(STORY.replace("> walk#c person c in=walk\n", "").as_str(), look);
         let (w, h) = aspect.size();
         for i in 0..20 {
             let t = i as f32 * b.duration / 20.0;

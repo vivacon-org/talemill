@@ -94,7 +94,29 @@ pub fn print() -> Stuff {
     s
 }
 
+/// For the drawn look: one clear colour, light and shadow come from the shader.
+pub fn drawn(c: u32) -> Stuff {
+    plain(c, 0.85, 0.0, 0.0)
+}
+/// The same, but no lamp changes it: eyes and what else is drawn on a face.
+pub fn inked(c: u32) -> Stuff {
+    let mut s = drawn(c);
+    s.q[3] = 2.0;
+    s
+}
+/// Hair with a ring of light.
+pub fn strand(c: u32) -> Stuff {
+    plain(c, 0.6, 3.0, 0.0)
+}
+
 impl Stuff {
+    /// Without the fine patterns of cloth, skin and fur, which a drawing does not have.
+    pub fn smooth(mut self) -> Self {
+        if [SKIN, WEAVE, KNIT, FUR].contains(&(self.q[0] as u32)) {
+            (self.q[0], self.q[1]) = (0.0, 0.0);
+        }
+        self
+    }
     /// With a pattern: second colour, how fine, how strong, how bumpy.
     pub fn like(mut self, pattern: u32, other: u32, fine: f32, strong: f32, bumps: f32) -> Self {
         let [r, g, b] = parts(other);

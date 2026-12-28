@@ -1,6 +1,6 @@
 //! Puts round shapes together. Every body, thing and room is made with this.
 //! Lengths: 1 here is 100 points of the 2D stage; y goes up, z comes towards the camera.
-use crate::gpu::{Light, Shape, Stuff, View};
+use crate::gpu::{Light, Look, Shape, Stuff, View};
 use crate::relief::Relief;
 use glam::{Affine3A, EulerRot, Quat, Vec3, Vec3A};
 use std::sync::Arc;
@@ -23,6 +23,9 @@ pub const HILL: u32 = 13;
 const CUT: u32 = 1;
 const PAINT: u32 = 3;
 
+/// Bodies with this bit get no lines in the drawn look; the same number is in shader/drawn.wgsl.
+const BARE: u32 = 0x8000;
+
 pub fn v(x: f32, y: f32, z: f32) -> Vec3 {
     Vec3::new(x, y, z)
 }
@@ -39,6 +42,7 @@ pub struct Scene {
     pub stuffs: Vec<Stuff>,
     pub lights: Vec<Light>,
     pub reliefs: Vec<Arc<Relief>>,
+    pub look: Look,
 }
 
 pub struct Build {
@@ -98,6 +102,18 @@ impl Build {
         self.next();
         f(self);
         self.next();
+    }
+    /// Small loose things such as snow: lines of ink would make black dots of them.
+    pub fn bare(&mut self, f: impl FnOnce(&mut Self)) {
+        self.next();
+        self.body |= BARE;
+        f(self);
+        self.next();
+        self.body &= !BARE;
+    }
+    /// The number of the next body, to tell the place from those who stand in it.
+    pub fn bodies(&self) -> u32 {
+        self.body & !BARE
     }
     /// From here on a new body.
     pub fn next(&mut self) {

@@ -102,7 +102,7 @@ to copy it: [docs/DATABASE.md](docs/DATABASE.md).
 
 ## Styles
 
-31 of them. In two of them every picture is **painted by a picture model on this computer**, free and
+32 of them. In two of them every picture is **painted by a picture model on this computer**, free and
 without a network ([docs/PAINTED.md](docs/PAINTED.md)):
 
 - **Anime film:** pictures that fill the screen, close-ups, whip pans, speed lines, eyes that blink
@@ -114,7 +114,7 @@ needs a Mac with an Apple chip, and time: about a minute for every picture. So o
 video and do something else. The painter makes mistakes, a hand too many for example: under
 *Pictures* every one has its words and a button **Draw again**.
 
-Three are a world of their own, not paper:
+Four are a world of their own, not paper:
 
 - **Anime:** tall people with large shining eyes, light and shadow on faces and clothes, painted
   skies and places
@@ -123,6 +123,9 @@ Three are a world of their own, not paper:
 - **3D cartoon:** round soft people in rooms with real light, shadow and reflections, like a
   short animated film. It needs a graphics chip; on a computer without one it is not offered.
   Drawing takes longer: about two minutes for a one-minute video on an Apple M5
+- **3D anime:** the same rooms with slim people, large eyes, hard shadows, coloured light from
+  behind and ink lines; faces fill the picture in a close-up. It needs a graphics chip too, and
+  about half as much time again. *Make my own* changes the camera, the light, the lines and the colours ([docs/3D.md](docs/3D.md))
 - **Paper and pen:** paper stickers (the first one), marker doodle, drawing hand, maths
   notebook, layered paper, water colour, comic book, old engraving, concert poster, blueprint
 - **Built from something:** toy bricks, knitted wool, Roman mosaic, church window, stadium

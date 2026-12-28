@@ -1,4 +1,4 @@
-//! How fast is it? Draws a real video the way the studio does it: speed video.vs [pictures] [tall|wide] [scales, 1,0.5]
+//! How fast is it? Draws a real video the way the studio does it: [STYLE=anime3d] speed video.vs [pictures] [tall|wide] [scales, 1,0.5]
 use anyhow::Result;
 use rayon::prelude::*;
 use std::time::Instant;
@@ -16,8 +16,9 @@ fn main() -> Result<()> {
     for (k, v) in script::parse_cast(&std::fs::read_to_string(root.join("packs/core/cast.txt"))?) {
         s.cast.entry(k).or_insert(v);
     }
-    let mut style: studio_domain::style::Style = toml::from_str(&std::fs::read_to_string(root.join("packs/styles/toy3d.toml"))?)?;
-    style.id = "toy3d".into();
+    let id = std::env::var("STYLE").unwrap_or("toy3d".into());
+    let mut style: studio_domain::style::Style = toml::from_str(&std::fs::read_to_string(root.join(format!("packs/styles/{id}.toml")))?)?;
+    style.id = id;
     let lines: Vec<LineTiming> = s.scenes.iter().flat_map(|x| &x.lines).map(|l| {
         let n = l.words.len();
         LineTiming { duration: n as f32 * 0.34 + 0.2, words: (0..n).map(|i| (i as f32 * 0.34, i as f32 * 0.34 + 0.3)).collect(), ..Default::default() }

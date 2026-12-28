@@ -1,13 +1,13 @@
 //! Life: where everybody is at one moment, how they come and go, who looks at whom, and the camera.
 //! The rules are those of the flat engine (art/theatre.rs), so writing and effects drawn by it fit on top.
-use crate::camera::{Shot, home};
+use crate::camera::{Shot, home, screen};
 use std::f32::consts::PI;
 use studio_art::gfx::*;
 use studio_art::stage::{Stage, State};
 use studio_art::{diagrams, widgets};
 use studio_domain::catalog::ANIMALS;
 use studio_domain::script::Args;
-use studio_domain::storyboard::{ActorTrack, Scene};
+use studio_domain::storyboard::{ActorTrack, CameraKey, Scene};
 
 /// One actor at one moment. Lengths are points of the stage, as in the script; y goes down.
 pub struct Placed<'a> {
@@ -87,9 +87,8 @@ pub fn place(st: &Stage, a: &ActorTrack, t: f32) -> (f32, f32, f32) {
 
 /// On a phone people should fill the picture. So much larger can they be here without leaving it,
 /// running into each other or covering what hangs above them; the same during the whole scene.
-fn room_to_grow(st: &Stage, sc: &Scene) -> f32 {
-    // from the middle to the hand, and from the floor to the hair, at the normal size
-    let (half, high) = (194.0, 580.0);
+/// (half, high) = from the middle to the hand, and from the floor to the hair, at the normal size.
+fn room_to_grow(st: &Stage, sc: &Scene, (half, high): (f32, f32), most: f32) -> f32 {
     let own = |a: &ActorTrack| num(&a.args, "s").unwrap_or(1.0).max(0.1);
     let here = |a: &&ActorTrack| a.args.get("only").is_none_or(|o| o == "tall");
     let slot = |a: &ActorTrack| st.slot(a.args.get("at").map_or("c", String::as_str));
@@ -97,7 +96,7 @@ fn room_to_grow(st: &Stage, sc: &Scene) -> f32 {
         return 1.0;
     }
     let people: Vec<&ActorTrack> = sc.actors.iter().filter(here).filter(|a| alive(&a.kind)).collect();
-    let mut k: f32 = 1.22;
+    let mut k: f32 = most;
     for (i, a) in people.iter().enumerate() {
         let (x, y) = slot(a);
         let later = a.changes.iter().filter_map(|c| c.args.get("to")).filter(|s| !matches!(s.as_str(), "offl" | "offr")).map(|s| st.slot(s).0);
@@ -122,7 +121,123 @@ fn room_to_grow(st: &Stage, sc: &Scene) -> f32 {
 }
 /// The scene with its people as large as they can be.
 pub fn nearer(st: &Stage, sc: &Scene) -> Scene {
-    let (k, mut sc) = (room_to_grow(st, sc), sc.clone());
+    grown(sc, room_to_grow(st, sc, (194.0, 580.0), 1.22))
+}
+/// The same for the slim people of the drawn look, and the camera comes as near as everything on stage
+/// allows: a phone should show faces, not floor. Moves of the script begin from there.
+/// `close` (0..1) is how much of that way the style wants.
+pub fn framed(st: &Stage, sc: &Scene, size_of: Measure, close: f32) -> Scene {
+    let (half, high) = (148.0, 575.0);
+    // signs hang free over the hair
+    let mut sc = grown(sc, room_to_grow(st, sc, (half, high * 1.2), 1.42));
+    let free = room_to_come(st, &sc, (half, high), size_of);
+    let near = lerp(1.0, free.min(if st.tall() { 1.42 } else { 1.28 }), clamp01(close));
+    // marks and bubbles know the lower heads of the other styles
+    let heads: Vec<(String, f32)> = sc.actors.iter().filter(|a| a.kind == "person").map(|a| (a.id.clone(), num(&a.args, "s").unwrap_or(1.0) * large(st, "person"))).collect();
+    for a in &mut sc.actors {
+        let Some((_, k)) = a.args.get("on").and_then(|on| heads.iter().find(|h| h.0 == *on)) else { continue };
+        let up = match a.kind.as_str() {
+            "ring" | "cross" | "point" | "dim" => continue,
+            "bubble" => 40.0,
+            "bang" => 120.0,
+            _ => 70.0,
+        } * k;
+        a.args.insert("dy".into(), format!("{:.1}", num(&a.args, "dy").unwrap_or(0.0) - up));
+    }
+    // a close-up of somebody keeps the marks over the head in the picture
+    let (_, _, _, (_, cy)) = screen(st.aspect);
+    let marked: Vec<(String, f32, f32, f32)> = sc.actors.iter().filter(|a| marks(a) || a.kind == "bubble").filter_map(|a| {
+        let (id, k) = heads.iter().find(|h| a.args.get("on") == Some(&h.0))?;
+        Some((id.clone(), ((cy - 12.0) / (MARK * k + 170.0 - 330.0 * k / large(st, "person"))).max(1.0), a.enter, a.exit.unwrap_or(sc.end)))
+    }).collect();
+    // how long the camera stays there
+    let mut until = sc.end;
+    let stays: Vec<f32> = sc.camera.iter().rev().map(|k| if k.args.contains_key("zoom") || k.args.contains_key("reset") { std::mem::replace(&mut until, k.at) } else { until }).collect();
+    // when the script goes near to somebody who stands, the face fills the picture: (who, zoom, height of the middle)
+    let faces: Vec<(String, f32, f32)> = sc.actors.iter().filter(|a| a.kind == "person" && a.args.get("wear").is_none_or(|w| w != "creature") && !a.args.contains_key("bust"))
+        .filter(|a| {
+            let lies = |x: &studio_domain::script::Args| x.get("pose").is_some_and(|p| matches!(p.as_str(), "sit" | "kneel" | "lie" | "bow" | "sneak" | "walk" | "run"));
+            !lies(&a.args) && !a.changes.iter().any(|c| lies(&c.args) || c.args.contains_key("s"))
+        })
+        .map(|a| {
+            let s = num(&a.args, "s").unwrap_or(1.0);
+            let k = s * large(st, "person");
+            let hair = if a.args.get("hat").is_some_and(|h| h != "none") { 660.0 } else { 605.0 };
+            let (edge, fill) = if st.tall() { (120.0, 0.58) } else { (36.0, 0.8) };
+            let zoom = (st.h * fill / ((hair - 290.0) * k)).min((st.w - 40.0) / (250.0 * k)).clamp(1.3, 2.6);
+            (a.id.clone(), zoom, (hair * k - (cy - edge) / zoom) / s)
+        }).collect();
+    if near > 1.0 || !marked.is_empty() || !faces.is_empty() {
+        for (k, until) in sc.camera.iter_mut().zip(stays.into_iter().rev()) {
+            let most: f32 = if st.tall() { 1.95 } else { 1.8 };
+            let most = marked.iter().filter(|m| k.args.get("on") == Some(&m.0) && m.2 < until && m.3 > k.at).fold(most, |z, m| z.min(m.1));
+            let face = faces.iter().find(|f| k.args.get("on") == Some(&f.0) && most >= 1.8 && !k.args.contains_key("auto") && num(&k.args, "zoom").is_some_and(|z| z >= 1.3));
+            if let Some((_, zoom, up)) = face {
+                let plain = (num(&k.args, "zoom").unwrap_or(1.0) * near).min(most);
+                k.args.extend([("zoom", lerp(plain, *zoom, clamp01(close))), ("up", lerp(330.0, *up, clamp01(close)))].map(|(n, v)| (n.to_string(), format!("{v:.4}"))));
+                continue;
+            }
+            if let Some(z) = num(&k.args, "zoom").filter(|_| most < 1.8) {
+                k.args.insert("zoom".into(), format!("{:.4}", (z * near).min(most)));
+            } else if let Some(z) = num(&k.args, "zoom") {
+                // a move nobody asked for goes only as far as there is room
+                let most = if k.args.contains_key("auto") { free.max(near * 1.02).min(most) } else { most };
+                k.args.insert("zoom".into(), format!("{:.4}", (z * near).min(most.max(z))));
+            } else if k.args.remove("reset").is_some() {
+                k.args.extend([("zoom".to_string(), format!("{near:.4}")), ("dur".to_string(), "0.4".to_string())]);
+            }
+        }
+        let args = [("zoom", format!("{near:.4}")), ("dur", "0.01".into())].map(|(k, v)| (k.to_string(), v)).into_iter().collect();
+        sc.camera.insert(0, CameraKey { at: sc.start - 1.0, args });
+    }
+    sc
+}
+/// Where a mark over somebody's head begins, at the normal size.
+const MARK: f32 = 550.0;
+fn marks(a: &ActorTrack) -> bool {
+    widgets::EFFECTS.contains(&a.kind.as_str()) && a.args.contains_key("on") && !matches!(a.kind.as_str(), "ring" | "cross" | "point" | "dim")
+}
+/// How near the camera can be without cutting anything off, its slow way forward included.
+fn room_to_come(st: &Stage, sc: &Scene, (half, high): (f32, f32), size_of: Measure) -> f32 {
+    let here = |a: &&ActorTrack| a.args.get("only").is_none_or(|o| (o == "tall") == st.tall());
+    let slot = |a: &ActorTrack| st.slot(a.args.get("at").map_or("c", String::as_str));
+    let size = |a: &ActorTrack| num(&a.args, "s").unwrap_or(1.0).max(0.1) * large(st, &a.kind);
+    let all: Vec<&ActorTrack> = sc.actors.iter().filter(here).filter(|a| marks(a) || !widgets::EFFECTS.contains(&a.kind.as_str())).collect();
+    let explains = |a: &&ActorTrack| a.kind == "quiz" || a.kind == "crowd" || diagrams::NAMES.contains(&a.kind.as_str());
+    if !all.iter().any(|a| alive(&a.kind)) || all.iter().any(explains) {
+        return 1.0;
+    }
+    let (_, _, ground, (_, cy)) = screen(st.aspect);
+    let middle = cy - ground;
+    let top = |a: &ActorTrack| -> (f32, f32) {
+        let k = size(a);
+        match a.kind.as_str() {
+            // an elbow may leave the picture, a hat not
+            "person" => {
+                let hat = a.args.get("hat").is_some_and(|h| h != "none");
+                (half * if hat { 0.86 } else { 0.76 } * k, high * k * if hat { 1.13 } else { 1.0 })
+            }
+            _ if marks(a) => (120.0, 170.0),
+            t if flat(t) => (330.0, 120.0),
+            t => size_of(t).map_or((150.0 * k, 300.0 * k), |s| (s.0 * k, s.1 * k)),
+        }
+    };
+    let mut near: f32 = 2.0;
+    for a in &all {
+        let (wide, up) = top(a);
+        // what belongs to somebody hangs over their head
+        let host = a.args.get("on").and_then(|id| all.iter().find(|h| h.id == *id));
+        let (x, y) = host.map_or(slot(a), |h| (slot(h).0, slot(h).1 - if marks(a) { MARK * size(h) } else { top(h).1 + 90.0 }));
+        let later = a.changes.iter().filter_map(|c| c.args.get("to")).filter(|s| !matches!(s.as_str(), "offl" | "offr")).map(|s| st.slot(s));
+        for (x, y) in later.chain([(x, y)]) {
+            near = near.min((st.w / 2.0 - 12.0) / (x.abs() + if host.is_some() { 0.0 } else { wide }).max(1.0));
+            near = near.min((cy - 40.0) / (middle - (y - up)).max(1.0));
+        }
+    }
+    (near / 1.035).max(1.0)
+}
+fn grown(sc: &Scene, k: f32) -> Scene {
+    let mut sc = sc.clone();
     if k > 1.0 {
         for a in sc.actors.iter_mut().filter(|a| alive(&a.kind)) {
             let s = num(&a.args, "s").unwrap_or(1.0);
@@ -170,7 +285,7 @@ pub fn camera(st: &Stage, sc: &Scene, t: f32) -> Shot {
                 let to = on.map_or((h.x, h.y), |a| {
                     let q = place(st, a, t);
                     let sunk = if a.args.contains_key("bust") { 105.0 } else { 0.0 };
-                    (q.0, q.1 - if alive(&a.kind) { (330.0 - sunk) * num(&a.args, "s").unwrap_or(1.0) } else if q.1 == 0.0 { 130.0 } else { 0.0 })
+                    (q.0, q.1 - if alive(&a.kind) { (num(&k.args, "up").unwrap_or(330.0) - sunk) * num(&a.args, "s").unwrap_or(1.0) } else if q.1 == 0.0 { 130.0 } else { 0.0 })
                 });
                 (s.x, s.y) = (lerp(s.x, to.0, p), lerp(s.y, to.1, p));
             }
@@ -491,7 +606,7 @@ mod tests {
 
     #[test]
     fn on_a_phone_people_are_as_large_as_they_can_be() {
-        let grow = |aspect, all: &[&str]| room_to_grow(&Stage::new(aspect), &Scene { actors: all.iter().enumerate().map(|(i, a)| actor(&i.to_string(), if a.contains("text") { "label" } else { "person" }, a)).collect(), ..Default::default() });
+        let grow = |aspect, all: &[&str]| room_to_grow(&Stage::new(aspect), &Scene { actors: all.iter().enumerate().map(|(i, a)| actor(&i.to_string(), if a.contains("text") { "label" } else { "person" }, a)).collect(), ..Default::default() }, (194.0, 580.0), 1.22);
         assert_eq!(grow(Aspect::Wide, &["at=c"]), 1.0);
         assert_eq!(grow(Aspect::Tall, &["at=c"]), 1.22);
         assert!(grow(Aspect::Tall, &["at=l", "at=r"]) > 1.15);
@@ -501,6 +616,32 @@ mod tests {
         // a sign over a high hat
         let (bare, hat) = (grow(Aspect::Tall, &["at=c", "at=c.air text=Hi"]), grow(Aspect::Tall, &["at=c hat=tophat", "at=c.air text=Hi"]));
         assert!(hat < bare && bare < 1.22, "{hat} {bare}");
+    }
+
+    #[test]
+    fn the_drawn_look_comes_near_and_cuts_nobody_off() {
+        let key = |at: f32, a: &str| CameraKey { at, args: args(a) };
+        for aspect in [Aspect::Tall, Aspect::Wide] {
+            let st = Stage::new(aspect);
+            let (_, _, ground, (_, cy)) = screen(aspect);
+            for who in [vec!["at=c"], vec!["at=l", "at=r"], vec!["at=l", "at=c", "at=r"], vec!["at=ll", "at=rr hat=tophat"]] {
+                let actors = who.iter().enumerate().map(|(i, a)| ActorTrack { preset: true, ..actor(&i.to_string(), "person", a) }).collect();
+                let sc = framed(&st, &Scene { end: 9.0, actors, camera: vec![key(3.0, "zoom=1.3"), key(6.0, "reset")], ..Default::default() }, NO_SIZE, 1.0);
+                // without the slow way every camera goes
+                let shot = |t: f32| Shot { zoom: camera(&st, &sc, t).zoom / (1.0 + 0.035 * t / 9.0), ..camera(&st, &sc, t) };
+                let (still, close, after) = (shot(1.0), shot(5.0), shot(8.5));
+                assert!(still.zoom >= 1.0 && close.zoom >= still.zoom * 1.05 && close.zoom < 2.7, "{who:?}: {} {}", still.zoom, close.zoom);
+                assert!((after.zoom - still.zoom).abs() < 0.002, "{who:?}: {} is not {}", after.zoom, still.zoom);
+                for p in on_stage(&st, &sc, 1.0, NO_SIZE) {
+                    let size = p.scale.1.abs();
+                    let top = cy - (cy - ground + 575.0 * size) * still.zoom;
+                    assert!(top > 0.0 && (p.x.abs() + 100.0 * size) * still.zoom < st.w / 2.0 + 20.0, "{who:?} {aspect:?}: {top} {}", p.x);
+                }
+            }
+        }
+        // a phone shows one person as large as it can
+        let one = framed(&Stage::new(Aspect::Tall), &Scene { end: 9.0, actors: vec![actor("a", "person", "at=c")], ..Default::default() }, NO_SIZE, 1.0);
+        assert!(camera(&Stage::new(Aspect::Tall), &one, 1.0).zoom > 1.15);
     }
 
     #[test]

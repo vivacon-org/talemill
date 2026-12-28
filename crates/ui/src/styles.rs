@@ -12,7 +12,7 @@ use studio_api::domain::style::Style;
 use wasm_bindgen::JsValue;
 
 /// Kinds of look that have nothing to do with one another, as the user sees them.
-const FAMILIES: &[Named] = &[("painted", "Painted"), ("anime", "Anime"), ("3d", "3D cartoon"), ("documentary", "Documentary"), ("", "Drawings on paper")];
+const FAMILIES: &[Named] = &[("painted", "Painted"), ("anime", "Anime"), ("3d", "3D"), ("documentary", "Documentary"), ("", "Drawings on paper")];
 
 /// So many are on one page.
 const MANY: usize = 8;
@@ -98,6 +98,8 @@ const FONTS: &[Named] = &[
     ("tech", "Technical"), ("cinema", "Old cinema"), ("news", "Newspaper"), ("west", "Wild West"), ("arcade", "Video game"),
 ];
 const BODIES: &[Named] = &[("cutout", "Full bodies"), ("stick", "Stick figures"), ("chibi", "Big heads"), ("anime", "Anime people")];
+/// The same field for the styles of the 3D engine.
+const SOLID: &[Named] = &[("chibi", "Round toys"), ("anime", "Slim anime people")];
 const CELLS: &[Named] = &[("none", "Nothing"), ("", "Squares"), ("lamp", "Lamps"), ("brick", "Toy bricks"), ("knit", "Wool"), ("mosaic", "Stones"), ("glass", "Church glass")];
 const MEDIUMS: &[Named] = &[("flat", "Flat"), ("clay", "Clay"), ("neon", "Neon light"), ("water", "Watercolour"), ("hatch", "Engraving")];
 const MOTIONS: &[Named] = &[("pop", "Pops up"), ("draw", "Drawn by hand"), ("puppet", "Puppets on sticks"), ("squash", "Soft and springy"), ("flicker", "Flickers on"), ("calm", "Calm")];
@@ -108,6 +110,8 @@ fn StyleEditor(start: Style, close: Callback<()>, saved: Callback<String>) -> im
     let app = app();
     let own = start.id.starts_with("my-");
     let id = StoredValue::new(start.id.clone());
+    // most sliders are about paper and pens; in 3D there are none
+    let solid = start.engine == "3d";
     let s = RwSignal::new(Style { name: if own { start.name.clone() } else { format!("My {}", start.name.to_lowercase()) }, ..start });
     let before = StoredValue::new(s.get_untracked());
     let sure = RwSignal::new(false);
@@ -181,43 +185,58 @@ fn StyleEditor(start: Style, close: Callback<()>, saved: Callback<String>) -> im
                     </div>
                 </div>
                 <div class="knobs">
-                    <h3>"Drawing"</h3>
-                    <Chips options=BODIES value=word(|s| &s.figure) pick=write(|s| &mut s.figure) />
-                    <div class="label">"Made of"</div>
-                    <Chips options=MEDIUMS value=Signal::derive(move || s.with(|s| if s.medium.is_empty() { "flat".into() } else { s.medium.clone() })) pick=write(|s| &mut s.medium) />
-                    <Slide label="How strong" min=0.0 max=1.0 step=0.05 value=num(|s| s.strength) set=set(|s| &mut s.strength) />
-                    <div class="label">"How things come in"</div>
-                    <Chips options=MOTIONS value=Signal::derive(move || s.with(|s| if s.motion.is_empty() { "pop".into() } else { s.motion.clone() })) pick=write(|s| &mut s.motion) />
-                    <Slide label="Dark shapes only" min=0.0 max=1.0 step=0.05 value=num(|s| s.silhouette) set=set(|s| &mut s.silhouette) />
-                    <Slide label="Line thickness" min=0.0 max=2.5 step=0.05 value=num(|s| s.outline) set=set(|s| &mut s.outline) />
-                    <Slide label="Shaky hand" min=0.0 max=5.0 step=0.1 value=num(|s| s.wobble) set=set(|s| &mut s.wobble) />
-                    <Slide label="How much is painted" min=0.0 max=1.0 step=0.02 value=num(|s| s.fill) set=set(|s| &mut s.fill) />
-                    <Slide label="White paper edge" min=0.0 max=16.0 step=0.5 value=num(|s| s.edge) set=set(|s| &mut s.edge) />
-                    <Slide label="Shadow" min=0.0 max=2.0 step=0.05 value=num(|s| s.shadow) set=set(|s| &mut s.shadow) />
-                    <Slide label="Smooth movement" min=4.0 max=30.0 step=1.0 value=num(|s| s.poses) set=set(|s| &mut s.poses) />
-                    <h3>"Colours"</h3>
-                    <Slide label="Strength" min=0.0 max=2.0 step=0.05 value=num(|s| s.saturation) set=set(|s| &mut s.saturation) />
-                    <Slide label="Brightness" min=0.6 max=1.4 step=0.02 value=num(|s| s.light) set=set(|s| &mut s.light) />
-                    <Slide label="One colour over everything" min=0.0 max=1.0 step=0.02 value=num(|s| s.tint_strength) set=set(|s| &mut s.tint_strength) />
-                    <div class="colors">
-                        {color("Lines", |s| &s.ink, |s| &mut s.ink)}
-                        {color("Paper", |s| &s.paper, |s| &mut s.paper)}
-                        {color("Colour over everything", |s| &s.tint, |s| &mut s.tint)}
-                    </div>
-                    <h3>"Whole picture"</h3>
-                    <Slide label="Dark corners" min=0.0 max=3.0 step=0.1 value=num(|s| s.vignette) set=set(|s| &mut s.vignette) />
-                    <Slide label="Paper grain" min=0.0 max=4.0 step=0.1 value=num(|s| s.grain) set=set(|s| &mut s.grain) />
-                    <Slide label="Print dots" min=0.0 max=1.0 step=0.05 value=num(|s| s.dots) set=set(|s| &mut s.dots) />
-                    <Slide label="Squared paper" min=0.0 max=1.0 step=0.05 value=num(|s| s.grid) set=set(|s| &mut s.grid) />
-                    <Slide label="Old film" min=0.0 max=1.0 step=0.05 value=num(|s| s.film) set=set(|s| &mut s.film) />
-                    <Slide label="Video tape" min=0.0 max=1.0 step=0.05 value=num(|s| s.tape) set=set(|s| &mut s.tape) />
-                    <Slide label="Crooked print" min=0.0 max=12.0 step=0.5 value=num(|s| s.misprint) set=set(|s| &mut s.misprint) />
-                    <div class="label">"Built from"</div>
-                    <Chips options=CELLS value=Signal::derive(move || s.with(|s| if s.pixel < 2 { "none".into() } else { s.cell.clone() })) pick=Callback::new(move |v: String| s.update(|s| match v.as_str() {
-                        "none" => s.pixel = 0,
-                        _ => { s.pixel = if v == "glass" { 120 } else if s.pixel < 2 || s.pixel > 40 { 10 } else { s.pixel }; s.cell = v }
-                    })) />
-                    <Slide label="Size of one" min=0.0 max=140.0 step=1.0 value=num(|s| s.pixel as f32) set=Callback::new(move |v: f32| s.update(|s| s.pixel = v as _)) />
+                    {if solid { view! {
+                        <h3>"People"</h3>
+                        <Chips options=SOLID value=Signal::derive(move || s.with(|s| if s.figure == "anime" { "anime" } else { "chibi" }.to_string())) pick=write(|s| &mut s.figure) />
+                        {move || if s.with(|s| s.figure == "anime") { view! {
+                            <Slide label="How near the camera comes" min=0.0 max=1.0 step=0.05 value=num(|s| s.close) set=set(|s| &mut s.close) />
+                            <Slide label="Light from behind" min=0.0 max=2.0 step=0.05 value=num(|s| s.glow) set=set(|s| &mut s.glow) />
+                            <Slide label="Line thickness" min=0.0 max=1.0 step=0.05 value=num(|s| s.outline) set=set(|s| &mut s.outline) />
+                            <h3>"Colours"</h3>
+                            <Slide label="Strength" min=0.0 max=2.0 step=0.05 value=num(|s| s.saturation) set=set(|s| &mut s.saturation) />
+                            <Slide label="Brightness" min=0.6 max=1.4 step=0.02 value=num(|s| s.light) set=set(|s| &mut s.light) />
+                            <Slide label="Dark corners" min=0.0 max=3.0 step=0.1 value=num(|s| s.vignette) set=set(|s| &mut s.vignette) />
+                            <div class="colors">{color("Lines", |s| &s.ink, |s| &mut s.ink)}</div>
+                        }.into_any() } else { view! { <p class="hint">"The round toys have their own light and colours. Only the letters can be changed."</p> }.into_any() }}
+                    }.into_any() } else { view! {
+                            <h3>"Drawing"</h3>
+                            <Chips options=BODIES value=word(|s| &s.figure) pick=write(|s| &mut s.figure) />
+                            <div class="label">"Made of"</div>
+                            <Chips options=MEDIUMS value=Signal::derive(move || s.with(|s| if s.medium.is_empty() { "flat".into() } else { s.medium.clone() })) pick=write(|s| &mut s.medium) />
+                            <Slide label="How strong" min=0.0 max=1.0 step=0.05 value=num(|s| s.strength) set=set(|s| &mut s.strength) />
+                            <div class="label">"How things come in"</div>
+                            <Chips options=MOTIONS value=Signal::derive(move || s.with(|s| if s.motion.is_empty() { "pop".into() } else { s.motion.clone() })) pick=write(|s| &mut s.motion) />
+                            <Slide label="Dark shapes only" min=0.0 max=1.0 step=0.05 value=num(|s| s.silhouette) set=set(|s| &mut s.silhouette) />
+                            <Slide label="Line thickness" min=0.0 max=2.5 step=0.05 value=num(|s| s.outline) set=set(|s| &mut s.outline) />
+                            <Slide label="Shaky hand" min=0.0 max=5.0 step=0.1 value=num(|s| s.wobble) set=set(|s| &mut s.wobble) />
+                            <Slide label="How much is painted" min=0.0 max=1.0 step=0.02 value=num(|s| s.fill) set=set(|s| &mut s.fill) />
+                            <Slide label="White paper edge" min=0.0 max=16.0 step=0.5 value=num(|s| s.edge) set=set(|s| &mut s.edge) />
+                            <Slide label="Shadow" min=0.0 max=2.0 step=0.05 value=num(|s| s.shadow) set=set(|s| &mut s.shadow) />
+                            <Slide label="Smooth movement" min=4.0 max=30.0 step=1.0 value=num(|s| s.poses) set=set(|s| &mut s.poses) />
+                            <h3>"Colours"</h3>
+                            <Slide label="Strength" min=0.0 max=2.0 step=0.05 value=num(|s| s.saturation) set=set(|s| &mut s.saturation) />
+                            <Slide label="Brightness" min=0.6 max=1.4 step=0.02 value=num(|s| s.light) set=set(|s| &mut s.light) />
+                            <Slide label="One colour over everything" min=0.0 max=1.0 step=0.02 value=num(|s| s.tint_strength) set=set(|s| &mut s.tint_strength) />
+                            <div class="colors">
+                                {color("Lines", |s| &s.ink, |s| &mut s.ink)}
+                                {color("Paper", |s| &s.paper, |s| &mut s.paper)}
+                                {color("Colour over everything", |s| &s.tint, |s| &mut s.tint)}
+                            </div>
+                            <h3>"Whole picture"</h3>
+                            <Slide label="Dark corners" min=0.0 max=3.0 step=0.1 value=num(|s| s.vignette) set=set(|s| &mut s.vignette) />
+                            <Slide label="Paper grain" min=0.0 max=4.0 step=0.1 value=num(|s| s.grain) set=set(|s| &mut s.grain) />
+                            <Slide label="Print dots" min=0.0 max=1.0 step=0.05 value=num(|s| s.dots) set=set(|s| &mut s.dots) />
+                            <Slide label="Squared paper" min=0.0 max=1.0 step=0.05 value=num(|s| s.grid) set=set(|s| &mut s.grid) />
+                            <Slide label="Old film" min=0.0 max=1.0 step=0.05 value=num(|s| s.film) set=set(|s| &mut s.film) />
+                            <Slide label="Video tape" min=0.0 max=1.0 step=0.05 value=num(|s| s.tape) set=set(|s| &mut s.tape) />
+                            <Slide label="Crooked print" min=0.0 max=12.0 step=0.5 value=num(|s| s.misprint) set=set(|s| &mut s.misprint) />
+                            <div class="label">"Built from"</div>
+                            <Chips options=CELLS value=Signal::derive(move || s.with(|s| if s.pixel < 2 { "none".into() } else { s.cell.clone() })) pick=Callback::new(move |v: String| s.update(|s| match v.as_str() {
+                                "none" => s.pixel = 0,
+                                _ => { s.pixel = if v == "glass" { 120 } else if s.pixel < 2 || s.pixel > 40 { 10 } else { s.pixel }; s.cell = v }
+                            })) />
+                            <Slide label="Size of one" min=0.0 max=140.0 step=1.0 value=num(|s| s.pixel as f32) set=Callback::new(move |v: f32| s.update(|s| s.pixel = v as _)) />
+                    }.into_any() }}
                     <h3>"Letters"</h3>
                     <div class="label">"Words in the picture"</div>
                     <Chips options=FONTS value=word(|s| &s.title_font) pick=write(|s| &mut s.title_font) />
