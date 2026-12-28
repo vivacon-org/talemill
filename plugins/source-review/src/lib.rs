@@ -54,7 +54,7 @@ fn get(path: &str) -> Result<Value> {
         }
         *last = Some(Instant::now());
     }
-    let r = ureq::get(format!("{SITE}/page-data/{path}/page-data.json")).header("User-Agent", "video-studio/0.1 (fact lookup)").config().ip_family(studio_net::family()).timeout_global(Some(Duration::from_secs(20))).build();
+    let r = ureq::get(format!("{SITE}/page-data/{path}/page-data.json")).header("User-Agent", "talemill/0.1 (fact lookup)").config().ip_family(studio_net::family()).timeout_global(Some(Duration::from_secs(20))).build();
     let mut body = r.call().context("The Public Domain Review does not answer")?.into_body();
     Ok(body.with_config().limit(30 << 20).read_json()?)
 }

@@ -22,7 +22,7 @@ source: Wikipedia, "Atmosphere of Jupiter" (CC BY-SA 4.0) https://en.wikipedia.o
 source: Wikipedia, "Terminal velocity" (CC BY-SA 4.0) https://en.wikipedia.org/wiki/Terminal_velocity
 source: Wikipedia, "Drag (physics)" (CC BY-SA 4.0) https://en.wikipedia.org/wiki/Drag_(physics)
 source: Wikipedia, "Equations for a falling body" (CC BY-SA 4.0) https://en.wikipedia.org/wiki/Equations_for_a_falling_body
-source: Own calculation: the physics engine of Video Studio (docs/PHYSICS.md)
+source: Own calculation: the physics engine of Talemill (docs/PHYSICS.md)
 ---
 == sim beats="-0.05 crash 1.00 !" fall from=eiffel hit=3.4 on=mars rate=1.8 rest=5.3 skip=9.91 slow=8 what=piano
 That dot in the {cam dur=2.5 zoom=1.1} sky above you is a piano.

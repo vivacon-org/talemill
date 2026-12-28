@@ -54,7 +54,7 @@ both: R2 speaks the language of S3, only the address is another one.
    | `site` | the address of these links; the page may then show them |
 
 2. The bucket and its address in `studio.toml`. The key like all keys, in
-   `~/.config/video-studio/keys.toml`, never in the database.
+   `~/.config/talemill/keys.toml`, never in the database.
 3. One line in `files` in `crates/cli/src/plugins.rs`, and its words in `catalog.rs`.
 4. Add it to `stores` in `crates/testkit/tests/studio/files.rs`: it must keep the same promises.
 5. Copy what is there once. The names stay the same, so any program that copies folders into a

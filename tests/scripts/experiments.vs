@@ -4,7 +4,7 @@ tags: physics, test
 style: modern
 kind: experiment
 thumb: 2 "ALL OF|THEM"
-source: Own calculation: the physics engine of Video Studio (docs/PHYSICS.md)
+source: Own calculation: the physics engine of Talemill (docs/PHYSICS.md)
 source: Wikipedia, "Terminal velocity" (CC BY-SA 4.0) https://en.wikipedia.org/wiki/Terminal_velocity
 ---
 == sim fall what=piano from=eiffel on=mars slow=8

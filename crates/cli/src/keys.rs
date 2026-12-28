@@ -12,10 +12,10 @@ pub struct Keys {
 }
 
 impl Keys {
-    /// ~/.config/video-studio/keys.toml, or the file that STUDIO_KEYS names.
+    /// ~/.config/talemill/keys.toml, or the file that STUDIO_KEYS names.
     pub fn load() -> Self {
         let set = |n: &str| std::env::var_os(n).filter(|v| !v.is_empty()).map(PathBuf::from);
-        let file = set("STUDIO_KEYS").unwrap_or_else(|| set("XDG_CONFIG_HOME").or_else(|| std::env::home_dir().map(|h| h.join(".config"))).unwrap_or_default().join("video-studio/keys.toml"));
+        let file = set("STUDIO_KEYS").unwrap_or_else(|| set("XDG_CONFIG_HOME").or_else(|| std::env::home_dir().map(|h| h.join(".config"))).unwrap_or_default().join("talemill/keys.toml"));
         Self::at(file)
     }
 
@@ -64,7 +64,7 @@ impl Keys {
         // only the user can read it, from the first moment on
         #[cfg(unix)]
         std::os::unix::fs::OpenOptionsExt::mode(&mut o, 0o600);
-        o.open(&part)?.write_all(format!("# Keys of Video Studio. Do not share this file.\n{}", toml::to_string(&new)?).as_bytes())?;
+        o.open(&part)?.write_all(format!("# Keys of Talemill. Do not share this file.\n{}", toml::to_string(&new)?).as_bytes())?;
         std::fs::rename(&part, &self.file)?;
         *m = new;
         Ok(())

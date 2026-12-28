@@ -95,7 +95,7 @@ impl Claude {
     fn ask(&self, system: &str, question: String, form: &[&str], seen: &dyn Fn(&str) -> bool) -> Result<String> {
         let program = Self::program().with_context(Self::problem)?;
         // an empty folder: nothing of the user's projects is read
-        let room = std::env::temp_dir().join("video-studio-writer");
+        let room = std::env::temp_dir().join("talemill-writer");
         std::fs::create_dir_all(&room)?;
         let mut child = Command::new(program)
             .args(["-p", "--model", &self.model, "--system-prompt", system, "--tools", "", "--setting-sources", "", "--strict-mcp-config", "--disable-slash-commands", "--no-session-persistence"])

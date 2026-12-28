@@ -161,7 +161,7 @@ impl Common {
         if let Some(c) = now.upgrade().filter(|c| c.project == project) {
             return Ok(c);
         }
-        let dir = std::env::temp_dir().join(format!("video-studio-test-{}-{}", std::process::id(), COUNT.fetch_add(1, Relaxed)));
+        let dir = std::env::temp_dir().join(format!("talemill-test-{}-{}", std::process::id(), COUNT.fetch_add(1, Relaxed)));
         std::fs::create_dir_all(&dir)?;
         for d in ["packs", "assets"] {
             link(&project.join(d), &dir.join(d))?;

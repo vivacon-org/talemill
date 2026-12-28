@@ -131,7 +131,7 @@ fn get(url: &str, to: &Path, sha: Option<&str>, say: Say) -> Result<()> {
         std::fs::create_dir_all(d)?;
     }
     let part = to.with_extension("part");
-    let mut r = ureq::get(url).header("User-Agent", "video-studio/0.1 (setup)").config().timeout_connect(Some(Duration::from_secs(30))).build().call().with_context(|| url.to_string())?;
+    let mut r = ureq::get(url).header("User-Agent", "talemill/0.1 (setup)").config().timeout_connect(Some(Duration::from_secs(30))).build().call().with_context(|| url.to_string())?;
     let size: Option<u64> = r.headers().get("content-length").and_then(|v| v.to_str().ok()?.parse().ok());
     let mut body = r.body_mut().as_reader();
     let mut out = std::fs::File::create(&part)?;

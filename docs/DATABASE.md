@@ -16,7 +16,7 @@ keeps 14.
 | `subtitles` | one video in one language | |
 | `notes` | what the studio found out about a video | `made` (quality), `report` (every measurement), warnings, what a first viewer said |
 | `past_channels` | a channel that was removed | its settings and why, no films |
-| `records` | a small thing: own looks, licences of pictures, the archive | a name and a value as JSON. **Never a key**: keys stay on each computer, in `~/.config/video-studio/keys.toml` |
+| `records` | a small thing: own looks, licences of pictures, the archive | a name and a value as JSON. **Never a key**: keys stay on each computer, in `~/.config/talemill/keys.toml` |
 | `choices` | what was chosen under *Plug-ins* | **only on this computer**: another one has other programs |
 | `deeds` | who did what on a page | the page *History* |
 | `jobs`, `job_steps` | one piece of work, and its steps | **only on this computer**. `work` is the order as JSON, enough to do it again |
@@ -29,7 +29,7 @@ Every computer runs its own studio (README, *Set up*), and needs a **key** once.
 `./run.sh database d1` asks for a new one if the old one does not work any more. The owner of the Cloudflare
 account makes the keys, best one for each person: then one can be taken back without the others. The
 studio shows the page of Cloudflare for it, already filled in: such a key may use the databases of the account,
-and nothing else. It stays in `~/.config/video-studio/keys.toml` (or in the variable `STUDIO_D1_KEY`).
+and nothing else. It stays in `~/.config/talemill/keys.toml` (or in the variable `STUDIO_D1_KEY`).
 Account and database are in `studio.toml`, `[d1]`; they are no secret.
 
 **The first time on a computer:**

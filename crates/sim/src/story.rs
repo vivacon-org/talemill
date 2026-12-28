@@ -673,7 +673,7 @@ impl<'a> Teller<'a> {
                 out.push(s);
             }
         }
-        out.push("Own calculation: the physics engine of Video Studio (docs/PHYSICS.md)".into());
+        out.push("Own calculation: the physics engine of Talemill (docs/PHYSICS.md)".into());
         out
     }
 }

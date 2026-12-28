@@ -41,7 +41,7 @@ pub fn listener(c: &Config) -> &'static str {
 }
 
 /// Where Cloudflare makes a key that may only use the databases; the form is filled in already.
-pub const KEYS_OF_D1: &str = "https://dash.cloudflare.com/profile/api-tokens?permissionGroupKeys=%5B%7B%22key%22%3A%22d1%22%2C%22type%22%3A%22edit%22%7D%5D&accountId=*&zoneId=all&name=Video%20Studio";
+pub const KEYS_OF_D1: &str = "https://dash.cloudflare.com/profile/api-tokens?permissionGroupKeys=%5B%7B%22key%22%3A%22d1%22%2C%22type%22%3A%22edit%22%7D%5D&accountId=*&zoneId=all&name=Talemill";
 
 /// The variable that may hold the key of a plug-in.
 pub fn variable(id: &str) -> &'static str {

@@ -11,7 +11,7 @@ pub struct Commons;
 const API: &str = "https://commons.wikimedia.org/w/api.php";
 /// Where small versions and originals are.
 const SITE: &str = "https://thumb.wikimedia.org https://upload.wikimedia.org";
-const AGENT: &str = "video-studio/0.1 (picture lookup)";
+const AGENT: &str = "talemill/0.1 (picture lookup)";
 
 impl PictureSource for Commons {
     fn find(&self, words: &str) -> Result<Vec<Picture>> {

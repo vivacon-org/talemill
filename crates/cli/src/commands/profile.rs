@@ -16,7 +16,7 @@ pub fn speed(s: &Studio, script: &str) -> Result<()> {
 /// Every step of making a video, one after the other, so that the times do not mix.
 pub fn profile(s: &Studio, script: &str, secs: f32) -> Result<()> {
     let e = s.find(script)?;
-    let room = std::env::temp_dir().join(format!("video-studio-profile-{}", std::process::id()));
+    let room = std::env::temp_dir().join(format!("talemill-profile-{}", std::process::id()));
     std::fs::create_dir_all(&room)?;
     let mut rows: Vec<(&str, f32, String)> = vec![];
     let mut time = |name: &'static str, note: String, start: Instant| rows.push((name, start.elapsed().as_secs_f32(), note));

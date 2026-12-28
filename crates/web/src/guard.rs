@@ -28,7 +28,7 @@ pub async fn guard(State(s): State<Arc<Server>>, req: Request<Body>, next: Next)
                 if !given.is_empty() {
                     tokio::time::sleep(Duration::from_millis(1500)).await;
                 }
-                return (StatusCode::UNAUTHORIZED, [(header::WWW_AUTHENTICATE, "Basic realm=\"Video Studio\"")], "password, please").into_response();
+                return (StatusCode::UNAUTHORIZED, [(header::WWW_AUTHENTICATE, "Basic realm=\"Talemill\"")], "password, please").into_response();
             }
         }
         None => {}

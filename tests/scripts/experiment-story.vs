@@ -18,7 +18,7 @@ source: Wikipedia, "Atmosphere of Venus" (CC BY-SA 4.0) https://en.wikipedia.org
 source: Wikipedia, "Terminal velocity" (CC BY-SA 4.0) https://en.wikipedia.org/wiki/Terminal_velocity
 source: Wikipedia, "Drag (physics)" (CC BY-SA 4.0) https://en.wikipedia.org/wiki/Drag_(physics)
 source: Wikipedia, "Equations for a falling body" (CC BY-SA 4.0) https://en.wikipedia.org/wiki/Equations_for_a_falling_body
-source: Own calculation: the physics engine of Video Studio (docs/PHYSICS.md)
+source: Own calculation: the physics engine of Talemill (docs/PHYSICS.md)
 style: chalk
 ---
 == sim beats="-0.00 thud 0.90" fall from=burj hit=2.8 on=earth rate=2 rest=4.7 skip=29.28 slow=8 what=cat

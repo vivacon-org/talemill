@@ -156,7 +156,7 @@ impl App {
     }
     /// The words on the tab of the browser.
     pub fn title(self, t: &str) {
-        document().set_title(&if t.is_empty() { "Video Studio".to_string() } else { format!("{t} \u{2013} Video Studio") });
+        document().set_title(&if t.is_empty() { "Talemill".to_string() } else { format!("{t} \u{2013} Talemill") });
     }
     pub fn say(self, t: impl Into<String>) {
         self.show(false, t.into(), None);

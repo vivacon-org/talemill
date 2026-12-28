@@ -1,4 +1,4 @@
-# Video Studio
+# Talemill
 
 Give it an idea, get a finished animated video for YouTube, TikTok and Reels.
 Everything can run on this computer and cost nothing: the writer, the voice, the
@@ -184,7 +184,7 @@ it: choose, press *Test*, done. No restart.
 | Claude with a key | for a server without Claude Code; every word is paid for |
 | Another program | LM Studio, llama.cpp, MLX or any "chat completions" service |
 
-A key is typed on that page. It is kept in `~/.config/video-studio/keys.toml`, which only
+A key is typed on that page. It is kept in `~/.config/talemill/keys.toml`, which only
 you can read: not in the project, so it never gets into git. On a server use the variables
 `GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `ANTHROPIC_API_KEY` instead.
 
@@ -294,7 +294,7 @@ winget install Microsoft.VisualStudio.2022.BuildTools --override "--wait --passi
 rustup toolchain install stable --target wasm32-unknown-unknown
 cargo install --locked trunk
 
-cd video-studio                     # the folder that "git clone" made
+cd talemill                         # the folder that "git clone" made
 .\run setup --no-writer             # 1 GB; without --no-writer about 8 GB, with a writer for Ollama
 .\run                               # the first time it builds the studio, that takes a while
 ```
