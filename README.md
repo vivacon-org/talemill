@@ -99,7 +99,7 @@ looks, posts and numbers ([how it works](docs/DATABASE.md)).
   version should stay.
 - **Topics that wait** is one list for all: add yours, take one, or take one off the list.
 - Films are not in the database. They are in `output/` on the computer that made them. Another one shows
-  the video and its words, and *Update the video* makes the film there too ([docs/FILES.md](docs/FILES.md)).
+  the video and its words, and *Make the video* makes the film there too ([docs/FILES.md](docs/FILES.md)).
 
 New here? [example/](example/README.md) shows the whole way as text files, from a topic to the
 finished script. A studio with an empty database begins with them. More about the database and how
