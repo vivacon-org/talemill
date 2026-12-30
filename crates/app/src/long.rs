@@ -1,24 +1,37 @@
-//! A long video from one idea: chapters that are complete short videos, and a
-//! few sentences that hold them together. It begins with pictures of the chapters
-//! (cold_open), and a teaser brings people to it (teaser.rs).
+//! A long video from one idea. It is ONE video in the list, and it is about what was asked for: one story
+//! from its beginning to its end, planned as a whole and written part by part (write_story).
+//!
+//! Only who asks for several stories gets chapters that are stories of their own (write_chapters), with a
+//! few sentences that hold them together and a beginning with pictures of them (cold_open).
 use crate::Studio;
 use crate::audience::{self, Audience};
-use crate::draft::{Brief, voice};
+use crate::draft::{Brief, Draft, voice};
+use crate::episode::join;
 use crate::pitch::for_all;
-use crate::research::{Basis, made_up};
-use crate::wording::{about, clean_name, stems, unusable};
+use crate::research::{Basis, Facts, made_up};
+use crate::wording::{about, clean_name, clip, stems, unusable};
 use anyhow::{Context, Result, ensure};
 use studio_domain::channel::Channel;
 use studio_domain::hook::{Pitch, ask_title};
 use studio_domain::kind::Kind;
-use studio_domain::length::{LONG, estimate};
-use studio_domain::plan::Ready;
-use studio_domain::script::{Args, Cue, Line, SceneSrc, Script, Word, parse};
+use studio_domain::length::{CHAPTERS, LONG, PARTS, estimate};
+use studio_domain::plan::{Ready, Wish};
+use studio_domain::script::{Args, Cue, Line, SceneSrc, Script, Word, parse, print};
 use std::collections::BTreeMap;
+use studio_domain::stage::year_in;
+use studio_domain::tension;
 use studio_domain::truth::{FICTION, Truth, claims_nothing};
+use studio_domain::variety::Print;
 
+/// So many parts of a story make about ten minutes, and so many there are at most.
+const PARTS_WANTED: usize = 8;
+const PARTS_MOST: usize = 10;
+
+/// A story of a long video, or a part of its one story.
 pub struct Chapter {
+    /// Its name in the channel; "" = it is no video of its own, and nobody finds it in the list.
     pub slug: String,
+    pub script: Script,
     pub title: String,
     pub about: String,
     pub seconds: f32,
@@ -28,8 +41,106 @@ pub struct Chapter {
     pages: Vec<String>,
 }
 
-/// The name of an article (or a situation), and why it belongs to the idea.
+impl Chapter {
+    fn new(slug: &str, script: Script) -> Self {
+        let pages = script.sources.iter().filter_map(|x| x.split_whitespace().last()).filter(|x| x.starts_with("http")).map(String::from).collect();
+        Self { slug: slug.into(), title: script.get("title").into(), about: script.get("about").into(), seconds: estimate(&script), invented: script.get("own") == FICTION, pages, script }
+    }
+}
+
+/// What the long video calls a chapter while it is put together.
+fn named(i: usize, c: &Chapter) -> String {
+    if c.slug.is_empty() { format!("chapter-{}", i + 1) } else { c.slug.clone() }
+}
+
+/// Puts the scenes of the chapters into the long video itself: one order, one video, one script.
+fn inline(s: &mut Script, chapters: &[Chapter]) -> Result<()> {
+    join(s, &|name| chapters.iter().enumerate().find(|(i, c)| named(*i, c) == name).map(|(_, c)| c.script.clone()).context("this chapter is missing"))
+}
+
+/// The name of an article (or a situation), and why it belongs to the idea. In a long story: the name of
+/// a part, and what happens in it.
 pub type Subject = (String, String);
+
+fn line((name, what): &Subject) -> String {
+    if what.is_empty() { name.clone() } else { format!("{name} | {what}") }
+}
+
+/// In front of the question that holds a long story together, in an answer and in a plan that is kept.
+const QUESTION: &str = "QUESTION";
+
+/// One long story before a word of it is written.
+#[derive(Debug, Default, Clone, PartialEq)]
+struct Plan {
+    /// What people want to know until the end; "" = the writer had none.
+    question: String,
+    parts: Vec<Subject>,
+}
+
+impl Plan {
+    fn kept(&self) -> Vec<String> {
+        let q = Some(format!("{QUESTION} | {}", self.question)).filter(|_| !self.question.is_empty());
+        q.into_iter().chain(self.parts.iter().map(line)).collect()
+    }
+    fn again(lines: &[String]) -> Self {
+        let (q, parts): (Vec<Subject>, Vec<Subject>) = lines.iter().map(|l| subject(l)).partition(|s| s.0 == QUESTION);
+        Self { question: q.into_iter().next().map(|q| q.1).unwrap_or_default(), parts }
+    }
+    fn read(answer: &str) -> Self {
+        let q = answer.lines().map(subject).find(|s| s.0.trim_matches(['*', ' ']).eq_ignore_ascii_case(QUESTION));
+        Self { question: q.map(|q| q.1).unwrap_or_default(), parts: parts_in(answer) }
+    }
+}
+
+/// The parts of a long story in the answer of the writer.
+fn parts_in(answer: &str) -> Vec<Subject> {
+    let all = answer.lines().map(subject).map(|(name, what)| (clean_name(&name).replace(['"', '*'], ""), what)).filter(|p| !p.0.eq_ignore_ascii_case(QUESTION));
+    all.filter(|(name, what)| (1..=12).contains(&name.split_whitespace().count()) && what.split_whitespace().count() >= 4).take(PARTS_MOST).collect()
+}
+
+/// What the user wants to be told belongs to the part that speaks about it.
+fn wish_of(wish: &Wish, plan: &[Subject], at: usize) -> Wish {
+    let place = |x: &str| {
+        let fits: Vec<f32> = plan.iter().map(|p| about(x, &line(p))).collect();
+        (0..plan.len()).rev().max_by(|a, b| fits[*a].total_cmp(&fits[*b])).unwrap_or(0)
+    };
+    let mine = |l: &[String]| l.iter().filter(|x| place(x) == at).cloned().collect();
+    Wish { facts: mine(&wish.facts), own: mine(&wish.own), opening: if at == 0 { wish.opening.clone() } else { String::new() }, ..Default::default() }
+}
+
+/// The year in which a part happens: its own, or the one of the parts before it, or after it.
+fn year_of(plan: &[Subject], at: usize) -> Option<u32> {
+    let year = |s: &Subject| year_in(&s.1);
+    year(&plan[at]).or_else(|| plan[..at].iter().rev().find_map(year)).or_else(|| plan[at + 1..].iter().find_map(year))
+}
+
+/// What the writer of one part has to know about the whole. "told": the words of the parts before it;
+/// "seen": the pictures that were there already.
+fn part_rules(idea: &str, whole: &Plan, at: usize, told: &[String], seen: &[String]) -> String {
+    let plan = &whole.parts;
+    let n = plan.len();
+    let list: String = plan.iter().enumerate().map(|(i, (name, what))| format!("  {}. {name}: {what}{}\n", i + 1, if i == at { " (THIS PART)" } else { "" })).collect();
+    let mut t = format!(
+        "\n\nTHIS IS PART {} OF {n} OF ONE LONG VIDEO. All parts together tell one story: {idea}. They are seen one after the other, and nobody sees this one alone. Where the rules above say something else, these count:\n- THE WHOLE STORY:\n{list}- Tell only part {}, with everything that is known about it. What belongs to another part is told there. Tell no other story, also no similar one.\n",
+        at + 1,
+        at + 1
+    );
+    if !whole.question.is_empty() {
+        t += &format!("- The question that keeps people watching: {} It is answered only near the end; until then every part makes it more pressing.\n", whole.question);
+    }
+    t += "- Be deep, not quick: why people did it, how things worked at that time, what it cost and what could go wrong. Explain what a viewer of today does not know, in one simple sentence, where it is needed. Show moments: who stood where and did what. No general words like \"it was a difficult time\".\n";
+    if let Some((last, before)) = told.split_last() {
+        if !before.is_empty() {
+            t += &format!("- This was told before: \"{}\"\n", before.join(" ").replace('"', "'"));
+        }
+        t += &format!("- These words come right before yours: \"{}\" Go on from there. Introduce nobody again, and repeat no event, no number and no joke that was there already.\n", last.replace('"', "'"));
+    }
+    t += if at + 1 < n { "- The story is not over when this part ends: no summary, no moral, nothing about today, no goodbye. After the last sentence people want to know what happens next.\n" } else { "- This is the end of the whole video: how the story ended, then what is left of it. The last sentence is the last one of the video.\n" };
+    if !seen.is_empty() {
+        t += &format!("- These pictures were shown already, so look for other ones: {}.\n", seen.join("; "));
+    }
+    t + "- The lines of the header are only about this part; nobody sees them."
+}
 
 /// "Rat-catcher | caught rats for the queen" -> name and reason; the reason may be missing.
 pub fn subject(line: &str) -> Subject {
@@ -124,7 +235,8 @@ impl Studio {
         Ok(if kind.fun() { list } else { apart(list, idea) })
     }
 
-    /// Writes chapter after chapter as a video of its own, until the long one is long enough.
+    /// Several stories that belong to one idea: writes one after the other, until the video is long enough.
+    /// None of them is saved as a video of its own (save_chapters does that for who wants Shorts).
     /// "chosen": the chapters of the user, "name | what is strange about it"; then only these, all of them.
     /// When there are too few true stories and the user allowed it, the whole video is invented.
     /// "ready": what was written before the work stopped; it goes on after that.
@@ -142,9 +254,9 @@ impl Studio {
 
     /// A chapter that was written before, if it is still there.
     fn written_before(&self, channel: &Channel, r: &Ready) -> Option<Chapter> {
-        let s = self.read_script(&channel.id, &r.slug).ok()?;
-        let pages = s.sources.iter().filter_map(|x| x.split_whitespace().last()).filter(|x| x.starts_with("http")).map(String::from).collect();
-        Some(Chapter { slug: r.slug.clone(), title: s.get("title").into(), about: s.get("about").into(), seconds: estimate(&s), invented: s.get("own") == FICTION, pages })
+        // an order from before: every chapter was a video in the list
+        let s = if r.script.is_empty() { self.read_script(&channel.id, &r.slug).ok()? } else { parse(&r.script).ok()? };
+        Some(Chapter::new(&r.slug, s))
     }
 
     fn all_chapters(&self, idea: &str, channel: &Channel, kind: &Kind, chosen: &[String], ready: &[Ready], to: &dyn Audience) -> Result<(Vec<Chapter>, Vec<String>)> {
@@ -200,7 +312,7 @@ impl Studio {
                     if who.is_empty() {
                         who = script_who;
                     }
-                    to.kept(Ready { slug: c.slug.clone(), topic: topic.clone(), who: who.clone() });
+                    to.kept(Ready { topic: topic.clone(), who: who.clone(), script: print(&c.script), ..Default::default() });
                     done.push(c);
                 }
                 Err(e) if format!("{e:#}").ends_with("stopped") => return Err(e),
@@ -239,42 +351,274 @@ impl Studio {
         ensure!(why.is_empty() || kind.fun() || about(why, &read) >= 0.6, "the articles do not say that {why}");
         // the article alone would lead to any story about it
         let subject = if why.is_empty() { topic.to_string() } else if kind.fun() { format!("{topic}: {why}") } else { format!("{topic}, as an example of \"{idea}\". If the FACTS say so, tell this: {why}. Leave out what has nothing to do with \"{idea}\".") };
-        let mut d = self.draft(&Brief { topic: &subject, facts: &facts, wish: &Default::default(), channel, kind: &kind, rounds: 3 }, to)?;
+        let before = self.told_before(told, channel, &kind);
+        let mut d = self.draft(&Brief { topic: &subject, facts: &facts, wish: &Default::default(), channel, kind: &kind, rounds: 3, before: &before }, to)?;
         ensure!(d.invented < 0.35, "the articles do not tell this story");
         d.warnings.splice(0..0, note);
+        let (s, who) = self.on_stage(&d, channel, &kind, &self.seen(told), None, to)?;
+        let mut c = Chapter::new("", s);
+        // also an article of which nothing was used: no other chapter tells it
+        c.pages = facts.pages.into_iter().map(|p| p.1).collect();
+        Ok((c, who, d.warnings))
+    }
+
+    /// How the chapters so far were told, the newest first: the next one is told in another way.
+    fn told_before(&self, told: &[Chapter], channel: &Channel, kind: &Kind) -> Vec<Print> {
+        told.iter().rev().map(|c| Print::of(&c.script, channel).chosen(kind)).collect()
+    }
+
+    /// The real pictures in the chapters so far: (id, title).
+    fn seen(&self, told: &[Chapter]) -> Vec<(String, String)> {
+        let files = told.iter().flat_map(|c| &c.script.scenes).filter_map(|x| x.args.get("file"));
+        files.filter_map(|f| self.picture_note(f)).map(|p| (p.id, p.title)).collect()
+    }
+
+    /// A chapter that is written -> its script, already given to the voice, and the line with its people.
+    /// "when": the year in which it happens, if its own words may not say it.
+    fn on_stage(&self, d: &Draft, channel: &Channel, kind: &Kind, seen: &[(String, String)], when: Option<u32>, to: &dyn Audience) -> Result<(Script, String)> {
         let say = |t: &str| to.note(t);
         let hints = if kind.play == "story" { self.hints(&d.text, &say) } else { vec![] };
-        let s = self.stage_as(&kind, &d.text, channel, &hints, &self.pictures_for(&d.text, &say)?)?;
-        let slug = self.free_slug(&channel.id, if s.get("title").is_empty() { topic } else { s.get("title") })?;
-        self.save_script(&channel.id, &slug, &s)?;
-        to.part(&self.open_video(&channel.id, &slug)?.script);
-        let who = d.text.lines().find(|l| l.starts_with("who:")).unwrap_or("").to_string();
-        Ok((Chapter { slug, title: s.get("title").to_string(), about: s.get("about").to_string(), seconds: estimate(&s), invented: kind.invented(), pages: facts.pages.into_iter().map(|p| p.1).collect() }, who, d.warnings))
+        let seen: Vec<String> = seen.iter().map(|s| s.0.clone()).collect();
+        let text = when.map_or(d.text.clone(), |y| format!("when: {y}\n{}", d.text));
+        let mut s = self.stage_as(kind, &text, channel, &hints, &self.new_pictures_for(&d.text, &seen, &say)?)?;
+        s.meta.remove("when");
+        to.part(&self.episode("chapter", channel.clone(), s.clone())?.script);
+        Ok((s, d.text.lines().find(|l| l.starts_with("who:")).unwrap_or("").to_string()))
+    }
+
+    /// Every story of a long video also as a video of its own, for somebody who wants Shorts of them.
+    /// "full": the name of the long one, to which they lead.
+    pub fn save_chapters(&self, channel: &Channel, chapters: &mut [Chapter], full: &str) -> Result<()> {
+        for c in chapters {
+            if c.slug.is_empty() {
+                c.slug = self.free_slug(&channel.id, if c.title.is_empty() { "chapter" } else { &c.title })?;
+            }
+            c.script.meta.insert("full".into(), full.into());
+            self.save_script(&channel.id, &c.slug, &c.script)?;
+        }
+        Ok(())
+    }
+
+    /// One long story, from its beginning to its end, in parts that follow each other. All of it is about
+    /// what was asked for: when the articles know too little for ten minutes the video is shorter, and the
+    /// user hears that; no other story fills it up. "ready": the parts that were written before the work
+    /// stopped, with the plan they belong to.
+    pub fn write_story(&self, idea: &str, channel: &Channel, kind: &Kind, wish: &Wish, ready: &[Ready], to: &dyn Audience) -> Result<(Vec<Chapter>, Vec<String>)> {
+        // whoever begins again keeps the plan; without it the old parts would not fit the new ones
+        let mut whole = ready.iter().rev().find(|r| !r.plan.is_empty()).map_or(Plan::default(), |r| Plan::again(&r.plan));
+        let mut done: Vec<Chapter> = if whole.parts.is_empty() { vec![] } else { ready.iter().filter(|r| !r.plan.is_empty()).map_while(|r| self.written_before(channel, r)).take(whole.parts.len()).collect() };
+        if !done.is_empty() && done.len() == whole.parts.len() {
+            return Ok((done, vec![]));
+        }
+        ensure!(to.note("Studying the story"), "stopped");
+        let Basis { facts, kind, note } = self.or_invented(kind, || self.study(idea, kind, &wish.pages, &|t| to.note(t)))?;
+        let mut warnings: Vec<String> = note.into_iter().collect();
+        let mut who = ready.iter().map(|r| r.who.clone()).find(|w| !w.is_empty()).unwrap_or_default();
+        if done.is_empty() {
+            ensure!(to.note("Planning the whole story"), "stopped");
+            whole = self.parts(idea, channel, &kind, &facts, wish, &|| to.note(""))?;
+        }
+        log::info!("\"{idea}\" in {} parts, {} of them written: {}", whole.parts.len(), done.len(), whole.kept().join(" / "));
+        let long = |done: &[Chapter]| done.iter().fold(0.0, |t, c| t + c.seconds);
+        let mut asked = false;
+        while done.len() < whole.parts.len() {
+            let (at, seconds) = (done.len(), long(&done));
+            // only the end is still to come: now it is known how long the parts really are
+            if at + 1 == whole.parts.len() && at > 1 && !std::mem::replace(&mut asked, true) {
+                let each = seconds / at as f32;
+                let missing = ((LONG.from + 15.0 - seconds - each) / each).ceil().max(0.0) as usize;
+                let more = self.more_parts(idea, &kind, &facts, &whole.parts, missing.min(PARTS_MOST.saturating_sub(whole.parts.len())), &|| to.note(""))?;
+                whole.parts.splice(at..at, more);
+            }
+            let plan = &whole.parts;
+            let (name, what) = plan[at].clone();
+            let here = format!("Part {} of {}, {name} ({:.0}:{:02.0} of about 10 minutes)", at + 1, plan.len(), (seconds / 60.0).floor(), seconds % 60.0);
+            ensure!(to.note(&here), "stopped");
+            let to_part = audience::Chapter { at: here, all: to };
+            let seen = self.seen(&done);
+            let mut k = kind.clone().part(at + 1, plan.len());
+            if !who.is_empty() {
+                k.rules += &format!("\n- Use exactly these people, with this line in the header: {who}");
+            }
+            let told: Vec<String> = done.iter().map(|c| c.script.narration()).collect();
+            k.rules += &part_rules(idea, &whole, at, &told, &seen.iter().map(|s| s.1.clone()).collect::<Vec<_>>());
+            let topic = format!("{idea}. This part: {name}. {what}");
+            let (facts, wish, before) = (facts.around(&topic, 2), wish_of(wish, plan, at), self.told_before(&done, channel, &kind));
+            let d = self.draft(&Brief { topic: &topic, facts: &facts, wish: &wish, channel, kind: &k, rounds: 3, before: &before }, &to_part)?;
+            let (mut s, people) = self.on_stage(&d, channel, &k, &seen, year_of(plan, at), &to_part)?;
+            // the marks of YouTube show the names of the plan
+            s.meta.insert("title".into(), name.clone());
+            if who.is_empty() {
+                who = people;
+            }
+            warnings.extend(d.warnings.into_iter().map(|w| format!("Part {} ({name}): {w}", at + 1)));
+            to.kept(Ready { topic: name, who: who.clone(), script: print(&s), plan: whole.kept(), ..Default::default() });
+            done.push(Chapter::new("", s));
+        }
+        let seconds = long(&done);
+        if seconds < 480.0 {
+            let why = if kind.fun() { "The story is told after" } else { "The articles know enough about this story for" };
+            warnings.insert(0, format!("{why} {:.0} minutes, so the video is shorter than 10. YouTube shows ads in the middle from 8 minutes on. For a longer one choose \"Several stories\" under Length, or a bigger story.", (seconds / 60.0).max(1.0)));
+        }
+        Ok((done, warnings))
+    }
+
+    /// The articles as a plan needs them.
+    fn known(facts: &Facts) -> String {
+        if facts.pages.is_empty() { String::new() } else { crate::claims::known(&facts.for_a_plan()) }
+    }
+
+    /// Divides one story into parts, from its beginning to its end.
+    fn parts(&self, idea: &str, channel: &Channel, kind: &Kind, facts: &Facts, wish: &Wish, go_on: &dyn Fn() -> bool) -> Result<Plan> {
+        if kind.fun() {
+            // the user's own order, or one that the writer invents: the same people from part to part
+            let list = if wish.points.len() >= 3 { wish.points.iter().map(|p| subject(p)).collect() } else { self.chapters(idea, channel, kind, &[])? };
+            return Ok(Plan { parts: list.into_iter().take(PARTS_MOST - 1).collect(), ..Default::default() });
+        }
+        let writer = self.writer.as_ref().context("no writer plug-in is set up")?;
+        let mut wanted = String::new();
+        if !wish.points.is_empty() {
+            wanted += &format!("\nTHE ORDER THAT THE USER WANTS. Every part tells one or more of these points, in this order, and none is missing:\n{}\n", wish.points.iter().enumerate().map(|(i, p)| format!("{}. {}", i + 1, p.trim())).collect::<Vec<_>>().join("\n"));
+        }
+        if !wish.facts.is_empty() || !wish.own.is_empty() {
+            wanted += &format!("\nTHE USER WANTS THAT THIS IS TOLD, each in the part where it belongs:\n{}\n", wish.facts.iter().chain(&wish.own).map(|f| format!("- {}", f.trim())).collect::<Vec<_>>().join("\n"));
+        }
+        let ask = format!(
+            "{}ONE VIDEO OF TEN MINUTES TELLS ONE TRUE STORY: {idea}\nTHE KIND OF VIDEO: {} {}\nHOW IT TALKS: {}\n{wanted}{}\nPlan the whole story before anybody writes it. Divide it into {PARTS_WANTED} parts that follow each other from the beginning to the end.\n- First find the one question that keeps people watching for ten minutes: what somebody wanted, what stood against it, and what could be lost. The video answers it only near the end.\n- Every part tells what happens next in this same story. No other story, no other hero, no list of similar cases.\n- The first part throws us into it and says who and what it is about. In the middle it gets harder and harder. The strongest turn comes near the end. The last part tells how it ended and what is left of it.\n- Go deep. The world around it belongs to the story: how the work was done, what was dangerous, what people believed, why they acted like this. Put it into the part where it explains what happens, never into a part of its own that has no event.\n- Every part has its own events from the FACTS, enough to talk about for 80 seconds: names, places, numbers, what people did and said. Nothing comes in two parts.\n- Everything is in the FACTS. If they are not enough for {PARTS_WANTED} parts, write fewer: a short good story is better than a long thin one.\nFirst one line with the question, then one part per line in the order of the video, and nothing else, in this form:\n{QUESTION} | the question, under 20 words\nname of the part in 2 to 6 words | what happens in it and what is explained there, with names, places and numbers from the FACTS, 30 to 60 words",
+            Self::known(facts),
+            kind.name,
+            kind.about,
+            channel.tone,
+            tension::ask(&tension::tools(&kind.tension), false, false)
+        );
+        let mut plan = Plan::default();
+        for more in ["", "\n\nYour last answer could not be read. Write one part per line, each with its name, the sign | and what happens in it."] {
+            // the plan decides more about the video than any sentence of it
+            let answer = writer.write_well(voice(kind), &format!("{ask}{more}"), &|_| go_on())?;
+            plan = Plan::read(&answer);
+            if plan.parts.len() >= 3 {
+                break;
+            }
+            unusable("the plan of the story", &answer);
+        }
+        ensure!(plan.parts.len() >= 3, "I found too little about this for a long video. Choose \"Short\", or \"Several stories\" under Length, or a bigger story.");
+        Ok(plan)
+    }
+
+    /// Parts that the plan forgot, for a story that is too short; they come before the last one. None is
+    /// an answer too.
+    fn more_parts(&self, idea: &str, kind: &Kind, facts: &Facts, plan: &[Subject], n: usize, go_on: &dyn Fn() -> bool) -> Result<Vec<Subject>> {
+        let Some(writer) = self.writer.as_ref().filter(|_| n > 0 && !kind.fun()) else { return Ok(vec![]) };
+        let list: String = plan.iter().enumerate().map(|(i, (name, what))| format!("{}. {name}: {what}\n", i + 1)).collect();
+        let ask = format!(
+            "{}ONE LONG VIDEO TELLS ONE TRUE STORY: {idea}\nITS PLAN\n{list}\nThe video is too short. Which {n} more {} of this same story can come between part {} and part {}? Only events that are in the FACTS and in no part of the plan. No other story. If there is nothing left to tell, answer only NONE.\nOne part per line, and nothing else, in this form:\nname of the part in 2 to 6 words | what happens in it, with its names, places and numbers from the FACTS, 20 to 50 words",
+            Self::known(facts),
+            if n == 1 { "part" } else { "parts" },
+            plan.len() - 1,
+            plan.len()
+        );
+        match writer.write_live(voice(kind), &ask, &|_| go_on()) {
+            Ok(a) => Ok(parts_in(&a).into_iter().filter(|p| !plan.iter().any(|x| x.0.eq_ignore_ascii_case(&p.0))).take(n).collect()),
+            Err(e) if format!("{e:#}").ends_with("stopped") => Err(e),
+            Err(e) => {
+                log::warn!("no more parts: {e:#}");
+                Ok(vec![])
+            }
+        }
+    }
+
+    /// The parts of one story -> one script: no cards and no host between them, only what is said beside
+    /// the video, its title and its description, is about the whole.
+    pub fn join_story(&self, idea: &str, channel: &Channel, kind: &Kind, parts: &[Chapter], go_on: &dyn Fn() -> bool) -> Result<(Script, Vec<String>)> {
+        let first = &parts.first().context("there is no story")?.script;
+        let own = if parts.iter().any(|c| c.invented) { FICTION } else { kind.own() };
+        let story: String = parts.iter().map(|c| c.script.narration() + "\n").collect();
+        let ask = format!(
+            "THE WORDS OF A VIDEO OF TEN MINUTES\n{}\n\nIt tells one story: {idea}\nWrite what stands beside it on YouTube, about the whole story and not about one part of it. Answer with exactly these lines and nothing else:\ntitle: <under 55 characters, makes people curious{}>\nabout: <two sentences>\ntags: <8 tags, separated by commas>\nthumb: <2 to 4 words>|<1 to 3 words>\n\nNo name and no number that is not in the story. No emojis.\n\n{}",
+            clip(&story, 14_000),
+            if claims_nothing(own) { "" } else { ", true" },
+            ask_title("in the story")
+        );
+        let mut warnings = vec![];
+        let f = match self.framed(&ask, 0, "the title of the long story", &|f| !f.title.is_empty() && !f.about.is_empty(), go_on) {
+            Ok(f) => f,
+            Err(e) if format!("{e:#}").ends_with("stopped") => return Err(e),
+            Err(e) => {
+                log::warn!("the studio writes the title itself: {e:#}");
+                warnings.push(format!("The title and the description are simple ones from the studio, because the writer had none ({e:#}). Change them under Finish as you like."));
+                Frame { title: idea.chars().take(60).collect(), about: first.get("about").into(), tags: first.get("tags").into(), ..Default::default() }
+            }
+        };
+        let f = self.titled(f, idea, &story, kind, go_on);
+        let mut s = Script { meta: first.meta.clone(), ..Default::default() };
+        // what the first part says only about itself; its world goes with its scenes
+        for k in ["shape", "tension", "thing", "teaser", "full", studio_domain::shots::WORLD] {
+            s.meta.remove(k);
+        }
+        s.meta.insert("about".into(), f.about.clone());
+        s.meta.insert("tags".into(), if f.tags.is_empty() { first.get("tags").into() } else { f.tags.clone() });
+        Pitch::of(&f.title, &if f.thumb.is_empty() { Pitch::of("", first.get("thumb")).thumb } else { f.thumb.to_uppercase() }).put(&mut s);
+        s.scenes = parts.iter().enumerate().map(|(i, c)| SceneSrc { include: named(i, c), ..Default::default() }).collect();
+        inline(&mut s, parts)?;
+        self.dress_long(&mut s, channel, kind, own);
+        s.meta.insert(CHAPTERS.into(), PARTS.into());
+        let tension = tension::read(&kind.tension);
+        if !tension.is_empty() {
+            s.meta.insert("tension".into(), tension);
+        }
+        Ok((s, warnings))
+    }
+
+    /// Without signs that a script would misunderstand, and with a title that has danger in it.
+    fn titled(&self, mut f: Frame, idea: &str, story: &str, kind: &Kind, go_on: &dyn Fn() -> bool) -> Frame {
+        let plain = |t: &str| t.replace(['{', '}', '<', '>', '"', '*', '['], "").replace('\n', " ");
+        for t in [&mut f.title, &mut f.about, &mut f.tags, &mut f.thumb, &mut f.intro, &mut f.end].into_iter().chain(f.links.iter_mut()) {
+            *t = plain(t).trim().to_string();
+        }
+        if f.title.is_empty() {
+            f.title = idea.chars().take(60).collect();
+        }
+        let now = Pitch::of(&f.title, &f.thumb);
+        if !(now.urgent() && now.fits())
+            && let Some(p) = self.pitches(story, &now, kind, go_on).unwrap_or_default().into_iter().find(Pitch::urgent)
+        {
+            (f.title, f.thumb) = (p.title, p.thumb);
+        }
+        f
+    }
+
+    /// What every long video says in its header.
+    fn dress_long(&self, s: &mut Script, channel: &Channel, kind: &Kind, own: &str) {
+        for (k, v) in [("ambience", "yes"), ("kind", kind.id.as_str()), ("voice", &channel.voice), ("speed", &channel.speed.to_string()), ("style", &channel.style), ("length", "long"), ("hook", if kind.calm { "no" } else { "" }), ("own", own)] {
+            if !v.is_empty() {
+                s.meta.insert(k.into(), v.to_string());
+            }
+        }
     }
 
     /// The words around the chapters as the writer has them, or why there are none. An answer that
     /// cannot be read is asked for once more.
-    fn framed(&self, ask: &str, chapters: usize, go_on: &dyn Fn() -> bool) -> Result<Frame> {
+    fn framed(&self, ask: &str, chapters: usize, what: &str, good: &dyn Fn(&Frame) -> bool, go_on: &dyn Fn() -> bool) -> Result<Frame> {
         const AGAIN: &str = "\n\nYour last answer could not be read. Write all lines of the form, each with its name, a colon and its words on the same line. Begin with \"title:\".";
         let writer = self.writer.as_ref().context("no writer plug-in is set up")?;
         for more in ["", AGAIN] {
             let answer = writer.write_live("You write the narration of long, entertaining videos. Short sentences, simple words, dry humor.", &format!("{ask}{more}"), &|_| go_on())?;
             let f = frame(&answer, chapters);
-            if !f.intro.is_empty() {
+            if good(&f) {
                 return Ok(f);
             }
-            unusable("the words between the chapters", &answer);
+            unusable(what, &answer);
         }
         anyhow::bail!("the writer did not follow the format")
     }
 
     /// Simple words around the chapters, without a writer. The chapters are the work, and they are
     /// there: a long video never fails because of the few sentences between them.
-    fn simple_frame(&self, idea: &str, channel: &Channel, kind: &Kind, chapters: &[Chapter]) -> Frame {
-        let told: Vec<Script> = chapters.iter().filter_map(|c| self.read_script(&channel.id, &c.slug).ok()).collect();
+    fn simple_frame(&self, idea: &str, kind: &Kind, chapters: &[Chapter]) -> Frame {
+        let told: Vec<&Script> = chapters.iter().map(|c| &c.script).collect();
         // every chapter begins with its strongest moment; the last ones are what people wait for
         let first = |s: &Script| s.scenes.iter().flat_map(|x| &x.lines).map(|l| l.caption_text()).find(|t| t.ends_with(['.', '!', '?']));
-        let mut intro: Vec<String> = if kind.calm { vec![] } else { told.iter().rev().filter_map(first).take(2).collect() };
+        let mut intro: Vec<String> = if kind.calm { vec![] } else { told.iter().rev().filter_map(|s| first(s)).take(2).collect() };
         intro.push(format!("Here are {} stories, one after the other.", chapters.len()));
         intro.push(if kind.calm { "Take your time." } else { "Stay for the last one." }.into());
         let mut tags: Vec<&str> = vec![];
@@ -287,7 +631,8 @@ impl Studio {
         Frame { about: format!("{title}: {}.", chapters.iter().map(|c| c.title.as_str()).collect::<Vec<_>>().join("; ")), title, tags: tags.join(", "), intro: intro.join(" "), ..Default::default() }
     }
 
-    /// The long video around the chapters, and what a person should look at.
+    /// The long video around several stories, and what a person should look at. The stories are in its own
+    /// script, unless they were saved as videos: then it shows those.
     pub fn join_chapters(&self, idea: &str, channel: &Channel, kind: &Kind, chapters: &[Chapter], go_on: &dyn Fn() -> bool) -> Result<(Script, Vec<String>)> {
         let list: Vec<String> = chapters.iter().enumerate().map(|(i, c)| format!("{}. {}: {}", i + 1, c.title, c.about)).collect();
         // one invented chapter is enough: then the long video says it too
@@ -307,46 +652,34 @@ impl Studio {
             ask_title("in the stories, and the title is true for all of them together, not only for one")
         );
         let mut warnings = vec![];
-        let mut f = match self.framed(&ask, chapters.len(), go_on) {
+        let f = match self.framed(&ask, chapters.len(), "the words between the chapters", &|f| !f.intro.is_empty(), go_on) {
             Ok(f) => f,
             Err(e) if format!("{e:#}").ends_with("stopped") => return Err(e),
             Err(e) => {
                 log::warn!("the studio writes the words between the chapters itself: {e:#}");
                 warnings.push(format!("The words between the chapters are simple ones from the studio, because the writer had none ({e:#}). Read them under Story, and change them as you like."));
-                self.simple_frame(idea, channel, kind, chapters)
+                self.simple_frame(idea, kind, chapters)
             }
         };
-        let plain = |t: &str| t.replace(['{', '}', '<', '>', '"', '*', '['], "").replace('\n', " ");
-        for t in [&mut f.title, &mut f.about, &mut f.tags, &mut f.thumb, &mut f.intro, &mut f.end].into_iter().chain(f.links.iter_mut()) {
-            *t = plain(t).trim().to_string();
-        }
-        if f.title.is_empty() {
-            f.title = idea.chars().take(60).collect();
-        }
-        let now = Pitch::of(&f.title, &f.thumb);
-        if !(now.urgent() && now.fits())
-            && let Some(p) = self.pitches(&format!("{}{}\n{}", for_all(&chapters.iter().map(|c| c.title.as_str()).collect::<Vec<_>>()), f.intro, list.join("\n")), &now, kind, go_on).unwrap_or_default().into_iter().find(Pitch::urgent)
-        {
-            (f.title, f.thumb) = (p.title, p.thumb);
-        }
+        let story = format!("{}{}\n{}", for_all(&chapters.iter().map(|c| c.title.as_str()).collect::<Vec<_>>()), f.intro, list.join("\n"));
+        let f = self.titled(f, idea, &story, kind, go_on);
         let mut s = parse(&assemble(&f, &self.host(channel), chapters))?;
         if !kind.calm {
-            let told: Vec<Script> = chapters.iter().filter_map(|c| self.read_script(&channel.id, &c.slug).ok()).collect();
+            let told: Vec<Script> = chapters.iter().map(|c| c.script.clone()).collect();
             cold_open(&mut s, &told);
         }
         // the music that was not heard for the longest time
-        let tune = self.recipe(channel, kind).music;
+        let tune = self.recipe_after(&self.told_before(chapters, channel, kind), channel, kind).music;
         if !tune.is_empty() {
             for x in s.scenes.iter_mut().filter(|x| x.include.is_empty()) {
                 x.args.insert("tune".into(), tune.clone());
             }
             s.meta.insert("music".into(), tune);
         }
-        for (k, v) in [("ambience", "yes"), ("kind", kind.id.as_str()), ("voice", &channel.voice), ("speed", &channel.speed.to_string()), ("style", &channel.style), ("length", "long"), ("hook", if kind.calm { "no" } else { "" }), ("own", own)] {
-            if !v.is_empty() {
-                s.meta.insert(k.into(), v.to_string());
-            }
+        if chapters.iter().any(|c| c.slug.is_empty()) {
+            inline(&mut s, chapters)?;
         }
+        self.dress_long(&mut s, channel, kind, own);
         Ok((s, warnings))
     }
 
@@ -472,7 +805,7 @@ fn assemble(f: &Frame, host: &str, chapters: &[Chapter]) -> String {
             let card = c.title.replace('"', "").to_uppercase();
             o += &format!("\n== {bg} cut=whip\n@ {host}#host l face=happy pose=pointup; label#n c.top text=\"{} OF {}\"\n{{host face={} pose={}}} {link} {{\"{card}\" c.mid; !ding}} (0.9)\n", i + 1, chapters.len(), ["smug", "sus", "grin"][i % 3], ["hips", "think", "present"][i % 3]);
         }
-        o += &format!("\n<< {}\n", c.slug);
+        o += &format!("\n<< {}\n", named(i, c));
     }
     let end = if f.end.is_empty() { "That is all for today." } else { &f.end };
     o += &format!("\n== rays color=gold cut=iris\n@ {host}#host c face=happy pose=hips\n{{host face=smug pose=shrug}} {end}\n");
@@ -487,6 +820,28 @@ mod tests {
     fn a_chosen_chapter_has_a_name_and_a_reason() {
         assert_eq!(subject("Rat-catcher | caught rats"), ("Rat-catcher".to_string(), "caught rats".to_string()));
         assert_eq!(subject(" The Great Stink "), ("The Great Stink".to_string(), String::new()));
+    }
+
+    #[test]
+    fn a_plan_has_a_question_and_parts() {
+        let p = Plan::read("Here is the plan.\n**QUESTION** | Will the dog come home?\n1. **The Bags** | A small dog sleeps on the mail bags\nToo short | no\n2. Montreal | The postmaster locks him up and sends a bill");
+        assert_eq!((p.question.as_str(), p.parts.iter().map(|x| x.0.as_str()).collect::<Vec<_>>()), ("Will the dog come home?", vec!["The Bags", "Montreal"]));
+        assert_eq!(Plan::again(&p.kept()), p, "it is the same after a stop");
+        let told = ["He slept.".to_string(), "He ran.".to_string()];
+        let (first, last) = (part_rules("Owney", &p, 0, &[], &[]), part_rules("Owney", &p, 1, &told, &["Mail car".into()]));
+        assert!(first.contains("PART 1 OF 2") && first.contains("is not over") && !first.contains("right before yours") && first.contains("Will the dog come home?"));
+        assert!(last.contains("told before: \"He slept.\"") && last.contains("right before yours: \"He ran.\"") && last.contains("the end of the whole video") && last.contains("Mail car"));
+        // what the user knows is told once, where it fits
+        let wish = Wish { own: vec!["The postmaster of Montreal had a red beard".into()], opening: "Wake up.".into(), ..Default::default() };
+        assert_eq!((wish_of(&wish, &p.parts, 0).own.len(), wish_of(&wish, &p.parts, 1).own.len(), wish_of(&wish, &p.parts, 1).opening.as_str()), (0, 1, ""));
+    }
+
+    #[test]
+    fn every_part_knows_its_year() {
+        let plan = |all: &[&str]| all.iter().map(|w| ("Name".to_string(), w.to_string())).collect::<Vec<Subject>>();
+        let p = plan(&["A dog sleeps on 600 bags", "In 1888 he rides", "He is lost", "Shot on June 11, 1897"]);
+        assert_eq!((0..4).map(|i| year_of(&p, i)).collect::<Vec<_>>(), [Some(1888), Some(1888), Some(1888), Some(1897)]);
+        assert_eq!(year_of(&plan(&["Dora meets an alien"]), 0), None);
     }
 
     #[test]
@@ -515,7 +870,7 @@ mod tests {
     fn a_long_video_holds_its_chapters_together() {
         let f = frame("title: Bad Ideas\nabout: Two.\ntags: a, b\nthumb: BAD|IDEAS\nINTRO: Three ideas. All of them were bad! Wait for the last one.\n**LINK 2:** Now a worse one.\nLINK 3: And now the worst.\nEND: Ideas are free. Now you know why.", 3);
         assert_eq!(f.links, ["Now a worse one.", "And now the worst."]);
-        let c = |s: &str| Chapter { slug: s.into(), title: s.into(), about: String::new(), seconds: 80.0, invented: false, pages: vec![] };
+        let c = |s: &str| Chapter::new(s, parse(&format!("title: {s}\n---\n== city\nHello.\n")).unwrap());
         let s = parse(&assemble(&f, "you", &[c("one"), c("two"), c("three")])).unwrap();
         let order: Vec<&str> = s.scenes.iter().map(|x| x.include.as_str()).collect();
         assert_eq!(order, ["", "one", "", "two", "", "three", ""]);

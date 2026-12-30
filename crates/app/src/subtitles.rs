@@ -6,7 +6,7 @@ use crate::{Episode, Studio};
 use crate::wording::unusable;
 use anyhow::{Context, Result, bail, ensure};
 use studio_domain::storyboard::Storyboard;
-use studio_domain::subtitle::{LANGUAGES, Language, Pair, Spoken, Track, in_language, language, mistakes, numbered, room, spoken, srt, subtitles};
+use studio_domain::subtitle::{self, Language, Pair, Spoken, Track, in_language, language, mistakes, numbered, others, room, spoken, srt, subtitles};
 
 /// The language in which every story is told.
 pub const OWN: &str = "en";
@@ -22,13 +22,13 @@ impl Studio {
     /// The subtitles of a video in all languages it has, and when each was changed.
     pub fn tracks_of(&self, channel: &str, slug: &str) -> Vec<(&'static Language, Track, u64)> {
         let all = self.library.tracks(channel, slug).unwrap_or_else(|e| { log::warn!("{e:#}"); vec![] });
-        LANGUAGES.iter().filter_map(|l| all.iter().find(|t| t.0.language == l.code).map(|(t, at)| (l, t.clone(), *at))).collect()
+        subtitle::all().filter_map(|l| all.iter().find(|t| t.0.language == l.code).map(|(t, at)| (l, t.clone(), *at))).collect()
     }
     /// The languages of a video: the ones it has, and the ones its channel always wants.
     pub fn languages_of(&self, e: &Episode) -> Vec<&'static Language> {
         let have = self.tracks_of(&e.channel.id, &e.slug);
         // nobody translates a video into its own language
-        LANGUAGES.iter().filter(|l| l.code != e.script.get("language")).filter(|l| have.iter().any(|h| h.0.code == l.code) || (!e.channel.id.is_empty() && e.channel.subtitles.iter().any(|c| c == l.code))).collect()
+        others(e.script.get("language")).filter(|l| have.iter().any(|h| h.0.code == l.code) || (!e.channel.id.is_empty() && e.channel.subtitles.iter().any(|c| c == l.code))).collect()
     }
     pub fn track(&self, e: &Episode, lang: &Language) -> Result<Track> {
         let all = self.library.tracks(&e.channel.id, &e.slug)?;

@@ -4,10 +4,12 @@ use crate::{Episode, Studio};
 use crate::draft::voice;
 use crate::editor::lines;
 use crate::faults::listed;
+use crate::retell::in_its_language;
 use crate::wording::{clip, strip_stars};
 use anyhow::{Context, Result, ensure};
 use studio_domain::hook::{Pitch, ask_title};
 use studio_domain::kind::Kind;
+use studio_domain::length::{CHAPTERS, PARTS};
 use studio_domain::play::plain_text;
 
 /// So many to choose from.
@@ -17,8 +19,9 @@ impl Studio {
     /// Other titles for a video that is there.
     pub fn titles(&self, e: &Episode, go_on: &dyn Fn() -> bool) -> Result<Vec<Pitch>> {
         let s = &e.script;
-        // a long one: every chapter is a story, and the title is for all of them
-        let parts: Vec<&str> = s.scenes.iter().filter_map(|x| x.args.get("chapter")).map(String::as_str).collect();
+        // a long one: every chapter is a story, and the title is for all of them; unless its chapters are
+        // the parts of one story
+        let parts: Vec<&str> = if s.get(CHAPTERS) == PARTS { vec![] } else { s.scenes.iter().filter_map(|x| x.args.get("chapter")).map(String::as_str).collect() };
         self.pitches(&(for_all(&parts) + &s.narration()), &Pitch::of(s.get("title"), s.get("thumb")), &self.kind_of(s), go_on)
     }
 
@@ -27,8 +30,9 @@ impl Studio {
         let writer = self.writer.as_ref().context("no writer plug-in is set up")?;
         ensure!(!story.trim().is_empty(), "there are no words yet");
         let ask = format!(
-            "THE STORY OF A VIDEO\n{}\n\nIts title is \"{}\" and its thumbnail says \"{}\". That is too weak.\n\n{}\nWrite {PAIRS} pairs that are really different from each other. No name and no number that is not in the story. One pair per line, in this form:\ntitle under 45 characters | 2 to 4 words | 1 to 3 words\nand then one more line, and nothing else:\nBEST | the number of the pair that a stranger would click first",
+            "THE STORY OF A VIDEO\n{}\n{}\nIts title is \"{}\" and its thumbnail says \"{}\". That is too weak.\n\n{}\nWrite {PAIRS} pairs that are really different from each other. No name and no number that is not in the story. One pair per line, in this form:\ntitle under 45 characters | 2 to 4 words | 1 to 3 words\nand then one more line, and nothing else:\nBEST | the number of the pair that a stranger would click first",
             clip(story, 9000),
+            in_its_language(story),
             now.title,
             now.thumb,
             ask_title("in the story")
@@ -42,6 +46,10 @@ impl Studio {
     /// without a writer everything stays.
     pub fn pitched(&self, outline: &str, kind: &Kind, go_on: &dyn Fn() -> bool) -> Result<String> {
         let Some((head, body)) = outline.split_once("\n---") else { return Ok(outline.into()) };
+        // nobody sees the title of a part of a long story
+        if kind.part.1 > 0 {
+            return Ok(outline.into());
+        }
         let get = |k: &str| head.lines().find_map(|l| l.strip_prefix(k)).unwrap_or("");
         let now = Pitch::of(get("title:"), get("thumb:"));
         if now.urgent() && now.fits() || self.writer.as_ref().is_none() {

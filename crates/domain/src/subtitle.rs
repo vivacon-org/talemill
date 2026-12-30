@@ -31,7 +31,10 @@ const fn l(code: &'static str, tag: &'static str, name: &'static str, english: &
     Language { code, tag, name, english, letters }
 }
 
-/// The languages with the most viewers first. English is the language of the videos.
+/// The language of most videos: not in the list, because nobody needs subtitles of it for them.
+pub const ENGLISH: Language = l("en", "en", "English", "English", Letters::Latin);
+
+/// The languages with the most viewers first. English is the language of most videos.
 pub const LANGUAGES: [Language; 18] = [
     l("es", "es-419", "Español", "Latin American Spanish", Letters::Latin),
     l("pt", "pt-BR", "Português", "Brazilian Portuguese", Letters::Latin),
@@ -54,7 +57,18 @@ pub const LANGUAGES: [Language; 18] = [
 ];
 
 pub fn language(code: &str) -> Option<&'static Language> {
-    LANGUAGES.iter().find(|l| l.code == code)
+    all().find(|l| l.code == code)
+}
+
+/// English too: a story that is told in another language can have English subtitles.
+pub fn all() -> impl Iterator<Item = &'static Language> {
+    std::iter::once(&ENGLISH).chain(LANGUAGES.iter())
+}
+
+/// The ones for a video that is told in this language; "" = English.
+pub fn others(told: &str) -> impl Iterator<Item = &'static Language> {
+    let told = if told.is_empty() { ENGLISH.code } else { told }.to_string();
+    all().filter(move |l| l.code != told)
 }
 
 impl Language {
@@ -401,6 +415,8 @@ pub fn in_language(b: &Storyboard, track: &Track, lang: &Language) -> Storyboard
     let mut b = b.clone();
     b.words = words;
     b.meta.insert("language".into(), lang.code.into());
+    // whoever asks for the words in the picture wants to see them, also in a wide video
+    b.meta.insert("captions".into(), "on".into());
     b
 }
 

@@ -271,8 +271,8 @@ fn Problem(plug: Plug, b: Bench) -> impl IntoView {
     view! {
         {going.then(|| view! { <p class="busy">"Downloading: "{plug.fetching.clone()}</p> })}
         {failed.then(|| view! { <p class="error">{plug.fetching.clone()}</p> })}
-        {(!plug.problem.is_empty() && !going).then(|| view! {
-            <p class="missing">{plug.problem.clone()}</p>
+        {(!(plug.problem.is_empty() && plug.more.is_empty()) && !going).then(|| view! {
+            <p class=if plug.problem.is_empty() { "hint" } else { "missing" }>{if plug.problem.is_empty() { plug.more.clone() } else { plug.problem.clone() }}</p>
             {(!plug.fetch.is_empty()).then(|| view! { <button class="second" on:click=move |_| b.fetch(id.clone())>{plug.fetch.clone()}</button> })}
         })}
     }

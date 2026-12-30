@@ -269,7 +269,7 @@ fn the_editor_is_only_asked_when_something_is_not_well_told() {
     let k = studio(good().on(ask::DRAFT, &flat()).on("editor of this story", "BEST | 1\nOPEN | Australia once lost a war to birds."));
     let facts = k.studio.find_facts(IDEA).unwrap();
     let wish = Wish { opening: "Guess who won this war.".into(), ..Default::default() };
-    let d = k.studio.draft(&Brief { topic: IDEA, facts: &facts, wish: &wish, channel: &k.channel().unwrap(), kind: &k.studio.kind("story"), rounds: 3 }, &|_: &str| true).unwrap();
+    let d = k.studio.draft(&Brief { topic: IDEA, facts: &facts, wish: &wish, channel: &k.channel().unwrap(), kind: &k.studio.kind("story"), rounds: 3, before: &[] }, &|_: &str| true).unwrap();
     assert!(d.text.contains("Guess who won this war.") && asked(&k, ask::EDIT) == 0 && asked(&k, "editor of this story") == 1);
 
     // an editor that is ill does not cost the story
@@ -310,7 +310,7 @@ fn every_scene_is_handed_on_as_soon_as_it_is_complete() {
     let k = studio(good());
     let facts = k.studio.find_facts(IDEA).unwrap();
     let to = Hearer(Default::default());
-    k.studio.draft(&Brief { topic: IDEA, facts: &facts, wish: &Wish::default(), channel: &k.channel().unwrap(), kind: &k.studio.kind("story"), rounds: 3 }, &to).unwrap();
+    k.studio.draft(&Brief { topic: IDEA, facts: &facts, wish: &Wish::default(), channel: &k.channel().unwrap(), kind: &k.studio.kind("story"), rounds: 3, before: &[] }, &to).unwrap();
     // one more each time while it grows, and in the end the whole story
     assert_eq!(to.0.into_inner().unwrap(), [1, 2, 3, 4, 5, 6, 7, 8, 9]);
 }
@@ -337,7 +337,7 @@ fn stop_after(draft: &str, n: usize) -> (usize, anyhow::Result<String>) {
     let k = studio(w);
     let count = Counter { most: n, came: AtomicUsize::new(0) };
     let facts = k.studio.find_facts(IDEA).unwrap();
-    let d = k.studio.draft(&Brief { topic: IDEA, facts: &facts, wish: &Wish::default(), channel: &k.channel().unwrap(), kind: &k.studio.kind("story"), rounds: 3 }, &count);
+    let d = k.studio.draft(&Brief { topic: IDEA, facts: &facts, wish: &Wish::default(), channel: &k.channel().unwrap(), kind: &k.studio.kind("story"), rounds: 3, before: &[] }, &count);
     (count.came.load(Relaxed), d.map(|d| d.text))
 }
 

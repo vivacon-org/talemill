@@ -156,6 +156,7 @@ main:focus, .dialog:focus { outline: none; }
 .choosing .kinds { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
 .choosing .styles .style { width: auto; }
 .choosing .chips { margin-bottom: 12px; }
+.choosing .chips.apart { margin-top: 14px; }
 .choosing .lengths { margin: 0; }
 .say textarea { font-size: 18px; border-width: 2.5px; }
 .say .idea { min-height: 68px; resize: none; }

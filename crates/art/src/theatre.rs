@@ -97,8 +97,7 @@ impl Theatre {
                 Over::Scene(_) => {}
                 Over::Cards { scene, thumb } => self.over_cards(c, look, &st, &b.scenes[scene], t, &boxes, thumb),
                 Over::Captions => {
-                    let show = b.meta.get("captions").map_or(st.tall(), |v| if st.tall() { v != "off" } else { v == "on" });
-                    if show {
+                    if b.captions(aspect) {
                         self.captions(c, look, &st, b, t, Some(&boxes));
                     }
                     let sign = b.meta.get("watermark").map(String::as_str).unwrap_or("");
@@ -160,11 +159,12 @@ impl Theatre {
         let face = self.title_face(text);
         let (lo, hi) = if st.tall() { (170.0, st.h - 420.0) } else { (36.0, st.h - 50.0) };
         let mut best = (f32::MIN, vec![], 100.0, 0.0, 0.0);
+        let step = 0.98 * look.leading();
         for lines in [two.clone(), vec![one[0].as_str()]] {
             let unit = lines.iter().map(|l| g.text_width(l, face, 100.0)).fold(1.0, f32::max) / 100.0;
             for (max, fx) in [(0.92, 0.5), (0.8, 0.5), (0.66, 0.5), (0.5, 0.29), (0.5, 0.71), (0.42, 0.29), (0.42, 0.71)] {
                 let size = (st.w * max / unit).min(255.0);
-                let (w, h) = (unit * size, size * (0.98 * lines.len() as f32 + 0.12));
+                let (w, h) = (unit * size, size * (step * lines.len() as f32 + 0.12));
                 for k in 0..=12 {
                     let (x, y) = (st.w * fx - w / 2.0, lerp(lo, hi - h, k as f32 / 12.0));
                     let hidden: f32 = faces.iter().map(|f| ((x + w + 24.0).min(f[2]) - (x - 24.0).max(f[0])).max(0.0) * ((y + h + 24.0).min(f[3]) - (y - 10.0).max(f[1])).max(0.0)).sum();
@@ -179,7 +179,7 @@ impl Theatre {
         let (plain, now, edge) = look.caption;
         for (i, l) in lines.iter().enumerate() {
             let color = if i % 2 == 1 || lines.len() == 1 { now } else { plain };
-            g.at(x, top + size * (0.86 + i as f32 * 0.98), -2.0, 1.0, 1.0, |g| {
+            g.at(x, top + size * (0.86 + i as f32 * step), -2.0, 1.0, 1.0, |g| {
                 g.words(l, 8.0, 12.0, g.font(face, size), edge, edge, size * 0.2);
                 g.words(l, 0.0, 0.0, g.font(face, size), color, edge, size * 0.18);
             });
@@ -1232,15 +1232,10 @@ impl Artist for Theatre {
                 new(Some(&boxes));
             }
         }, |c| {
-            let show = match b.meta.get("captions").map(String::as_str) {
-                Some("off") => false,
-                Some("on") => true,
-                _ => st.tall(),
-            };
             if LATE.take() {
                 self.cards(c, look, &st, &b.scenes[i], t, Some(&boxes));
             }
-            if show {
+            if b.captions(aspect) {
                 self.captions(c, look, &st, b, t, Some(&boxes));
             }
             let sign = b.meta.get("watermark").map(String::as_str).unwrap_or("");
@@ -1346,12 +1341,13 @@ impl Artist for Theatre {
                 let (w, h) = (a.right.min(b.right) - a.left.max(b.left), a.bottom.min(b.bottom) - a.top.max(b.top));
                 w.max(0.0) * h.max(0.0)
             };
+            let step = 0.98 * look.leading();
             let mut best: (f32, Vec<String>, f32, f32, f32) = (f32::MIN, two.clone(), 100.0, st.w / 2.0, 0.0);
             for lines in [&two, &one] {
                 let unit = lines.iter().map(|l| g.text_width(l, face, 100.0)).fold(1.0, f32::max) / 100.0;
                 for max in [0.92, 0.8, 0.66, 0.5, 0.42, 0.31] {
                     let size = (st.w * max / unit).min(if st.tall() { 250.0 } else { 260.0 });
-                    let (w, h) = (unit * size, size * (0.98 * lines.len() as f32 + 0.12));
+                    let (w, h) = (unit * size, size * (step * lines.len() as f32 + 0.12));
                     for fx in [0.5, 0.29, 0.71, 0.25, 0.75, 0.35, 0.65, 0.172, 0.828] {
                         for fy in 0..=12 {
                             let (lo, hi) = if st.tall() { (170.0, st.h - 420.0 - h) } else { (36.0, st.h - 50.0 - h) };
@@ -1371,7 +1367,7 @@ impl Artist for Theatre {
             }
             let (_, lines, size, x, top) = best;
             for (i, l) in lines.iter().enumerate() {
-                g.at(x, top + size * (0.86 + i as f32 * 0.98), -2.0, 1.0, 1.0, |g| {
+                g.at(x, top + size * (0.86 + i as f32 * step), -2.0, 1.0, 1.0, |g| {
                     let (a, b, edge) = look.caption;
                     // caption colours may be dark on a light box; big words need a dark edge
                     let edge = if crate::look::lum(edge) > 0.5 { look.ink.min(0x2b2126) } else { edge };

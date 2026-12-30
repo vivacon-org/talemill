@@ -5,7 +5,7 @@ use crate::parts::*;
 use leptos::prelude::*;
 use leptos::task::spawn_local;
 use studio_api::domain::length::format;
-use studio_api::domain::subtitle::{LANGUAGES, language};
+use studio_api::domain::subtitle::{language, others};
 use studio_api::{Job, NewLine, Part, SubLine, Subtitles};
 
 #[component]
@@ -88,7 +88,7 @@ pub fn Languages(busy: Signal<bool>) -> impl IntoView {
             <h3>"Subtitles in other languages"</h3>
             <p class="hint">"Upload the file on YouTube under Subtitles, and viewers see your video in their language. TikTok and Reels take no such file: for them, make the video with the words in the picture. The voice and the signs stay as they are."</p>
             <div class="chips">
-                {LANGUAGES.iter().filter(|l| ed.script.with_untracked(|s| s.get("language") != l.code)).map(|l| {
+                {others(&ed.script.with_untracked(|s| s.get("language").to_string())).map(|l| {
                     let state = move || {
                         if working.get().as_deref() == Some(l.code) {
                             return "\u{2026}".to_string();

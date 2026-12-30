@@ -17,7 +17,8 @@ struct File {
     path: String,
     url: String,
     sha256: String,
-    /// "writer": skipped with --no-writer. "painter", "vietnamese": only with --painter, --vietnamese.
+    /// "writer": skipped with --no-writer. "painter", "moves", "vietnamese": only with
+    /// --painter, --moves, --vietnamese.
     /// "small-listener": only with its button.
     #[serde(default)]
     only: String,
@@ -81,6 +82,7 @@ fn list(root: &Path) -> Result<Vec<File>> {
 
 /// What only some people need. The painter and the Vietnamese voice come only if somebody wants them.
 pub const PAINTER: &str = "painter";
+pub const MOVES: &str = "moves";
 pub const VIETNAMESE: &str = "vietnamese";
 /// Everybody gets the first one; the second is quicker and makes more mistakes.
 pub const LISTENER: &str = "listener";
@@ -168,11 +170,21 @@ fn told(mb: u64, all: u64) {
     }
 }
 
-pub fn run(root: &Path, writer: bool, painter: bool, vietnamese: bool) -> Result<()> {
+/// What somebody asked for besides the usual.
+pub struct Wish {
+    pub writer: bool,
+    pub painter: bool,
+    pub moves: bool,
+    pub vietnamese: bool,
+}
+
+pub fn run(root: &Path, w: &Wish) -> Result<()> {
+    // nobody moves without the painter
+    let painter = w.painter || w.moves;
     if painter {
         extra(root, PAINTER)?;
     }
-    for f in list(root)?.iter().filter(|f| match f.only.as_str() { "writer" => writer, PAINTER => painter, VIETNAMESE => vietnamese, SMALL_LISTENER => false, _ => true }) {
+    for f in list(root)?.iter().filter(|f| match f.only.as_str() { "writer" => w.writer, PAINTER => painter, MOVES => w.moves, VIETNAMESE => w.vietnamese, SMALL_LISTENER => false, _ => true }) {
         if f.there(root)? {
             println!("have    {}", f.path);
             continue;
@@ -197,7 +209,7 @@ pub fn run(root: &Path, writer: bool, painter: bool, vietnamese: bool) -> Result
     for l in lost {
         println!("  missing {l}");
     }
-    if writer {
+    if w.writer {
         println!("giving the writer to Ollama (a few minutes the first time)");
         match writer_ollama::Ollama::new("studio-writer", "http://127.0.0.1:11434").install(&root.join("models/writer/gemma-4-12b-q4.gguf")) {
             Ok(new) => println!("{}   the writer", if new { "added" } else { "have " }),

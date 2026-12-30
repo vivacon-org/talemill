@@ -1,13 +1,62 @@
 //! Step 3: voice, music, volumes.
 use super::Ed;
-use crate::app::Listen;
+use crate::api;
+use crate::app::{Listen, Page};
 use crate::channel::Voices;
 use crate::parts::*;
 use leptos::prelude::*;
 use std::collections::BTreeSet;
+use studio_api::Job;
+use studio_api::domain::album::{TONGUES, speaks, tongue};
+use studio_api::domain::length::format;
+use studio_api::domain::storyboard::Aspect;
 
 /// So many tunes are on one page.
 const MANY: usize = 12;
+
+/// The captions of this video, and the same video in another language.
+#[component]
+fn Tongues(/** The language of this one; "" = English. */ told: String) -> impl IntoView {
+    let ed = expect_context::<Ed>();
+    let busy = RwSignal::new(false);
+    let shown = Signal::derive(move || ed.script.with(|s| match s.get("captions") {
+        "on" => true,
+        "off" => false,
+        _ => format(s) == Aspect::Tall,
+    }));
+    let copy = move |code: &'static str| {
+        busy.set(true);
+        leptos::task::spawn_local(async move {
+            // what is on the page goes into the copy
+            let made = match ed.store().await {
+                Ok(()) => api::post::<Job>(&ed.url("/retell"), &code).await,
+                Err(e) => Err(e),
+            };
+            match made {
+                Ok(j) => {
+                    ed.app.jobs.update(|l| if !l.iter().any(|x| x.id == j.id) { l.push(j.clone()) });
+                    ed.app.say("I am on it. The copy appears among the videos of the channel; this one stays as it is.");
+                }
+                Err(e) => ed.app.oops(e),
+            }
+            busy.try_set(false);
+        });
+    };
+    view! {
+        <div class="panel">
+            <h3>"Captions and language"</h3>
+            <Switch label="Captions: the words stand in the picture while the voice says them" on=shown set=Callback::new(move |v: bool| ed.meta("captions", if v { "on" } else { "off" }.into())) />
+            <p class="hint">{format!("This video is told in {}. A copy in another language is a video of its own, with the same pictures.", tongue(&told).name)}</p>
+            <div class="chips">
+                {TONGUES.iter().filter(|t| t.code != told).map(|t| if ed.app.boot.with_untracked(|b| b.voices.iter().any(|v| speaks(v, t.code))) {
+                    view! { <button class="chip" disabled=move || busy.get() on:click=move |_| copy(t.code)>{format!("Make a copy in {}", t.name)}</button> }.into_any()
+                } else {
+                    view! { <p class="hint">{format!("For a copy in {} the voice is missing. ", t.name)}<a href=Page::Plugs.write()>"Get it under Plug-ins"</a>"."</p> }.into_any()
+                }).collect_view()}
+            </div>
+        </div>
+    }
+}
 
 #[component]
 pub fn Sound(next: Callback<()>) -> impl IntoView {
@@ -45,6 +94,7 @@ pub fn Sound(next: Callback<()>) -> impl IntoView {
             <Voices language=language.clone() value=voice pick=Callback::new(move |v| ed.meta("voice", v)) />
             <Slide label="Speed" min=0.8 max=1.4 step=0.02 value=speed set=Callback::new(move |v: f32| ed.meta("speed", format!("{v:.2}"))) />
         </div>
+        <Tongues told=language.clone() />
         // the rules for feelings know English words only
         {language.is_empty().then(|| view! { <super::acting::Acting /> })}
         <div class="panel">

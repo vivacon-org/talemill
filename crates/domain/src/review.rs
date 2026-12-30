@@ -382,7 +382,7 @@ fn digits(words: Vec<String>) -> Vec<String> {
 
 /// The words of a text as they are compared: small letters, and numbers as digits.
 pub fn spelled(text: &str) -> Vec<Said> {
-    plain(text).into_iter().map(|w| Said { sound: w.clone(), word: w }).collect()
+    plain(text).into_iter().map(|w| Said { sound: w.clone(), word: w, foreign: false }).collect()
 }
 
 /// Word error rate, and the script words that were not heard.
@@ -393,30 +393,35 @@ pub fn word_errors(want: &str, got: &str) -> (f32, Vec<String>) {
 
 /// How many words of all were not heard, and which: the place of the word, and "word>what was heard".
 pub fn misheard(want: &[Said], got: &[Said]) -> (f32, Vec<(usize, String)>) {
+    /// What one mistake costs.
+    const ONE: usize = 20;
     let (a, b) = (want, got);
-    let differ = |i: usize, j: usize| usize::from(a[i - 1].sound != b[j - 1].sound);
+    // nobody can write down a foreign name that they only hear: that is nearly right
+    let differ = |i: usize, j: usize| if a[i - 1].sound == b[j - 1].sound { 0 } else if a[i - 1].foreign { 1 } else { ONE };
+    // "Owney" may also be heard as two words
+    let more = |i: usize| if [i.checked_sub(1), Some(i)].into_iter().flatten().filter_map(|k| a.get(k)).any(|w| w.foreign) { ONE / 4 } else { ONE };
     let mut d = vec![vec![0usize; b.len() + 1]; a.len() + 1];
     for (i, row) in d.iter_mut().enumerate() {
-        row[0] = i;
+        row[0] = i * ONE;
     }
     for j in 0..=b.len() {
-        d[0][j] = j;
+        d[0][j] = j * more(0);
     }
     for i in 1..=a.len() {
         for j in 1..=b.len() {
-            d[i][j] = (d[i - 1][j - 1] + differ(i, j)).min(d[i - 1][j] + 1).min(d[i][j - 1] + 1);
+            d[i][j] = (d[i - 1][j - 1] + differ(i, j)).min(d[i - 1][j] + ONE).min(d[i][j - 1] + more(i));
         }
     }
     let (mut i, mut j) = (a.len(), b.len());
     let mut bad = vec![];
     while i > 0 {
         if j > 0 && d[i][j] == d[i - 1][j - 1] + differ(i, j) {
-            if differ(i, j) > 0 {
+            if differ(i, j) == ONE {
                 bad.push((i - 1, format!("{}>{}", a[i - 1].word, b[j - 1].word)));
             }
             i -= 1;
             j -= 1;
-        } else if d[i][j] == d[i - 1][j] + 1 {
+        } else if d[i][j] == d[i - 1][j] + ONE {
             bad.push((i - 1, format!("{}>-", a[i - 1].word)));
             i -= 1;
         } else {
@@ -424,7 +429,7 @@ pub fn misheard(want: &[Said], got: &[Said]) -> (f32, Vec<(usize, String)>) {
         }
     }
     bad.reverse();
-    (d[a.len()][b.len()] as f32 / a.len().max(1) as f32, bad)
+    (d[a.len()][b.len()] as f32 / (ONE * a.len().max(1)) as f32, bad)
 }
 
 /// What a listener understood of a whole video.
@@ -468,10 +473,15 @@ mod tests {
     }
     #[test]
     fn words_that_sound_the_same_are_heard_right() {
-        let said = |t: &str| t.split(' ').map(|w| Said { word: w.into(), sound: w.replace("gi", "d") }).collect::<Vec<_>>();
+        let said = |t: &str| t.split(' ').map(|w| Said { word: w.into(), sound: w.replace("gi", "d"), foreign: w == "Owney" }).collect::<Vec<_>>();
         assert_eq!(misheard(&said("người giơ súng"), &said("người dơ súng")), (0.0, vec![]));
         let (e, bad) = misheard(&said("người giơ súng"), &said("người xuống"));
         assert!(e > 0.6 && bad == [(1, "giơ>-".into()), (2, "súng>xuống".into())], "{bad:?}");
+        // a foreign name is written as it sounds, but it has to be there
+        let (e, bad) = misheard(&said("chú Owney ngủ"), &said("chú one ngủ"));
+        assert!(e < 0.02 && bad.is_empty(), "{e} {bad:?}");
+        assert!(misheard(&said("chú Owney ngủ"), &said("chú ô nây ngủ")).0 < 0.11);
+        assert_eq!(misheard(&said("chú Owney ngủ"), &said("chú ngủ")).1, [(1, "Owney>-".into())]);
     }
     #[test]
     fn the_line_that_nobody_understands_is_named() {

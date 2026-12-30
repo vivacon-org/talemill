@@ -38,6 +38,8 @@ pub enum Work {
         #[serde(default)]
         end: String,
     },
+    /// A copy of a finished video, told in another language ("" = English).
+    Retell { channel: String, slug: String, language: String, formats: Vec<Aspect> },
     /// Only the pictures of a painted film; of one shot, or of all.
     Paint { channel: String, slug: String, formats: Vec<Aspect>, shot: Option<usize> },
 }
@@ -51,13 +53,13 @@ pub enum Hand {
 
 impl Work {
     fn hand(&self) -> Hand {
-        if matches!(self, Work::Order(_) | Work::Teaser { .. }) { Hand::Writer } else { Hand::Drawer }
+        if matches!(self, Work::Order(_) | Work::Teaser { .. } | Work::Retell { .. }) { Hand::Writer } else { Hand::Drawer }
     }
     /// The video it is about.
     pub fn whose(&self) -> (&str, &str) {
         match self {
             Work::Order(o) => (&o.channel, &o.slug),
-            Work::Make { channel, slug, .. } | Work::Words { channel, slug, .. } | Work::Teaser { channel, slug, .. } | Work::Paint { channel, slug, .. } => (channel, slug),
+            Work::Make { channel, slug, .. } | Work::Words { channel, slug, .. } | Work::Teaser { channel, slug, .. } | Work::Retell { channel, slug, .. } | Work::Paint { channel, slug, .. } => (channel, slug),
         }
     }
 }

@@ -25,8 +25,8 @@ What has to be installed first is under [Set up](#set-up).
    look** to stop before drawing. *My own text* skips the writer, and
    *My pictures* makes the video of pictures that you have ([below](#a-video-from-my-pictures)).
    **Plan it with me** lets you decide before a word is written: tick the facts,
-   choose the first sentence, put the steps in order. For a long video you choose the
-   chapters: tick the proposals, add your own, change the order.
+   choose the first sentence, put the steps in order. For a long video of several stories
+   you choose them: tick the proposals, add your own, change the order.
 
 **True or invented?** is chosen for every video:
 
@@ -54,9 +54,16 @@ where the facts allow it.
 **One video, one format.** A long video is wide, for YouTube. All others are tall, for Shorts, TikTok
 and Reels. Nothing is made twice; under *Finish* you can choose the other format for one video.
 
-**Teasers.** A long video brings its own advertising: a Short of about 30 seconds that shows the
-beginning of one chapter, stops right before the surprise and sends people to the full video. The switch
-is under *Length*, *Long*, and so is how the teaser stops: with a question, a twist, an unsaid word, half
+**A long video is one video about your idea.** Before a word is written the studio studies the story: the article
+about it, those about its people, places and organisations, how things worked at that time, and old books and
+newspapers. Then it plans the whole story around one question that only the end answers, writes it in about
+8 parts, and every part knows what was told before. The parts are the chapters on YouTube, not videos of their
+own. If too little is known for ten minutes, it says so and does not fill the time with something else.
+*Several stories about one theme* is the other choice under *Length*, *Long*.
+
+**Teasers.** A long video can have its own advertising: a Short of about 30 seconds that shows the
+beginning of one chapter, stops right before the surprise and sends people to the full video. It is made
+only if you switch it on, under *Length*, *Long*. There you also choose how the teaser stops: with a question, a twist, an unsaid word, half
 of the truth, or danger that arrives. *The writer chooses* takes the one that fits, and not the one of the
 last teasers. For a video that is there already: *Finish*, *Make a teaser*. In YouTube
 Studio, choose the full video as the *Related video* of the Short: links in its description cannot be
@@ -74,7 +81,7 @@ You can change everything at every step, also while the video is being made:
 |---|---|
 | **1 Story** | Change, cut, join and remove sentences. *Rewrite* offers three other versions. *Is it boring?* shows the sentences where somebody who does not know the story would leave. |
 | **2 Pictures** | Pick a word, then change what happens there: faces, poses, clothes, things, words, sounds, camera, place. Or click on something in the picture and pull it. Moving drawings have their own settings: month, cities, planets, formation. |
-| **3 Sound** | 11 voices, speed, 54 tunes, volumes. *Feeling*: the voice acts the story: joyful, sad, tense, dry and ten more, with weight on the words that matter. New stories have it; for an older one press *Let the voice act*. To change one sentence, click its mood in step 1. |
+| **3 Sound** | 11 voices, speed, 54 tunes, volumes. *Captions* on or off, and a copy of the video in the other language. *Feeling*: the voice acts the story: joyful, sad, tense, dry and ten more, with weight on the words that matter. New stories have it; for an older one press *Let the voice act*. To change one sentence, click its mood in step 1. |
 | **4 Style** | Your video in every style. *Make my own* changes lines, colours, letters and paper. |
 | **5 Finish** | Title, thumbnail, format, the file, teasers, text for the upload, subtitles in 18 languages, quality check. |
 
@@ -107,10 +114,13 @@ to copy it: [docs/DATABASE.md](docs/DATABASE.md).
 
 ## Styles
 
-32 of them. In two of them every picture is **painted by a picture model on this computer**, free and
+33 of them. In three of them every picture is **painted by a picture model on this computer**, free and
 without a network ([docs/PAINTED.md](docs/PAINTED.md)):
 
 - **Anime film:** pictures that fill the screen, close-ups, whip pans, speed lines, eyes that blink
+- **TV anime:** the same, but in the strongest shots people really move: every drawing is painted anew,
+  eight a second. It needs 21.7 GB more (`./run.sh setup --moves`, or the second button of the
+  painter) and two hours or more for a video, so let it work over night
 - **American comic:** pages with panels, the camera travels from one to the next, sound words,
   people who step out of their panel
 
@@ -216,6 +226,24 @@ background in the colour of its own paper, and the camera goes gently to what ma
   *Plug-ins*, *Listener* you choose how often, or switch it off.
 - Use only pictures that you made or may use, and name who made them: it goes into the description.
 
+## Language and captions
+
+Two choices where you order a video:
+
+- **Language:** *English* or *Tiếng Việt*. The voice, the title, the description and the words in the
+  picture are in this language. The story is found, checked and staged in English, because the sources
+  and the rules know English; then the writer tells it again in Vietnamese, sentence by sentence, and
+  everything still happens at its word. That takes a few minutes more for a Short, and 10 to 20
+  minutes more for a long video. Your idea can be in Vietnamese too, and your own Vietnamese text is
+  said exactly as you wrote it.
+- **Captions:** the words that stand in the picture while the voice says them, *shown* or *not shown*.
+  Without a choice they are in Shorts and not in long videos. You can change it later in step 3, Sound.
+
+The settings of a channel say how its new videos begin. A video that is there already gets a copy in the
+other language in step 3, Sound; the first one stays as it is. *Choose all pictures again* works only in the
+English one. The experiments that are worked out by code keep a few English words in their drawings.
+Vietnamese needs its voice once ([above](#a-video-from-my-pictures)).
+
 ## Subtitles in other languages
 
 *Finish* → *Subtitles in other languages*: click a language. Every line can be changed
@@ -225,7 +253,8 @@ letters, too long to read. It cannot judge whether a joke works in Hindi.
 
 - **YouTube:** download the `.srt` and add it under *Subtitles*; title and description are there too.
 - **TikTok, Reels:** *Make a video with these words* draws them into the picture
-  (languages with Latin or Cyrillic letters). The voice and the signs stay English.
+  (languages with Latin or Cyrillic letters). The voice and the signs stay as they are.
+- **A Vietnamese video** can have English subtitles too.
 - **Every new video:** choose the languages in the settings of the channel.
 
 ## Rights
@@ -236,6 +265,7 @@ letters, too long to read. It cannot judge whether a joke works in Hindi.
 | Sound effects | made by this program | no |
 | Characters and backgrounds | drawn by this program | no |
 | Icons: Fluent Emoji | MIT | no, in videos |
+| Movement in TV anime: AniSora V3.2 | Apache 2.0, also to earn money | no; the upload text says that an AI model painted the pictures |
 | Painted pictures: FLUX.2 klein 4B | Apache 2.0, also to earn money | no; the upload text says that an AI model painted them |
 | Voice: Kokoro 82M | Apache 2.0 | no |
 | Vietnamese voice: VieNeu-TTS v3 Turbo | Apache 2.0; its makers allow the preset voices in videos that earn money | no; the upload text says that a computer speaks |
@@ -318,7 +348,7 @@ STUDIO_PASSWORD='at least 8 letters' ./run.sh serve --listen 0.0.0.0:4100
 
 ## When something goes wrong
 
-The card of a video that failed says why, and **Try again** goes on after what is finished: the chapters
+The card of a video that failed says why, and **Try again** goes on after what is finished: the parts
 of a long video are not written twice.
 
 The log has the whole story. The terminal in which the studio runs shows it, and so does `./run.sh log`

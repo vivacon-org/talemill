@@ -18,7 +18,7 @@ use std::time::UNIX_EPOCH;
 use studio_domain::channel::Channel;
 use studio_domain::library::{Past, Topic, Written};
 use studio_domain::script::{self, Script};
-use studio_domain::subtitle::{LANGUAGES, Track, language};
+use studio_domain::subtitle::{self, Track, language};
 
 #[derive(Default, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -108,7 +108,7 @@ impl Studio {
             }
             self.library.save_video(&Written { channel: id.clone(), title: s.get("title").into(), script: text, changed_at: at, slug: slug.clone(), ..Default::default() }, None)?;
             new += 1;
-            for l in LANGUAGES.iter() {
+            for l in subtitle::all() {
                 let f = dir.join("subtitles").join(format!("{slug}.{}.toml", l.code));
                 if f.exists() {
                     let t: Track = toml::from_str(&read_to_string(&f)?).with_context(|| f.display().to_string())?;

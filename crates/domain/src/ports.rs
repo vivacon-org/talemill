@@ -8,7 +8,7 @@ use crate::library::{Deed, Past, State, Topic, Written};
 use crate::storyboard::{Aspect, Storyboard};
 use crate::style::Style;
 use crate::subtitle::Track;
-use anyhow::Result;
+use anyhow::{Result, bail};
 use std::path::Path;
 
 /// Speech for one line, with the time of every word.
@@ -25,6 +25,8 @@ pub struct Speech {
 pub struct Said {
     pub word: String,
     pub sound: String,
+    /// A name or a word of another language: whoever listens writes it as it sounds to them, "Owney" as "one".
+    pub foreign: bool,
 }
 
 /// Something to choose from a list: a voice or a piece of music.
@@ -63,6 +65,9 @@ pub struct Plug {
     pub cost: String,
     /// What is missing before it can work; empty = ready.
     pub problem: String,
+    /// It works, but it could do more: what the button gets then.
+    #[serde(default)]
+    pub more: String,
     /// It can fetch what is missing by itself: what the button says ("Download, 7 GB").
     pub fetch: String,
     /// How far the fetching is, while it runs.
@@ -234,6 +239,35 @@ pub struct Painted {
     pub figure: Vec<u8>,
 }
 
+/// A picture in which something shall happen.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Moving {
+    /// JPEG or PNG. The movement begins with it.
+    pub picture: Vec<u8>,
+    /// What happens.
+    pub words: String,
+    /// What the picture shows. Without it nobody knows whether something white is dough or a bowl.
+    pub shows: String,
+    /// The one person in it, alone, so that they keep their face; empty = nobody, or more than one.
+    pub like: Vec<u8>,
+    /// So large is every drawing painted.
+    pub width: u32,
+    pub height: u32,
+    pub seed: u64,
+    /// And so large is it in the film, on its long side.
+    pub large: u32,
+}
+
+/// The drawings of a movement.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Moved {
+    /// JPEG or PNG.
+    pub drawings: Vec<Vec<u8>>,
+    /// Which one is seen, for every moment of the movement (painting::RATE of them are a second). Where
+    /// nothing moves, a drawing stays for more than one.
+    pub shown: Vec<usize>,
+}
+
 /// Paints a picture from words. It takes a minute or two, so every picture is kept.
 pub trait Painter: Send + Sync {
     fn name(&self) -> &str;
@@ -243,6 +277,15 @@ pub trait Painter: Send + Sync {
     }
     /// "go_on" is asked again and again; no = stop with an error.
     fn paint(&self, w: &Wanted, go_on: &dyn Fn() -> bool) -> Result<Painted>;
+    /// The same for pictures that move.
+    fn can_move(&self) -> Result<()> {
+        bail!("this painter makes only pictures that stand still")
+    }
+    /// All drawings of a movement. It takes ten to twenty minutes.
+    fn moves(&self, _: &Moving, _go_on: &dyn Fn() -> bool) -> Result<Moved> {
+        self.can_move()?;
+        bail!("this painter makes only pictures that stand still")
+    }
     /// Nobody needs it for a while: gives back the memory that it can fill again by itself.
     fn rest(&self) {}
 }

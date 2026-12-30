@@ -1,6 +1,6 @@
 //! The addresses of the web app.
 use crate::history::{self, Tell, tell};
-use crate::jobs::{IMPROVED, WARNINGS, Work, imagine, made, measured, shots, tease, with_the_film};
+use crate::jobs::{IMPROVED, WARNINGS, Work, imagine, made, measured, retell, shots, tease, with_the_film};
 use crate::shelf::prune;
 use crate::trail::{Why, trail};
 use crate::{Server, guard, pictures};
@@ -21,7 +21,7 @@ use studio_app::Episode;
 use studio_app::kinds::credit;
 use studio_app::posts::Film;
 use studio_domain::acting;
-use studio_domain::album::speaks;
+use studio_domain::album::{speaks, tongue};
 use studio_domain::channel::Channel;
 use studio_domain::files::{self, Source};
 use studio_domain::hook::Pitch;
@@ -121,6 +121,7 @@ pub fn router(s: Srv) -> Router {
         .route("/api/videos/{c}/{v}/posts", get(posts).post(add_post))
         .route("/api/videos/{c}/{v}/posts/{id}", put(count).delete(remove_post))
         .route("/api/videos/{c}/{v}/copy", post(copy_video))
+        .route("/api/videos/{c}/{v}/retell", post(retell_video))
         .route("/api/videos/{c}/{v}/restage", post(restage))
         .route("/api/videos/{c}/{v}/paint", post(paint))
         .route("/api/videos/{c}/{v}/imagine", post(describe))
@@ -290,7 +291,10 @@ async fn order(State(s): State<Srv>, Json(mut o): Json<Order>) -> Told<Job> {
                 o.style = studio_app::album::AS_THEY_ARE.into();
             }
             s.studio.ready_for_pictures(&shots(&o))?;
+        } else {
+            s.studio.ready_to_tell(&o.language)?;
         }
+        ensure!(["", "on", "off"].contains(&o.captions.as_str()), "captions are on or off");
         ensure!(pictures || !o.idea.is_empty() || !o.text.trim().is_empty(), "write your idea first");
         ensure!(o.idea.len() < 2000 && o.spirit.len() < 2000 && o.text.len() < 60_000, "this is too long for one video");
         let channel = s.studio.channel_as(&o.channel, &o.kind)?;
@@ -298,10 +302,14 @@ async fn order(State(s): State<Srv>, Json(mut o): Json<Order>) -> Told<Job> {
         s.studio.ready_for(&s.studio.style(if o.style.is_empty() { &channel.style } else { &o.style }))?;
         let kind = s.studio.kind(&channel.kind).with(o.truth);
         (o.fun, o.computed) = (kind.fun(), kind.computed());
+        // a quiz or a countdown has no story that could be told for ten minutes
+        o.several |= kind.many();
+        // the parts of one story are no Shorts: alone nobody understands them
+        o.shorts &= o.several;
         if o.computed && o.text.trim().is_empty() {
             // it has one length; and what it cannot work out it says at once, not in the queue
             o.length.clear();
-            s.studio.tell(&o.idea, &channel)?;
+            s.studio.tell(&s.studio.in_english(&o.idea), &channel)?;
         }
         let own = if pictures { o.pictures.iter().map(|p| p.text.trim()).find(|t| !t.is_empty()).unwrap_or("My pictures") } else { o.text.trim() };
         let name = if o.idea.is_empty() { own.chars().take(60).collect::<String>() } else { o.idea.clone() };
@@ -318,7 +326,7 @@ async fn order(State(s): State<Srv>, Json(mut o): Json<Order>) -> Told<Job> {
 async fn plan_facts(State(s): State<Srv>, Json(o): Json<Order>) -> Answer<Json<Sheet>> {
     let v = slow(&s, move |s| {
         ensure!((1..2000).contains(&o.idea.trim().len()), "write your idea first");
-        s.studio.look_up(o.idea.trim(), &s.studio.kind(&s.studio.channel_as(&o.channel, &o.kind)?.kind).with(o.truth))
+        s.studio.look_up(&s.studio.in_english(o.idea.trim()), &s.studio.kind(&s.studio.channel_as(&o.channel, &o.kind)?.kind).with(o.truth))
     });
     Ok(Json(v.await?))
 }
@@ -329,7 +337,7 @@ async fn plan_think(State(s): State<Srv>, Json(o): Json<Order>) -> Answer<Json<T
         ensure!((1..2000).contains(&o.idea.trim().len()), "write your idea first");
         let channel = in_spirit(s.studio.channel_as(&o.channel, &o.kind)?, &o.spirit);
         let kind = s.studio.kind(&channel.kind).with(o.truth);
-        s.studio.think(o.idea.trim(), &channel, &kind, &o.wish)
+        s.studio.think(&s.studio.in_english(o.idea.trim()), &channel, &kind, &o.wish)
     });
     Ok(Json(v.await?))
 }
@@ -341,7 +349,7 @@ async fn plan_chapters(State(s): State<Srv>, Json(o): Json<Order>) -> Answer<Jso
         let channel = in_spirit(s.studio.channel_as(&o.channel, &o.kind)?, &o.spirit);
         let kind = s.studio.kind(&channel.kind).with(o.truth);
         let taken: Vec<String> = o.wish.points.iter().map(|p| studio_app::long::subject(p).0).collect();
-        s.studio.propose_chapters(o.idea.trim(), &channel, &kind, &taken)
+        s.studio.propose_chapters(&s.studio.in_english(o.idea.trim()), &channel, &kind, &taken)
     });
     Ok(Json(v.await?))
 }
@@ -601,6 +609,11 @@ async fn copy_video(State(s): State<Srv>, Path((c, v)): Path<(String, String)>) 
     Ok(Json(slug.await?))
 }
 
+/// A copy of the video that is told in another language; the body: which one, "" = English.
+async fn retell_video(State(s): State<Srv>, Path((c, v)): Path<(String, String)>, Json(language): Json<String>) -> Answer<Json<Job>> {
+    Ok(Json(slow(&s, move |s| retell(s, &c, &v, &language)).await?))
+}
+
 /// The video in all its languages, line by line, with what the checks say.
 fn all_languages(s: &Server, c: &str, v: &str) -> anyhow::Result<Vec<Subtitles>> {
     let st = &s.studio;
@@ -680,6 +693,7 @@ async fn restage(State(s): State<Srv>, Path((c, v)): Path<(String, String)>) -> 
     let sc = slow(&s, move |s| {
         let was = s.studio.written(&c, &v)?;
         let old = script::parse(&was.script)?;
+        ensure!(old.get("language").is_empty(), "The studio chooses pictures by the English words. Choose them again in the English video, and then make a copy of it in {}.", tongue(old.get("language")).name);
         let (channel, kind) = (s.studio.channel(&c)?, s.studio.kind(old.get("kind")));
         let new = match kind.play.as_str() {
             "versus" | "talk" | "chat" => s.studio.stage_as(&kind, &play::again(&old, &s.studio.shared_cast()), &channel, &[], &[])?,
@@ -930,7 +944,7 @@ struct Save {
 async fn file(State(s): State<Srv>, Path((c, v, name)): Path<(String, String, String)>, Query(q): Query<Save>, req: Request) -> Answer<Response> {
     let e = open(&s, &c, &v)?;
     let ok = [format!("{v}-tall.mp4"), format!("{v}-wide.mp4"), "thumbnail-tall.jpg".into(), "thumbnail-wide.jpg".into()];
-    let words = subtitle::LANGUAGES.iter().any(|l| ["tall", "wide"].iter().any(|a| name == format!("{v}-{a}-{}.mp4", l.code)));
+    let words = subtitle::all().any(|l| ["tall", "wide"].iter().any(|a| name == format!("{v}-{a}-{}.mp4", l.code)));
     if !ok.contains(&name) && !words {
         return Err(Fail::text("there is no such file"));
     }

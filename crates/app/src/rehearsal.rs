@@ -20,11 +20,16 @@ struct Desk {
 pub struct Rehearsal {
     desk: Mutex<Desk>,
     wake: Condvar,
+    /// The story will be told in another language: nobody says these words.
+    silent: bool,
 }
 
 impl Rehearsal {
     /// A newer version of the same story: the old one is forgotten.
     pub fn instead(&self, s: Script) {
+        if self.silent {
+            return;
+        }
         let mut d = self.lock();
         d.waiting.clear();
         d.waiting.push_back(s);
@@ -34,6 +39,9 @@ impl Rehearsal {
 
     /// Another story, after those that wait already.
     pub fn next(&self, s: Script) {
+        if self.silent {
+            return;
+        }
         self.lock().waiting.push_back(s);
         self.wake.notify_one();
     }
@@ -88,7 +96,13 @@ impl Studio {
     /// Does the work while somebody speaks what it hands over. The voice stops at the next
     /// sentence when the work is done; what is still missing is spoken when it is needed.
     pub fn rehearse<T>(&self, work: impl FnOnce(&Rehearsal) -> T) -> T {
-        let r = Rehearsal::default();
+        self.rehearse_in("", work)
+    }
+
+    /// The same for a video in this language ("" = English). A story is written in English first, so for all
+    /// others nobody speaks yet.
+    pub fn rehearse_in<T>(&self, language: &str, work: impl FnOnce(&Rehearsal) -> T) -> T {
+        let r = Rehearsal { silent: !language.is_empty(), ..Default::default() };
         std::thread::scope(|s| {
             s.spawn(|| r.speak(&self.narrator()));
             let _curtain = Curtain(&r);

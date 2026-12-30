@@ -114,8 +114,11 @@ pub struct Order {
     pub text: String,
     /// The user's own pictures, in the order in which they are seen; the video is made of them.
     pub pictures: Vec<Page>,
-    /// Only with pictures: the language of the video ("" = English), and who made them.
+    /// The language in which it is told ("" = English), as in domain::album::TONGUES.
     pub language: String,
+    /// Whether the words stand in the picture while they are said: "on", "off", or "" = as usual for its format.
+    pub captions: String,
+    /// Only with pictures: who made them.
     pub credit: String,
     /// The topic of the list that it is about, and how it should feel; 0 and "" = none.
     pub topic: u64,
@@ -131,7 +134,11 @@ pub struct Order {
     pub calm: bool,
     /// What keeps people in it: "knows, thing, falls", "none"; "" = the studio chooses.
     pub tension: String,
-    /// Only a long video: also a teaser for it, and a Short from every chapter.
+    /// Only a long video: it tells several stories that belong to the idea, one after the other. Without
+    /// it the whole video tells one story, the one that was asked for.
+    pub several: bool,
+    /// Only a long video, and only when the user wants them: also a teaser for it, and a Short from
+    /// every one of several stories.
     pub teaser: bool,
     /// How the teaser stops (domain::teaser::ENDS); "" = the writer chooses.
     pub teaser_end: String,

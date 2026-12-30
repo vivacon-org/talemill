@@ -26,6 +26,7 @@ pub mod plan;
 pub mod play;
 pub mod ports;
 pub mod repair;
+pub mod retell;
 pub mod review;
 pub mod script;
 pub mod shots;

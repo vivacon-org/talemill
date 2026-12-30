@@ -160,6 +160,47 @@ licence = "Apache-2.0"
 only = "painter"
 mb = 176
 
+# People who move, for the style "TV anime": only with "./run.sh setup --moves", or with the second button
+# of the painter. AniSora V3.2 by bilibili, made for Japanese animation; free, also to earn money.
+
+[[file]]
+path = "models/painter/moves-high.gguf"
+url = "https://huggingface.co/youcef079/Index-Anisora-V3.2-GGUF/resolve/f44bdc8bd8fbe4d11689ffc66724da4124754563/High/Index-Anisora-V3.2-High-Q4_0.gguf"
+sha256 = "92e3be26fb0f5b41bf976528dbecc693b182ee454b919e81e439539c9c048e4a"
+licence = "Apache-2.0"
+only = "moves"
+on = "macos-aarch64"
+mb = 9033
+
+[[file]]
+path = "models/painter/moves-low.gguf"
+url = "https://huggingface.co/youcef079/Index-Anisora-V3.2-GGUF/resolve/f44bdc8bd8fbe4d11689ffc66724da4124754563/Low/Index-Anisora-V3.2-Low-Q4_0.gguf"
+sha256 = "afae95b2e3a3e501a27f8edc64909471c52edfeb0e76f51b403c502482d4df5c"
+licence = "Apache-2.0"
+only = "moves"
+on = "macos-aarch64"
+mb = 9033
+
+# reads the words
+[[file]]
+path = "models/painter/moves-words.gguf"
+url = "https://huggingface.co/city96/umt5-xxl-encoder-gguf/resolve/b535255bee98c2b0a59ea7c0ae2dcd0c6657b3b7/umt5-xxl-encoder-Q4_K_M.gguf"
+sha256 = "17cf97a5bbbc60a646d6105b832b6f657ce904a8a1ad970e4b59df0c67584a40"
+licence = "Apache-2.0"
+only = "moves"
+on = "macos-aarch64"
+mb = 3655
+
+# makes pictures out of what the model thinks: small and quick, and the painter draws them anew anyway
+[[file]]
+path = "models/painter/moves-eyes.safetensors"
+url = "https://huggingface.co/Kijai/WanVideo_comfy/resolve/8260d429d19fd7a72304cad059160b95d843913f/taew2_1.safetensors"
+sha256 = "a870ebc6a8bc36bb4124c304341e7b258ab4010e365743fbac2dc43af98cf9b2"
+licence = "MIT"
+only = "moves"
+on = "macos-aarch64"
+mb = 23
+
 # The Vietnamese voice: only with "./run.sh setup --vietnamese", or with the button under Settings, Plug-ins.
 # VieNeu-TTS v3 Turbo by Pham Nguyen Ngoc Bao. Free, also to earn money; the people behind the voices agreed.
 

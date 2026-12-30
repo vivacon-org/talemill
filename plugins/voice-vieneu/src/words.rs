@@ -30,9 +30,11 @@ impl Words {
     pub fn heard(&self, text: &str) -> Vec<Said> {
         let sound = |w: &str| {
             let d = &self.sounds.dict;
-            d.lookup_common(w).map(|p| p.0).or(d.lookup_merged(w)).map_or_else(|| self.sounds.phonemize(w), |p| p.replace("<en>", ""))
+            let known = d.lookup_common(w).map(|p| p.0).or(d.lookup_merged(w)).map(|p| p.to_string());
+            let foreign = known.as_ref().is_none_or(|p| p.contains("<en>")) && w.chars().any(char::is_alphabetic);
+            (known.map_or_else(|| self.sounds.phonemize(w), |p| p.replace("<en>", "")), foreign)
         };
-        self.said(text).split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(|w| Said { word: w.into(), sound: sound(w) }).collect()
+        self.said(text).split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(|w| { let (sound, foreign) = sound(w); Said { word: w.into(), sound, foreign } }).collect()
     }
 
     /// What is said for one word of the script, with the sign at its end.

@@ -1,7 +1,7 @@
 //! "My pictures": the quickest way to a video. Pictures in an order; everything else can stay empty.
 use crate::api;
 use crate::app::{Page as Place, Step, app};
-use crate::parts::Chip;
+use crate::parts::{Chip, Switch};
 use leptos::prelude::*;
 use leptos::task::spawn_local;
 use studio_api::domain::album::{by_name, speaks, tongue};
@@ -21,6 +21,7 @@ pub fn MyPictures(channel: String) -> impl IntoView {
     // most people make their videos in one language, and the pictures in one name
     let last = |k: &str| memory().and_then(|s| s.get_item(k).ok().flatten()).unwrap_or_default();
     let language = RwSignal::new(tongue(&last("tongue")).code.to_string());
+    let captions = RwSignal::new(true);
     let credit = RwSignal::new(last("credit"));
     let there = Memo::new(move |_| app.boot.with(|b| b.voices.iter().any(|v| speaks(v, &language.get()))));
     let (coming, over, sending) = (RwSignal::new(0usize), RwSignal::new(false), RwSignal::new(false));
@@ -67,6 +68,7 @@ pub fn MyPictures(channel: String) -> impl IntoView {
             pictures: pages.get_untracked(),
             idea: idea.get_untracked(),
             language: language.get_untracked(),
+            captions: if captions.get_untracked() { String::new() } else { "off".into() },
             credit: credit.get_untracked(),
             voice: voice.get_untracked(),
             music: music.get_untracked(),
@@ -147,6 +149,7 @@ pub fn MyPictures(channel: String) -> impl IntoView {
                 </select>
             </label>
         </div>
+        <Switch label="Captions: the words stand in the picture while the voice says them" on=captions set=Callback::new(move |v| captions.set(v)) />
         {move || (!there.get()).then(|| view! { <p class="hint">{format!("The voice for {} is not on this computer yet: 0.6 GB, free. ", tongue(&language.get()).name)}<a href=Place::Plugs.write()>"Get it under Plug-ins"</a>"."</p> })}
         <div class="go">
             <button class="big" disabled=busy on:click=move |_| send(false)>"Make the video"</button>

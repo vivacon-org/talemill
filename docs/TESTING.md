@@ -54,7 +54,8 @@ little differently; without a graphics chip these tests are skipped.
 
 A painted film is tested with a painter that needs no model: pictures are painted once, only what
 changed is painted again, a stopped painting goes on where it was, and every video keeps its own
-pictures. With the real model: `cargo test --release -p painter-sdcpp -- --ignored`.
+pictures. Its people move too, in a black, a red and a white drawing. With the real model:
+`cargo test --release -p painter-sdcpp -- --ignored`.
 
 The loops that correct a video have tests of their own: every reason to stop, a writer that
 never learns, a correction that brings a new mistake. All short scripts are corrected twice:

@@ -35,14 +35,15 @@ impl PictureSource for Commons {
         };
         // one question a second at most, and more patience when it is busy
         std::thread::sleep(Duration::from_secs(1));
-        let mut v = get()?;
+        let mut answer = get();
         for wait in [2, 3, 5, 8, 15, 30] {
-            if !v["error"]["code"].as_str().is_some_and(|c| c.contains("busy") || c.contains("ratelimited")) {
+            if !busy(&answer) {
                 break;
             }
             std::thread::sleep(Duration::from_secs(wait));
-            v = get()?;
+            answer = get();
         }
+        let v = answer?;
         if let Some(e) = v["error"]["info"].as_str() {
             bail!("{e}");
         }
@@ -64,6 +65,14 @@ impl PictureSource for Commons {
 
     fn site(&self) -> &str {
         SITE
+    }
+}
+
+/// It asks for patience, in the answer or instead of one (429, 503).
+fn busy(answer: &Result<Value>) -> bool {
+    match answer {
+        Ok(v) => v["error"]["code"].as_str().is_some_and(|c| c.contains("busy") || c.contains("ratelimited")),
+        Err(e) => matches!(e.downcast_ref::<ureq::Error>(), Some(ureq::Error::StatusCode(429 | 503))),
     }
 }
 
@@ -147,6 +156,13 @@ mod tests {
             "thumburl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Old_bridge.jpg/330px-Old_bridge.jpg?utm_source=x",
             "extmetadata": { "LicenseShortName": v(licence), "License": v(code), "Artist": v("<a href='x'>Jane\n Doe</a>"), "Restrictions": v(held) } }] })
     }
+    #[test]
+    fn waits_when_it_is_asked_to() {
+        let no = |code| Err(ureq::Error::StatusCode(code)).context("Wikimedia Commons does not answer");
+        assert!(busy(&no(429)) && busy(&no(503)) && !busy(&no(404)));
+        assert!(busy(&Ok(json!({ "error": { "code": "cirrussearch-too-busy-error" } }))) && !busy(&Ok(json!({ "query": {} }))));
+    }
+
     #[test]
     fn takes_only_what_is_free() {
         let p = picture(&page("Public domain", "pd", "")).unwrap();

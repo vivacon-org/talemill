@@ -6,6 +6,7 @@ use crate::script::{Args, Cue, Script};
 use crate::storyboard::{ActorTrack, Scene, Storyboard, TimedWord};
 use crate::style::Style;
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 
 /// How near the camera is.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -57,10 +58,19 @@ pub struct Shot {
     pub said: String,
     pub who: Vec<Figure>,
     pub act: Act,
+    /// When and where it is, and what one sees there. Empty = today, or nobody has said it.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub world: String,
 }
 
-/// The arguments of the camera that order a picture.
-pub const ORDERS: [&str; 3] = ["see", "shot", "take"];
+/// The arguments of the camera that order a picture. "world" is only for one that shows another time or
+/// place than the story.
+pub const ORDERS: [&str; 4] = ["see", "shot", "take", "world"];
+/// Where a script says when and where its story happens: in its header.
+pub const WORLD: &str = "world";
+/// How somebody looks in this story, in words: an argument of the person. It wins over the clothes that the
+/// studio can draw, because a painter can paint any.
+pub const LOOKS: &str = "looks";
 
 /// A shot that is shorter is not seen, one that is longer is boring.
 const SHORT: f32 = 2.2;
@@ -97,6 +107,47 @@ pub fn shots(b: &Storyboard) -> Vec<Shot> {
     out
 }
 
+/// Quotation marks and brackets have a meaning in a script.
+fn plain(v: &str) -> String {
+    v.replace(['"', '{', '}', '\n', '\r'], " ").split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// Writes into the script when and where the story happens. An empty text takes it back.
+pub fn settle(s: &mut Script, world: &str) {
+    let v = plain(world);
+    if v.is_empty() { s.meta.remove(WORLD) } else { s.meta.insert(WORLD.into(), v) };
+}
+
+/// Writes into the script how somebody looks in this story: "name" is what the pictures call them, "shared"
+/// are the characters of all scripts. An empty text takes it back.
+pub fn dress(s: &mut Script, shared: &BTreeMap<String, (String, Args)>, name: &str, looks: &str) {
+    let looks = plain(looks);
+    let put = |a: &mut Args| { if looks.is_empty() { a.remove(LOOKS) } else { a.insert(LOOKS.into(), looks.clone()) }; };
+    let mut kinds: Vec<String> = vec![];
+    for sc in &mut s.scenes {
+        let all = sc.setup.iter_mut().chain(sc.lines.iter_mut().flat_map(|l| l.words.iter_mut().flat_map(|w| &mut w.cues).chain(&mut l.tail)));
+        for c in all {
+            let Cue::Enter { kind, args, .. } = c else { continue };
+            if kind == "person" && someone(args) == name {
+                put(args);
+            } else if name_of(kind).to_lowercase() == name && !kinds.contains(kind) {
+                kinds.push(kind.clone());
+            }
+        }
+    }
+    for k in kinds {
+        let Some(mut def) = s.cast.get(&k).or(shared.get(&k)).cloned() else { continue };
+        put(&mut def.1);
+        // who looks as in every other script needs no line in this one
+        if shared.get(&k) == Some(&def) { s.cast.remove(&k) } else { s.cast.insert(k, def) };
+    }
+}
+
+/// What the pictures call a person without a name.
+fn someone(a: &Args) -> &'static str {
+    if look(a).split(|c: char| !c.is_alphabetic()).any(|w| ["woman", "girl"].contains(&w)) { "woman" } else { "man" }
+}
+
 /// Writes into the script what the picture that begins with this word shall be: "see", "shot", "take".
 /// An empty value takes an order back.
 pub fn order(s: &mut Script, word: usize, new: &Args) {
@@ -106,8 +157,7 @@ pub fn order(s: &mut Script, word: usize, new: &Args) {
     let at = w.cues.iter().position(mine).unwrap_or_else(|| { w.cues.insert(0, Cue::Camera(Args::new())); 0 });
     let Cue::Camera(args) = &mut w.cues[at] else { return };
     for (k, v) in new.iter().filter(|(k, _)| ORDERS.contains(&k.as_str())) {
-        // quotation marks and brackets have a meaning in a script
-        let v = v.replace(['"', '{', '}', '\n', '\r'], " ").split_whitespace().collect::<Vec<_>>().join(" ");
+        let v = plain(v);
         if v.is_empty() { args.remove(k) } else { args.insert(k.clone(), v) };
     }
     if args.is_empty() {
@@ -168,8 +218,7 @@ impl Now<'_> {
     }
     fn name(&self) -> String {
         match self.args.get("cast").unwrap_or(&self.track.kind).as_str() {
-            "person" if look(&self.args).contains("woman") => "woman".into(),
-            "person" => "man".into(),
+            "person" => someone(&self.args).into(),
             kind => name_of(kind).to_lowercase(),
         }
     }
@@ -253,7 +302,8 @@ fn one(b: &Storyboard, scene: usize, (start, end): (f32, f32), new_place: bool, 
     let word = b.words.iter().position(|w| w.start >= start).unwrap_or(b.words.len());
     let said = b.words.iter().filter(|w| w.start >= start && w.start < end).map(|w| w.text.as_str()).collect::<Vec<_>>().join(" ");
     let take = order.get("take").and_then(|t| t.parse().ok()).unwrap_or(0);
-    Shot { start, end, scene, word, size, see, told, take, said, who, act }
+    let world = order.get(WORLD).or(sc.args.get(WORLD)).or(b.meta.get(WORLD)).cloned().unwrap_or_default();
+    Shot { start, end, scene, word, size, see, told, take, said, who, act, world }
 }
 
 /// Does a text speak of this one? "rower" is in "the rower's boat", but not in "the grower".
@@ -412,6 +462,9 @@ fn colour(c: &str) -> String {
 /// How somebody looks, for a painter who has never seen them.
 pub fn look(a: &Args) -> String {
     let s = |k: &str| a.get(k).map(String::as_str).filter(|v| !matches!(*v, "0" | "none" | "off")).unwrap_or("");
+    if !s(LOOKS).is_empty() {
+        return s(LOOKS).trim_end_matches('.').to_string();
+    }
     if s("wear") == "creature" {
         return format!("a small round friendly furry creature with {} fur and big eyes", colour(s("top")));
     }
@@ -489,6 +542,29 @@ mod tests {
         let hero = who(&[("top", "purple"), ("cape", "yellow"), ("hat", "crown")]);
         assert!(hero.ends_with("wearing a purple shirt with a long yellow cape and a golden crown"), "{hero}");
         assert!(!who(&[("top", "purple")]).contains("cape"));
+    }
+
+    #[test]
+    fn a_story_says_when_it_happens_and_how_its_people_look() {
+        let shared: BTreeMap<String, (String, Args)> = crate::script::parse_cast("you = person wear=hoodie top=teal voice=am_michael\nfarmer = person wear=vest").into_iter().collect();
+        let text = "title: T\n---\n== farm\n@ you#a l; person#b r wear=suit; person#c wear=dress\nOne two three.\n";
+        let mut s = parse(text).unwrap();
+        let was = s.clone();
+        settle(&mut s, "Ancient Egypt: \"mud\" brick\nhouses");
+        dress(&mut s, &shared, "viewer", "an Egyptian man in a {white} linen tunic");
+        dress(&mut s, &shared, "man", "an Egyptian scribe in a long white robe");
+        dress(&mut s, &shared, "farmer", "nobody has seen this one");
+        let again = parse(&crate::script::print(&s)).unwrap();
+        assert_eq!((again.get(WORLD), again.cast.len()), ("Ancient Egypt: mud brick houses", 1));
+        let you = &again.cast["you"];
+        assert_eq!((you.0.as_str(), you.1["voice"].as_str(), look(&you.1).as_str()), ("person", "am_michael", "an Egyptian man in a white linen tunic"));
+        let who: Vec<String> = again.scenes[0].setup.iter().filter_map(|c| if let Cue::Enter { kind, args, .. } = c { (kind == "person").then(|| look(args)) } else { None }).collect();
+        assert_eq!(who, ["an Egyptian scribe in a long white robe", "a woman with short brown hair, wearing a long red dress"]);
+        // an empty text takes it back
+        settle(&mut s, " ");
+        dress(&mut s, &shared, "viewer", "");
+        dress(&mut s, &shared, "man", "");
+        assert_eq!(s, was);
     }
 
     fn board(text: &str) -> Storyboard {

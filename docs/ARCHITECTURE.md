@@ -49,8 +49,11 @@ whole studio, so it can be read, tested and exchanged alone:
 | Part | Job | Ports |
 |---|---|---|
 | `research`, `ideas` | idea to articles; topics | writer, facts |
+| `deep` | for a long video: the articles around the story too (people, places, how things worked, old newspapers). The writer names them and the paragraphs that matter, by number; code reads them and drops what does not belong to the story | writer, facts |
+| `long` | the plan of ten minutes, one question and about 8 parts, and the parts to one script; or several stories to one script | writer |
 | `draft`, `faults`, `claims`, `editor` | articles to a true, well told story | writer |
 | `pitch` | titles and thumbnails with survival and urgency; only asked when the first one has none | writer |
+| `retell` | a finished script in another language; what is asked and what is wrong with an answer is pure code in `domain/retell.rs` | translator or writer, voice |
 | `teaser` | the Short that brings people to a long video: a chapter up to the cliffhanger, which has five kinds (`domain/teaser.rs`) | writer, or none |
 | `learn` | the words of a video that worked: why people stay, step by step, and other stories with the same pull. No name, place or sentence of it comes back: `domain/lesson.rs` checks that with code | writer, facts |
 | `hints`, `staging`, `polish` | story to a script that moves | writer; none |
@@ -83,9 +86,11 @@ frames in small groups ahead of the sound.
 
 0. If the user plans: code picks the strongest sentences of the articles, the user ticks,
    adds, chooses the first sentence and the order. The writer must follow; the chosen
-   first sentence is put in by code, not by trust. For a long video the writer proposes
-   chapters with a reason and the user chooses; without a plan it searches, up to three
-   rounds, until the chapters are long enough. The reason must be in the article.
+   first sentence is put in by code, not by trust. A long video tells one story: it is studied
+   (`deep.rs`), planned as a whole, and written part by part; every part gets the plan and the words
+   before it. Only for several stories the writer proposes them with a reason and the user chooses;
+   without a plan it searches, up to three rounds, until they are long enough. The reason must
+   be in the article.
 1. The writer turns the idea into short searches; Wikipedia answers; the writer picks the
    articles; code checks that they really speak about the idea. Nothing found: stop, or invent
    the story, as the user chose for this video (`domain/truth.rs`).
@@ -159,6 +164,23 @@ reasons, which the user can read under *Finish*, "What the studio corrected by i
 - Only new videos are corrected. What you changed yourself stays; `studio improve` does it
   when you ask.
 
+## A video in another language
+
+Everything that knows what a sentence is about (articles, checks, staging) knows English. So a story is
+written and staged in English, saved, and then told again; when that fails, the order goes on there the
+next time.
+
+1. `domain/retell.rs` `open` lists every text that somebody hears or reads and that is not in the language
+   yet. In a spoken line a mark like `{1}` stands where something happens in the picture.
+2. `app/retell.rs` asks for 24 texts at a time, with the whole story, the names and the last answers before
+   them. `wrong` finds what is missing, too long, not in the language, or has lost a number or a mark;
+   only that is asked for again. A sentence that stays silent stops the work.
+3. `put` writes the answers into the script. A lost mark goes to the word that is as far into the sentence.
+4. The narrator gives a character whose voice does not speak the language one that does.
+
+The user's own words in another language go the other way: into English for the staging, and then they are
+put back as they were. One more language needs a voice, a line in `album::TONGUES` and its rule in `Tongue::has`.
+
 ## Subtitles in other languages
 
 1. `subtitle::spoken` cuts the storyboard into sentences with their times.
@@ -225,7 +247,7 @@ studio is open, to the terminal. From libraries only errors are kept. Rules:
 - Never log what the page sent, only the address: it can be a key. `writer-server` hides its key in errors.
 - A job has its number in every line (`job 13: ...`), so `grep "job 13"` tells its whole story.
 
-A job that failed can be done again. An order remembers its finished chapters (`Order.ready`, written by
+A job that failed can be done again. An order remembers its finished parts and their plan (`Order.ready`, written by
 `Jobs::ready`), and a long video never fails because of the sentences between them: a bad answer is asked
 for once more, and then the studio writes simple ones (`long.rs`, `framed` and `simple_frame`).
 

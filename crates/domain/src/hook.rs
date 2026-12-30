@@ -105,6 +105,9 @@ pub fn from(kind: &Kind) -> &'static str {
 /// What the writer hears about the beginning of a video.
 pub fn ask(kind: &Kind) -> String {
     let opens = kind.opens();
+    if kind.goes_on() {
+        return "HOW THIS PART BEGINS: in the middle of the story, because the viewer has seen the parts before it. This takes the place of everything above about a hook, about scene 1 and about the first sentence. Sentence 1 tells what happens next. No greeting, no new introduction, no question to the viewer, and nothing that was told already.\n".into();
+    }
     if kind.calm {
         let own = if opens.is_empty() { String::new() } else { format!("Sentence 1 still starts with \"{opens}\", because every video of this kind does.\n") };
         return format!("HOW THIS ONE BEGINS: calmly, without a hook. This takes the place of everything above about a hook and about the first sentence. Begin where the story begins: the place, the time, the person, and then one thing after the other, in the order in which it happened. No question to the viewer, no promise, and nothing from later in the story.\n{own}");

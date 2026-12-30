@@ -35,6 +35,11 @@ pub struct Look {
     title: Face,
     hand: Face,
     pub caption_face: Face,
+    /// Letters of another language that are written in this video. A font that lacks one of them is not used:
+    /// one font for the whole video looks better than two in one word.
+    pub letters: String,
+    /// 143.000 and not 143,000.
+    pub points: bool,
 }
 
 pub fn lum(c: u32) -> f32 {
@@ -99,7 +104,21 @@ impl Look {
         if b.meta.get("pictures").is_some_and(|p| p == studio_domain::album::OWN) {
             look.s.vignette = 0.0;
         }
+        if b.meta.get("language").is_some_and(|l| !l.is_empty()) {
+            let args = b.scenes.iter().flat_map(|s| std::iter::once(&s.args).chain(s.actors.iter().flat_map(|a| std::iter::once(&a.args).chain(a.changes.iter().map(|c| &c.args)))));
+            let texts = args.flat_map(|a| a.values()).chain([&b.title]).chain(b.meta.get("thumb"));
+            let own: std::collections::BTreeSet<char> = texts.flat_map(|t| t.chars()).filter(|c| !c.is_ascii() && c.is_alphabetic()).flat_map(|c| c.to_lowercase().chain(c.to_uppercase())).collect();
+            look.letters = own.into_iter().collect();
+            look.points = b.meta.get("language").is_some_and(|l| l == "vi");
+            let mut k = DefaultHasher::new();
+            (look.key, &look.letters, look.points).hash(&mut k);
+            look.key = k.finish();
+        }
         look
+    }
+    /// From one line of big words to the next, compared with English: capital letters have marks above them.
+    pub fn leading(&self) -> f32 {
+        if self.letters.is_empty() { 1.0 } else { 1.2 }
     }
     pub fn new(s: &Style) -> Self {
         let h = |v: &str, d: u32| hex(v).unwrap_or(d);
@@ -130,6 +149,8 @@ impl Look {
             title: face(&s.title_font, Face::Title),
             hand: face(&s.hand_font, Face::Hand),
             caption_face: face(&s.caption_font, Face::Title),
+            letters: String::new(),
+            points: false,
             key: k.finish(),
             s: s.clone(),
         }

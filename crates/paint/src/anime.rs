@@ -1,5 +1,6 @@
 //! Pictures that fill the screen, filmed as Japanese television filmed its drawings: few of them, but
 //! the camera, the light and the air never stand still.
+use crate::acting::{Acting, HOLD, WIND, held};
 use crate::plate::{Plate, soft};
 use crate::{Film, air};
 use skia_safe::{Matrix, Paint, Rect, TileMode, image_filters};
@@ -122,6 +123,62 @@ fn beat(s: &Shot, p: &Plate, (w, h): (f32, f32), words: &[f32], seed: u32, t: f3
     if t < cut { (s.start, cut, one.0, one.1) } else { (cut, s.end, two.0, two.1) }
 }
 
+/// What the camera does between two cuts.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Way {
+    Nearer,
+    Back,
+    Still,
+}
+
+/// A camera that always comes nearer makes a slideshow out of a film. It never does it three times in a
+/// row, whichever shots have a second cut.
+fn way(i: usize, second: bool) -> Way {
+    match (i % 2 == 0, second) {
+        (true, false) | (false, true) => Way::Nearer,
+        (true, true) => Way::Still,
+        (false, false) => Way::Back,
+    }
+}
+
+/// Where people really move, the camera looks on: no second cut, and it hardly comes nearer.
+fn watch(s: &Shot, p: &Plate, frame: (f32, f32), seed: u32, i: usize) -> (f32, f32, View, View) {
+    let size = if s.size == Size::Wide { Size::Medium } else { s.size };
+    let (_, _, a, b) = beat(&Shot { size, end: s.start + 1.0, ..s.clone() }, p, frame, &[], seed, s.start);
+    // from one person to the other, or the same view a little nearer
+    let b = if s.who.len() > 1 && a.x != b.x && a.y == b.y { b } else { View { zoom: a.zoom * 1.05, ..a } };
+    let (a, b) = if way(i, false) == Way::Back { (b, a) } else { (a, b) };
+    (s.start, s.end, a, b)
+}
+
+/// The part of shot number "i" between two cuts, and the way that the camera takes in it.
+fn travel(f: &Film, p: &Plate, seed: u32, i: usize, t: f32) -> (f32, f32, View, View) {
+    let s = &f.shots[i];
+    if f.reel(i).is_some() {
+        return watch(s, p, f.size(), seed, i);
+    }
+    let all = beat(s, p, f.size(), &f.words, seed, t);
+    if f.lively() { varied(s, i, all) } else { all }
+}
+
+/// The same part, but the camera does something else than in the shots before.
+fn varied(s: &Shot, i: usize, (from, to, a, b): (f32, f32, View, View)) -> (f32, f32, View, View) {
+    let (far, near) = if a.zoom <= b.zoom { (a, b) } else { (b, a) };
+    let (a, b) = match way(i, from > s.start) {
+        Way::Nearer => (far, near),
+        Way::Back => (near, far),
+        Way::Still => (far.to(near, 0.5), far.to(near, 0.5)),
+    };
+    (from, to, a, b)
+}
+
+/// How much of its way the camera has gone. It goes, arrives and rests; only a slide along the picture
+/// takes the whole time.
+fn gone(age: f32, long: f32, rest: f32, slide: bool) -> f32 {
+    let go = if slide { long } else { (long * 0.6).clamp(0.5, 1.4) };
+    0.88 * smooth((age - rest) / go) + 0.12 * clamp01(age / long)
+}
+
 /// Everywhere where the face is on the screen during a shot: no sign may lie there.
 pub fn face(f: &Film, i: usize) -> Option<Rect> {
     let (s, p) = (&f.shots[i], f.plate(i)?);
@@ -131,7 +188,7 @@ pub fn face(f: &Film, i: usize) -> Option<Rect> {
     let r = Rect::from_ltrb(r.left * p.w, r.top * p.h, r.right * p.w, r.bottom * p.h);
     let mut all = Rect::default();
     for t in [s.start, s.end - 0.02] {
-        let (_, _, a, b) = beat(s, &p, f.size(), &f.words, seed, t);
+        let (_, _, a, b) = travel(f, &p, seed, i, t);
         for v in [a, b] {
             all.join(v.matrix((p.w, p.h), f.size()).map_rect(r).0);
         }
@@ -144,11 +201,20 @@ pub fn draw(g: &Pen, f: &Film, i: usize, t: f32) {
     let (c, s, (w, h)) = (g.c, &f.shots[i], f.size());
     let Some(p) = f.plate(i) else { return f.stand_in(g, i, t, Rect::from_wh(w, h)) };
     let seed = hash(&s.see).wrapping_add(i as u32);
-    let (from, to, a, b) = beat(s, &p, (w, h), &f.words, seed, t);
-    let (age, k) = (t - from, clamp01((t - from) / (to - from).max(0.1)));
-    // it starts at once and never quite stops
-    let mut view = a.to(b, lerp(k, out_cubic(k), 0.45));
+    let (from, to, a, b) = travel(f, &p, seed, i, t);
+    let (age, long) = (t - from, (to - from).max(0.1));
+    let (lively, drawing) = (f.lively(), f.drawing(i, t));
     let shock = s.act == Act::Shock && from == s.start;
+    let even = clamp01(age / long);
+    // it starts at once and never quite stops
+    let eased = lerp(even, out_cubic(even), 0.45);
+    // the camera, and the figure in front of its background
+    let (go, k) = if lively && drawing.is_none() { let go = gone(age, long, if shock { HOLD } else { 0.0 }, a.zoom == b.zoom); (go, go) } else { (eased, even) };
+    let mut view = a.to(b, go);
+    // right before a shock everything draws back a little
+    let next = lively && f.shots.get(i + 1).is_some_and(|n| n.act == Act::Shock && s.act != Act::Shock && n.start - s.end < 0.05);
+    let wind = |t: f32| if next { smooth((t - s.end + WIND) / WIND) } else { 0.0 };
+    view.zoom *= 1.0 - 0.035 * wind(t);
     let mut shake = 0.0016;
     if shock {
         view.zoom *= 1.0 + 0.22 * (-age * 11.0).exp();
@@ -157,7 +223,7 @@ pub fn draw(g: &Pen, f: &Film, i: usize, t: f32) {
     if f.shaken(t) {
         shake += 0.012;
     }
-    let run = s.act == Act::Run && p.figure.is_some();
+    let run = s.act == Act::Run && (p.figure.is_some() || drawing.is_some());
     if run {
         shake += 0.003;
     }
@@ -170,7 +236,9 @@ pub fn draw(g: &Pen, f: &Film, i: usize, t: f32) {
     c.save();
     c.concat(&m);
     let full = Rect::from_wh(p.w, p.h);
-    if run {
+    if let Some(d) = &drawing {
+        c.draw_image_rect_with_sampling_options(&d.back, None, full, soft(), &Paint::default());
+    } else if run {
         // who runs stays in the picture, and the world flies past
         let k = p.w / p.streaks.width() as f32;
         let mut local = Matrix::translate((-(t * p.w * 1.35) % (p.w * 2.0), 0.0));
@@ -181,30 +249,41 @@ pub fn draw(g: &Pen, f: &Film, i: usize, t: f32) {
     } else {
         c.draw_image_rect_with_sampling_options(&p.back, None, full, soft(), &Paint::default());
     }
-    if let Some(figure) = &p.figure {
+    if drawing.is_some() {
+        // everybody is in it already
+    } else if let Some(figure) = &p.figure {
         c.save();
         let whole = p.body.left > 0.015 && p.body.right < 0.985;
         // nearer than the background, so it grows and moves more
         let grow = 1.0 + lerp(0.006, 0.034, k);
         let side = if whole { (b.x - a.x).signum() * (k - 0.5) * -0.012 * p.w } else { 0.0 };
-        let breath = 1.0 + (t * 1.9 + seed as f32 % 6.0).sin() * 0.0032;
         let (bx, by) = (p.body.center_x() * p.w, p.body.bottom * p.h);
         let (mut dy, mut turn) = (0.0, 0.0);
         if run {
+            // as everything that was drawn: twelve times a second
+            let t = if lively { held(t) } else { t };
             dy = -(t * 9.5).sin().abs() * 0.014 * p.h;
             turn = (t * 9.5).sin() * 0.9;
         }
         c.translate((bx + side, by + dy));
         c.rotate(turn, None);
+        let breath = if lively { 1.0 } else { 1.0 + (t * 1.9 + seed as f32 % 6.0).sin() * 0.0032 };
         c.scale((grow, grow * breath));
         c.translate((-bx, -by));
         if run && p.body.bottom > 0.97 {
             // the picture ends at its knees: they must not come up from below
             c.translate((0.0, 0.016 * p.h));
         }
-        Plate::lay(c, figure);
-        if let Some(lids) = p.lids.as_ref().filter(|_| shut(t - s.start, seed)) {
-            Plate::lay(c, lids);
+        let acting = Acting { seed: seed.wrapping_add(u32::from(from > s.start) * 7), age, long, shock, wind: wind(held(t)) };
+        let (tall, half) = (p.body.height() * p.h, p.body.width() * p.w / 2.0);
+        let to = |x: f32, y: f32| {
+            let (dx, dy) = acting.at((x - bx) / half.max(1.0), (by - y) / tall.max(1.0));
+            (x + dx * tall, y + dy * tall)
+        };
+        let lay = |part| if lively { Plate::bend(c, part, to) } else { Plate::lay(c, part) };
+        lay(figure);
+        if let Some(lids) = p.lids.as_ref().filter(|_| shut(t - s.start, seed) || (lively && acting.blinks())) {
+            lay(lids);
         }
         c.restore();
     } else if let Some(lids) = p.lids.as_ref().filter(|_| shut(t - s.start, seed)) {
@@ -324,6 +403,25 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn the_camera_does_not_do_the_same_all_the_time() {
+        // every mixture of shots with and without a second cut
+        for mix in 0..256usize {
+            let ways: Vec<Way> = (0..8).flat_map(|i| [Some(way(i, false)), (mix >> i & 1 == 1).then(|| way(i, true))]).flatten().collect();
+            assert!(ways.windows(3).all(|w| w[0] != w[1] || w[1] != w[2]), "{mix}: {ways:?}");
+        }
+        let p = square(&[(0.4, 0.6)]);
+        let s = Shot { start: 10.0, end: 12.0, size: Size::Close, ..Default::default() };
+        let zooms = |i: usize| { let (_, _, a, b) = varied(&s, i, beat(&s, &p, TALL, &[], 1, 10.5)); (a.zoom, b.zoom) };
+        let (near, back) = (zooms(0), zooms(1));
+        assert!(near.0 < near.1 && near == (back.1, back.0), "{near:?} {back:?}");
+        // where people move it hardly does anything
+        let (_, end, a, b) = watch(&Shot { end: 15.0, ..s.clone() }, &p, TALL, 1, 0);
+        assert!(end == 15.0 && a.x == b.x && a.zoom < b.zoom && b.zoom < a.zoom * 1.06, "{a:?} {b:?}");
+        // it arrives, and then it almost rests
+        assert!(gone(1.4, 4.0, 0.0, false) > 0.9 && gone(0.4, 4.0, HOLD, false) < 0.02 && gone(4.0, 4.0, 0.0, true) > 0.999);
     }
 
     #[test]

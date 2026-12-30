@@ -13,7 +13,7 @@ pub trait Audience {
     fn scenes(&self, _text: &str) {}
     /// A part of a long video whose words are final.
     fn part(&self, _script: &Script) {}
-    /// This chapter is a video of its own now. Whoever remembers it does not have to write it again.
+    /// This part of a long video is written. Whoever remembers it does not have to write it again.
     fn kept(&self, _chapter: Ready) {}
 }
 

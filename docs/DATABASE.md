@@ -74,8 +74,8 @@ FROM results WHERE days BETWEEN 5 AND 10 GROUP BY style ORDER BY views DESC;
 - A job that waited waits again.
 - A film that was being drawn is drawn again, a story that was being written is written again.
   If the story was finished already, it goes on from there and no writer is asked twice.
-- A long video goes on after the chapters that are finished: they are videos in the list already, and only
-  the missing ones are written.
+- A long video goes on after the parts that are finished: the job remembers them with the plan of the story,
+  and only the missing ones are written.
 - After three tries it stops, because perhaps the job breaks the studio.
 
 Only one studio in a folder does the jobs (`data/open.lock`). A second one at another address

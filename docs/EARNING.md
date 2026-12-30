@@ -34,11 +34,11 @@ The studio makes three lengths out of this:
 
 - **Very short, 20 to 35 s:** to be found on Shorts and Reels. TikTok pays nothing for it.
 - **Short, 65 to 120 s:** the normal one. TikTok pays, and it is still a Short and a Reel.
-- **Long, 9 to 12 min, wide:** ads in the middle on YouTube, at the end of a chapter. A **teaser** of about
-  30 seconds brings the people: it stops right before the surprise. YouTube shows no link in the description of a
+- **Long, 9 to 12 min, wide:** one video with ads in the middle on YouTube, at the end of a chapter. A **teaser** of
+  about 30 seconds, if you want one, brings the people: it stops right before the surprise. YouTube shows no link in the description of a
   Short; the *Related video* in YouTube Studio does it, for a video of the same channel
-  ([14075157](https://support.google.com/youtube/answer/14075157)). Every chapter is a video of its
-  own and can be made as a Short too.
+  ([14075157](https://support.google.com/youtube/answer/14075157)). If it tells several
+  stories, every one of them can be made as a Short too; the parts of one story cannot, alone nobody understands them.
 
 The first ten seconds decide most of it. YouTube has its own report for the beginning, *key moments for audience
 retention* ([9314415](https://support.google.com/youtube/answer/9314415)): look there whether a video with a hook

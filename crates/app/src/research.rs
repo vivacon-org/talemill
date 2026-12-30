@@ -1,6 +1,6 @@
 //! Finds out what is known about a topic, before anybody writes.
 use crate::Studio;
-use crate::wording::{about, clean_name, key_words};
+use crate::wording::{about, clean_name, key_words, stems};
 use anyhow::{Context, Result, anyhow, bail};
 use std::collections::BTreeSet;
 use studio_domain::kind::Kind;
@@ -8,7 +8,7 @@ use studio_domain::plan::{Sheet, pick};
 use studio_domain::review::plain;
 
 /// (source line, address, text)
-type Page = (String, String, String);
+pub(crate) type Page = (String, String, String);
 
 /// What was found about a topic. Nothing, when the video claims nothing.
 #[derive(Default)]
@@ -20,6 +20,39 @@ impl Facts {
     /// Everything that is known, in one text.
     pub fn all(&self) -> String {
         self.pages.iter().map(|p| p.2.as_str()).collect::<Vec<_>>().join("\n")
+    }
+
+    /// The same articles for a writer who reads only the beginning of each: first what speaks about
+    /// "what", then the rest. The first article is the story itself; of the others only the "most"
+    /// that say something about it.
+    pub fn around(&self, what: &str, most: usize) -> Facts {
+        let want = stems(what);
+        let hits = |t: &str| want.intersection(&stems(t)).count();
+        let near = |(i, (title, url, text)): (usize, &Page)| {
+            let all: Vec<&str> = text.lines().filter(|l| !l.trim().is_empty()).collect();
+            let score: Vec<usize> = all.iter().map(|p| if p.starts_with('=') { 0 } else { hits(p) }).collect();
+            let mut best: Vec<usize> = (1..all.len()).filter(|k| score[*k] > 1).collect();
+            best.sort_by_key(|k| std::cmp::Reverse(score[*k]));
+            // the beginning says who or what this is
+            let (mut first, mut size) = (vec![0], all.first().map_or(0, |p| p.len()));
+            for k in best {
+                if size + all[k].len() < if i == 0 { 8500 } else { 2300 } {
+                    size += all[k].len();
+                    first.push(k);
+                }
+            }
+            first.sort();
+            let rest = (0..all.len()).filter(|k| !first.contains(k));
+            let told: Vec<&str> = first.iter().copied().chain(rest).filter_map(|k| all.get(k).copied()).collect();
+            (score.iter().max().copied().unwrap_or(0), i, (title.clone(), url.clone(), told.join("\n")))
+        };
+        let mut pages: Vec<(usize, usize, Page)> = self.pages.iter().enumerate().map(near).collect();
+        let main = pages.drain(..pages.len().min(1)).map(|p| p.2).collect::<Vec<_>>();
+        pages.retain(|p| p.0 > 1);
+        pages.sort_by_key(|p| std::cmp::Reverse(p.0));
+        pages.truncate(most);
+        pages.sort_by_key(|p| p.1);
+        Facts { pages: main.into_iter().chain(pages.into_iter().map(|p| p.2)).collect() }
     }
 
     /// The articles a story was made from. Of a theme only some are used: each part of the

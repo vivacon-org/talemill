@@ -46,12 +46,16 @@ pub struct Wish {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Ready {
-    /// Its name in the channel.
+    /// Its name in the channel; "" = it is no video of its own.
     pub slug: String,
     /// What it was to be about.
     pub topic: String,
     /// The line with the people who are in all chapters.
     pub who: String,
+    /// The script itself, as it is printed: nobody finds it anywhere else.
+    pub script: String,
+    /// All parts of the one story it belongs to, "name | what happens"; empty = a story of its own.
+    pub plan: Vec<String>,
 }
 
 const SURPRISE: &[&str] = &[

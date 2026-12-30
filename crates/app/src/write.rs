@@ -2,6 +2,7 @@
 //! writes the sentences. Facts, checks and all the staging are plain code.
 use crate::Studio;
 use crate::draft::{Brief, Draft, SYSTEM};
+use crate::retell::in_its_language;
 use crate::topics::in_spirit;
 use anyhow::{Context, Result, bail};
 use studio_domain::improve::Record;
@@ -38,7 +39,7 @@ impl Studio {
             Draft { text: self.recipe(&c, &kind).dress(&self.pitched(&text, &kind, &|| true)?), warnings, ..Default::default() }
         } else {
             let on = self.basis(topic, &kind, &[])?;
-            let mut d = self.draft(&Brief { topic, facts: &on.facts, wish: &Wish::default(), channel: &c, kind: &on.kind, rounds }, &say)?;
+            let mut d = self.draft(&Brief { topic, facts: &on.facts, wish: &Wish::default(), channel: &c, kind: &on.kind, rounds, before: &[] }, &say)?;
             d.warnings.splice(0..0, on.note);
             d
         };
@@ -59,7 +60,7 @@ impl Studio {
     /// Changes one sentence as asked: "funnier", "shorter", "simpler"...
     pub fn rewrite(&self, sentence: &str, how: &str, around: &str) -> Result<Vec<String>> {
         let writer = self.writer.as_ref().context("no writer plug-in is set up")?;
-        let ask = format!("Here is part of the narration of a short video:\n\n{around}\n\nRewrite only this sentence: \"{sentence}\"\nMake it {how}. Keep every fact, name and number as it is and add no new facts. At most 14 words per sentence.\nGive 3 different versions, one per line, without numbers, quotes or comments.");
+        let ask = format!("Here is part of the narration of a short video:\n\n{around}\n\nRewrite only this sentence: \"{sentence}\"\nMake it {how}. Keep every fact, name and number as it is and add no new facts. At most 14 words per sentence.\nGive 3 different versions, one per line, without numbers, quotes or comments.{}", in_its_language(&format!("{around} {sentence}")));
         let text = writer.write(SYSTEM, &ask)?;
         let known = format!("{around} {sentence}");
         let clean = |l: &str| l.trim().trim_start_matches(|c: char| c.is_ascii_digit() || matches!(c, '.' | ')' | '-' | '*' | ' ')).trim_matches(['"', '*', ' ']).replace('\u{2019}', "'").replace(['\u{201c}', '\u{201d}'], "\"");

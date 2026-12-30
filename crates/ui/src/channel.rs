@@ -10,14 +10,17 @@ use leptos::task::spawn_local;
 use std::collections::BTreeSet;
 use studio_api::domain::catalog::{Named, name_of};
 use studio_api::What;
+use studio_api::domain::album::{TONGUES, speaks};
 use studio_api::domain::channel::Channel;
+use studio_api::domain::ports::Choice;
 
 const COLORS: [Named; 10] = [
     ("ffc93c", "Yellow"), ("f28c38", "Orange"), ("e4483b", "Red"), ("e86a92", "Pink"), ("9b6bd3", "Purple"), ("4b6bff", "Blue"), ("3fa7d6", "Light blue"), ("2a9d8f", "Teal"), ("6aa84f", "Green"), ("8a7f73", "Grey"),
 ];
 
 /// The parts of this page: only one of them is open.
-const PARTS: [Named; 5] = [("what", "What it is"), ("look", "Face and style"), ("way", "Way of telling"), ("sound", "Voice and music"), ("video", "Subtitles")];
+const PARTS: [Named; 5] = [("what", "What it is"), ("look", "Face and style"), ("way", "Way of telling"), ("sound", "Voice and music"), ("video", "Captions and subtitles")];
+const CAPTIONS: [Named; 3] = [("", "In Shorts only"), ("on", "In all videos"), ("off", "Never")];
 /// So many faces are on one page.
 const FACES: usize = 24;
 
@@ -107,6 +110,7 @@ pub fn Settings(id: Option<String>) -> impl IntoView {
     });
     let pages = Pages::new(FACES, move || faces.with_value(Vec::len));
     let tab = RwSignal::new("what");
+    let spoken = Memo::new(move |_| c.with(|c| c.language.clone()));
     let away = move |t: &'static str| move || tab.get() != t;
     view! {
         <div class="settings"
@@ -162,8 +166,25 @@ pub fn Settings(id: Option<String>) -> impl IntoView {
                 </section>
                 <section class="panel" class:hidden=away("sound")>
                     <h2>"The sound of new videos"</h2>
+                    <div class="label">"Language. You can choose another one for every single video."</div>
+                    <div class="chips">
+                        {TONGUES.iter().map(|t| view! { <Chip about=t.english on=Signal::derive(move || c.with(|c| c.language == t.code)) pick=Callback::new(move |()| c.update(|c| if c.language != t.code {
+                            c.language = t.code.into();
+                            // the old voice does not speak it
+                            let first = app.boot.with_untracked(|b| {
+                                let woman = |v: &Choice| v.about.contains("woman");
+                                let old = b.voices.iter().find(|v| v.id == c.voice);
+                                let mut can = b.voices.iter().filter(|v| speaks(v, t.code));
+                                if old.is_some_and(|v| speaks(v, t.code)) { None } else { can.clone().find(|v| old.is_some_and(|o| woman(o) == woman(v))).or(can.next()).map(|v| v.id.clone()) }
+                            });
+                            c.voice = first.unwrap_or(std::mem::take(&mut c.voice));
+                        }))>{t.name}</Chip> }).collect_view()}
+                    </div>
                     <div class="label">"Voice"</div>
-                    <Voices value=Signal::derive(move || c.with(|c| c.voice.clone())) pick=Callback::new(move |v| c.update(|c| c.voice = v)) />
+                    {move || { let language = spoken.get(); view! {
+                        {(!app.boot.with_untracked(|b| b.voices.iter().any(|v| speaks(v, &language)))).then(|| view! { <p class="hint">"The voice for this language is not on this computer yet: 0.6 GB, free. "<a href=Page::Plugs.write()>"Get it under Plug-ins"</a>"."</p> })}
+                        <Voices language=language value=Signal::derive(move || c.with(|c| c.voice.clone())) pick=Callback::new(move |v| c.update(|c| c.voice = v)) />
+                    } }}
                     <Slide label="Speed" min=0.8 max=1.4 step=0.02 value=Signal::derive(move || c.with(|c| c.speed)) set=Callback::new(move |v| c.update(|c| c.speed = v)) />
                     <div class="label">"Music that fits (nothing chosen means any)"</div>
                     <div class="chips">
@@ -173,6 +194,9 @@ pub fn Settings(id: Option<String>) -> impl IntoView {
                     </div>
                 </section>
                 <section class="panel" class:hidden=away("video")>
+                    <h2>"Captions of new videos"</h2>
+                    <p class="hint">"The words that stand in the picture while the voice says them. You can choose for every single video as well."</p>
+                    <Chips options=&CAPTIONS value=Signal::derive(move || c.with(|c| c.captions.clone())) pick=Callback::new(move |v| c.update(|c| c.captions = v)) />
                     <h2>"Subtitles for every new video"</h2>
                     <p class="hint">"They are translated while the video is drawn. You can correct every line later."</p>
                     <div class="chips">
@@ -211,7 +235,7 @@ pub fn Settings(id: Option<String>) -> impl IntoView {
 pub fn Voices(#[prop(into)] value: Signal<String>, pick: Callback<String>, /** Of the video; empty = English. */ #[prop(optional, into)] language: String) -> impl IntoView {
     let app = app();
     app.hush_after();
-    let voices: Vec<_> = app.boot.with_untracked(|b| b.voices.iter().filter(|v| studio_api::domain::album::speaks(v, &language)).cloned().collect());
+    let voices: Vec<_> = app.boot.with_untracked(|b| b.voices.iter().filter(|v| speaks(v, &language)).cloned().collect());
     view! {
         <div class="voices">
             {voices.into_iter().map(|v| {

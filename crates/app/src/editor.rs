@@ -49,7 +49,7 @@ impl Wanted {
             for (i, s) in now.iter().enumerate().filter(|(_, s)| !before.contains(s) && claims::copied(s, facts)) {
                 sentences.entry(i).or_insert(format!("\"{s}\" is copied from the FACTS; say it in your own simple words"));
             }
-            (first, ending) = (now.first() != before.first(), now.last() != before.last());
+            (first, ending) = (now.first() != before.first(), now.last() != before.last() && !kind.stays_open());
         }
         // nothing in the first ten seconds holds anybody; a few words are no story yet
         first |= kind.play == "story" && !kind.calm && now.len() > 3 && !holds(&now);

@@ -114,6 +114,9 @@ impl Hub {
                     if p.fetch.is_empty() {
                         p.problem = "There is no such program for this kind of computer yet; it needs a Mac with an Apple chip.".into();
                     }
+                } else if !painter_sdcpp::Sdcpp::missing_moves(&self.root.join(&c.sdcpp.dir)).is_empty() {
+                    p.more = "For the style \"TV anime\", in which people really move, it needs one thing more. The other painted styles work without it.".into();
+                    p.fetch = setup::size(&self.root, setup::MOVES).map(|gb| format!("Download, {gb:.1} GB")).unwrap_or_default();
                 }
             }
             "kokoro" => say("Kokoro", "11 voices on this computer."),

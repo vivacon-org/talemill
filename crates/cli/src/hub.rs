@@ -213,9 +213,12 @@ impl Plugs for Hub {
                 Box::new(move |say| writer_ollama::Ollama::new(&c.ollama.model, &c.ollama.url).pull(say))
             }
             "sdcpp" => {
-                ensure!(!painter_sdcpp::Sdcpp::missing(&self.root.join(&c.sdcpp.dir)).is_empty(), "it is there already");
+                let dir = self.root.join(&c.sdcpp.dir);
+                // the painter first, and then what makes its people move
+                let what = if !painter_sdcpp::Sdcpp::missing(&dir).is_empty() { setup::PAINTER } else { setup::MOVES };
+                ensure!(what == setup::PAINTER || !painter_sdcpp::Sdcpp::missing_moves(&dir).is_empty(), "it is there already");
                 let root = self.root.clone();
-                Box::new(move |say| setup::get_extra(&root, setup::PAINTER, say))
+                Box::new(move |say| setup::get_extra(&root, what, say))
             }
             "vieneu" => {
                 ensure!(!voice_vieneu::Vieneu::new(&self.root.join(&c.vieneu.dir), 1).ready(), "it is there already");

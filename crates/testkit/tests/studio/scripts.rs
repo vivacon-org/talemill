@@ -95,7 +95,7 @@ fn staging_needs_no_writer() {
     assert_eq!(k.studio.plan(&e).unwrap().words.len(), 19);
     // but a story from an idea needs somebody who writes
     let facts = k.studio.find_facts("Emu War").unwrap();
-    let e = k.studio.draft(&Brief { topic: "Emu War", facts: &facts, wish: &Default::default(), channel: &k.channel().unwrap(), kind: &k.studio.kind("story"), rounds: 3 }, &say).err().unwrap();
+    let e = k.studio.draft(&Brief { topic: "Emu War", facts: &facts, wish: &Default::default(), channel: &k.channel().unwrap(), kind: &k.studio.kind("story"), rounds: 3, before: &[] }, &say).err().unwrap();
     assert!(format!("{e:#}").contains("no writer"), "{e:#}");
 }
 

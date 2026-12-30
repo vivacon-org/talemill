@@ -1,7 +1,7 @@
 //! Closed eyes: only a square around the face is painted again, and laid over the picture. So it takes a
 //! quarter of the time, and nothing else can change.
 use image::{GrayImage, RgbImage, imageops, imageops::FilterType};
-use studio_domain::painting::{FACE, bounds, head};
+use studio_domain::painting::{FACE, bounds, head, heads};
 
 /// The square around a large face: left, top and side, in points of the picture.
 pub fn place(mask: Option<&GrayImage>, (w, h): (u32, u32)) -> (u32, u32, u32) {
@@ -19,6 +19,15 @@ pub fn place(mask: Option<&GrayImage>, (w, h): (u32, u32)) -> (u32, u32, u32) {
     let side = (wide * fw).clamp(fw.min(fh) * 0.4, fw.min(fh));
     let at = |c: f32, all: f32| (c * all - side / 2.0).clamp(0.0, all - side) as u32;
     (at(x, fw), at(y, fh), side as u32)
+}
+
+/// How wide the head is, with its hair, as a part of the picture's long side; 0 = nobody is there.
+pub fn wide(mask: &GrayImage) -> f32 {
+    let k = 256.0 / mask.width().max(mask.height()) as f32;
+    let m = imageops::resize(mask, ((mask.width() as f32 * k) as u32).max(1), ((mask.height() as f32 * k) as u32).max(1), FilterType::Triangle);
+    let (w, h) = (m.width() as usize, m.height() as usize);
+    let there = |i: usize| m.as_raw()[i] > 127;
+    bounds(w, h, there).and_then(|b| heads(w, h, b, there).first().copied()).map_or(0.0, |f| (f[2] - f[0]) * w as f32 / w.max(h) as f32)
 }
 
 /// Lays the new part over the picture, in the colours that the picture had there.
@@ -54,6 +63,9 @@ mod tests {
         let (x, y, side) = place(Some(&m), (1440, 2560));
         // eyes are a third down from the hat
         assert!(x < 700 && x + side > 1050 && y < 1000 && y + side > 1350 && x + side <= 1440, "{x} {y} {side}");
+        // the head of somebody near is wide, and of somebody far away it is not
+        let far = GrayImage::from_fn(576, 1024, |x, y| Luma([if (400..900).contains(&y) && (250..350).contains(&x) { 255 } else { 0 }]));
+        assert!(wide(&m) > 0.17 && wide(&far) < 0.12 && wide(&GrayImage::new(64, 64)) == 0.0, "{} {}", wide(&m), wide(&far));
         // nobody was found: the middle, a little above
         let (x, y, side) = place(None, (2560, 2560));
         assert!(x > 200 && x + side < 2360 && y + side / 2 < 1280 && side > 1000);

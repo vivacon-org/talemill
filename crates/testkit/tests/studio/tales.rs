@@ -8,7 +8,7 @@ use studio_app::write::How;
 use studio_domain::library::Topic;
 use studio_domain::plan::Ready;
 use studio_domain::ports::FactSource;
-use studio_domain::script::Script;
+use studio_domain::script::{Script, print};
 use studio_domain::truth::Truth;
 use studio_testkit::writer::{ScriptedWriter, ask};
 use studio_testkit::{CHANNEL, Kit};
@@ -212,7 +212,7 @@ fn a_bad_answer_does_not_cost_the_chapters() {
     // the writer never finds the form, or does not answer at all: simple words, and the video is complete
     for w in [novelist().on(HOLD, "Sure! I would love to."), novelist().fails(HOLD, "the limit is used up")] {
         let (_, n, (s, warnings)) = long(w);
-        assert_eq!(s.scenes.iter().filter(|x| !x.include.is_empty()).count(), n);
+        assert_eq!(s.scenes.iter().filter(|x| x.args.contains_key("chapter")).count(), n);
         assert!(s.narration().contains(&format!("Here are {n} stories, one after the other. Stay for the last one.")), "{}", s.narration());
         assert!(warnings.len() == 1 && warnings[0].contains("change them as you like"), "{warnings:?}");
         assert!(!s.get("title").is_empty() && !s.get("about").is_empty() && !s.get("tags").is_empty());
@@ -245,15 +245,16 @@ fn whoever_begins_again_goes_on_after_the_ready_chapters() {
     let first = Keeper::default();
     let (all, _) = s.write_chapters("aliens against Dora", &c, &kind, &mine, &[], &first).unwrap();
     let ready = first.0.take();
-    assert_eq!(ready.iter().map(|r| r.slug.clone()).collect::<Vec<_>>(), all.iter().map(|c| c.slug.clone()).collect::<Vec<_>>());
+    assert_eq!(ready.iter().map(|r| r.script.clone()).collect::<Vec<_>>(), all.iter().map(|c| print(&c.script)).collect::<Vec<_>>());
     assert_eq!(ready[0].topic, "Dora and the ship");
+    assert!(s.videos(CHANNEL).unwrap().is_empty(), "a chapter is no video in the list");
     // two were ready: only the other two are written
     let (before, again) = (asked(&k, ask::DRAFT).len(), Keeper::default());
     let (told, _) = s.write_chapters("aliens against Dora", &c, &kind, &mine, &ready[..2], &again).unwrap();
     assert_eq!((told.len(), again.0.borrow().len(), asked(&k, ask::DRAFT).len() - before), (4, 2, 2));
-    assert_eq!((told[0].slug.as_str(), told[1].slug.as_str()), (all[0].slug.as_str(), all[1].slug.as_str()));
+    assert!((0..2).all(|i| print(&told[i].script) == print(&all[i].script)));
     assert!(told[0].invented && told[0].seconds > 5.0);
-    // all were ready: nobody is asked. One that somebody deleted is written once more
+    // all were ready: nobody is asked
     let before = asked(&k, "").len();
     assert_eq!(s.write_chapters("aliens against Dora", &c, &kind, &mine, &ready, &Keeper::default()).unwrap().0.len(), 4);
     assert_eq!(asked(&k, "").len(), before);

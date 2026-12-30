@@ -3,7 +3,7 @@ use super::desk::{Desk, Telling};
 use super::made::{IMPROVED, WARNINGS, WRITER};
 use super::steps::{FACTS, LOOK, PICTURES, PROOF, STORY, VOICE, WORKED};
 use super::worker::Next;
-use super::make::{describe, translate};
+use super::make::{describe, retold, translate};
 use crate::Server;
 use anyhow::Result;
 use studio_api::Order;
@@ -20,6 +20,8 @@ use studio_domain::script::Script;
 
 pub fn write(s: &Server, d: &Desk, o: &Order) -> Result<Next> {
     let st = &s.studio;
+    // the sources, the rules and the pictures know English; the title of the user's own words stays theirs
+    let o = &Order { idea: if o.text.trim().is_empty() && o.pictures.is_empty() { st.in_english(&o.idea) } else { o.idea.clone() }, ..o.clone() };
     let w = Writing { st, d, o, channel: in_spirit(st.channel_as(&o.channel, &o.kind)?, &o.spirit), kind: kind(st, o)? };
     let open = || st.open_video(&o.channel, &o.slug);
     let mut records = vec![];
@@ -27,7 +29,10 @@ pub fn write(s: &Server, d: &Desk, o: &Order) -> Result<Next> {
     // writing, and a story is not paid for twice
     if !st.has_video(&o.channel, &o.slug)? {
         // the voice begins while the story is still being written
-        let (script, draft) = st.rehearse(|voice| w.script(voice))?;
+        let (mut script, draft) = st.rehearse_in(&o.language, |voice| w.script(voice))?;
+        if !o.captions.is_empty() {
+            script.meta.insert("captions".into(), o.captions.clone());
+        }
         st.save_script(&o.channel, &o.slug, &script)?;
         st.topic_told(o.topic, &o.channel, &o.slug)?;
         let e = open()?;
@@ -35,6 +40,7 @@ pub fn write(s: &Server, d: &Desk, o: &Order) -> Result<Next> {
         st.keep_note(&e, WRITER, &st.clock.take())?;
         records = draft.records;
     }
+    retold(s, d, o)?;
     let e = open()?;
     d.step(VOICE)?;
     st.speak_while(&e.script, &|| d.wanted())?;
@@ -96,6 +102,15 @@ impl Writing<'_> {
         }
         let mut draft = self.words(voice)?;
         d.step(PICTURES)?;
+        // own words in another language: the rules look for places and things in the English ones
+        let mut own = Default::default();
+        if !o.text.trim().is_empty() {
+            (draft.text, own) = st.outline_in_english(&draft.text, &|t| d.note(t))?;
+            // they are wanted in English
+            if o.language.is_empty() {
+                own.clear();
+            }
+        }
         // only a told story needs ideas for its pictures; the other kinds bring theirs
         let hints = if self.kind.play == "story" && !self.kind.computed() {
             // the words are fixed now, so all of them can be spoken
@@ -111,6 +126,7 @@ impl Writing<'_> {
         d.go_on()?;
         let mut script = st.stage_as(&self.kind, &draft.text, &self.channel, &hints, &pictures)?;
         self.dress(&mut script);
+        st.own_words(&mut script, &own);
         if o.length == "quick" {
             script.meta.insert("length".into(), "quick".into());
         }
@@ -142,7 +158,7 @@ impl Writing<'_> {
         };
         d.step(STORY)?;
         let to = Telling { desk: d, voice, stage: &|t| self.plain(t) };
-        let mut draft = st.draft(&Brief { topic: &o.idea, facts: &on.facts, wish: &o.wish, channel: &self.channel, kind: &on.kind, rounds: 3 }, &to)?;
+        let mut draft = st.draft(&Brief { topic: &o.idea, facts: &on.facts, wish: &o.wish, channel: &self.channel, kind: &on.kind, rounds: 3, before: &[] }, &to)?;
         draft.warnings.splice(0..0, on.note);
         Ok(draft)
     }

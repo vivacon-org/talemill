@@ -55,7 +55,7 @@ fn main() -> Result<()> {
     logbook::begin(&root()?, matches!(cmd, Cmd::Serve { .. }));
     match cmd {
         Cmd::Serve { listen, open } => studio_web::serve(studio()?, studio_web::Options { listen, open, password: std::env::var("STUDIO_PASSWORD").ok() }),
-        Cmd::Setup { no_writer, painter, vietnamese } => setup::run(&root()?, !no_writer, painter, vietnamese),
+        Cmd::Setup { no_writer, painter, moves, vietnamese } => setup::run(&root()?, &setup::Wish { writer: !no_writer, painter, moves, vietnamese }),
         Cmd::Write { topic, spirit, channel, truth, calm, tension, rounds } => story::write(&studio()?, &topic, &spirit, &channel, &How { truth, calm, tension }, rounds),
         Cmd::Teaser { video, end } => story::teaser(&studio()?, &video, &end),
         Cmd::Stage { texts, kind } => story::stage(&studio()?, texts, &kind),

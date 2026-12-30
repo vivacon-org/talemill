@@ -44,7 +44,7 @@ fn fresh(k: &mut Kit) {
 }
 
 fn asked(p: &FakePainter) -> usize {
-    p.asked.lock().unwrap().len()
+    p.asked.lock().unwrap().len() + p.moved.lock().unwrap().len()
 }
 
 fn painted(k: &Kit, e: &Episode) -> Vec<String> {
@@ -74,7 +74,7 @@ impl Watch for Watcher {
 
 #[test]
 fn the_pictures_are_painted_once_and_only_what_changed_again() {
-    for style in ["painted-anime", "painted-comic"] {
+    for style in ["painted-anime", "painted-tv", "painted-comic"] {
         let (k, p) = studio(None);
         let text = STORY.replace("painted-anime", style);
         let e = k.open("rower", &text).unwrap();
@@ -109,6 +109,37 @@ fn the_pictures_are_painted_once_and_only_what_changed_again() {
     }
 }
 
+#[test]
+fn people_move_in_drawings_of_their_own() {
+    let (mut k, p) = studio(None);
+    let e = k.open("rower", &STORY.replace("painted-anime", "painted-tv")).unwrap();
+    let b = k.studio.plan(&e).unwrap();
+    // the pictures of the other style are the same; only the drawings are new
+    let only: Vec<_> = orders(&b, TALL, &BTreeSet::new()).into_iter().filter(|o| o.moves).collect();
+    assert_eq!(only.len(), b.shots.iter().filter(|s| !s.who.is_empty()).count());
+    k.studio.paint(&b, TALL, &|_, _, _| true).unwrap();
+    let moved = p.moved.lock().unwrap().clone();
+    assert_eq!(moved.len(), only.len());
+    let read = |f: &str| k.read(&e, &format!("painted/{f}")).unwrap();
+    assert!(moved[0].picture == read(&only[0].like[0]), "it begins with the picture of the shot");
+    let list = only.iter().find(|o| o.like.len() == 2).unwrap();
+    assert!(moved.iter().any(|m| m.words == list.words && m.shows == list.shows && m.like == read(&list.like[1])), "somebody alone keeps their face");
+    assert_eq!(read(&list.file), b"0 1 1 2");
+    // black, red, and white until the shot ends
+    fresh(&mut k);
+    let shot = b.shots.iter().find(|s| list.about.ends_with(&s.see)).unwrap();
+    let at = |age: f32| {
+        let f = k.studio.artist.frame(&b, Aspect::Tall, shot.start + age, 0.2).unwrap();
+        let i = ((f.height / 3 * f.width + f.width / 2) * 4) as usize;
+        [f.rgba[i], f.rgba[i + 1], f.rgba[i + 2]].map(|v| v > 127)
+    };
+    assert_eq!([at(0.05), at(0.3), at(shot.end - shot.start - 0.05)], [[false; 3], [true, false, false], [true; 3]]);
+    // without its drawings the film is made of the picture, and a card never waits for drawings
+    let before = p.moved.lock().unwrap().len();
+    k.studio.paint_sample(&k.studio.style("painted-tv"), &|_, _, _| true).unwrap();
+    assert_eq!(p.moved.lock().unwrap().len(), before);
+}
+
 /// Counts how often it was sent to rest.
 #[derive(Default)]
 struct Tired(std::sync::atomic::AtomicUsize);
@@ -141,7 +172,7 @@ fn the_others_make_room_for_the_painter() {
 #[test]
 fn after_a_rest_everything_looks_the_same() {
     let (k, _) = studio(None);
-    for style in ["painted-anime", "sticker", "anime"] {
+    for style in ["painted-anime", "painted-tv", "sticker", "anime"] {
         let e = k.open(&format!("rower-{style}"), &STORY.replace("painted-anime", style)).unwrap();
         let b = k.studio.plan(&e).unwrap();
         k.studio.paint(&b, TALL, &|_, _, _| true).unwrap();
@@ -194,6 +225,31 @@ fn every_video_has_its_own_pictures_and_other_styles_have_none() {
     assert!(b.meta.get(PLACE).is_none() && b.shots.is_empty());
     k.studio.produce(&e, &b, TALL, 0.1, &()).unwrap();
     assert_eq!((asked(&p), painted(&k, &e).len()), (0, 0));
+}
+
+/// Nobody in an old story wears a hoodie.
+#[test]
+fn the_writer_says_when_it_is_and_how_people_look_there() {
+    let answer = "WORLD | the coast of England in 1838, wooden boats, oil lamps, stone cottages\nLOOK | the rower | a young woman with a brown braid, wearing a long blue wool dress and a grey shawl\nLOOK | the soldier | a man with a black moustache, wearing a red wool coat with brass buttons\nLOOK | the queen | nobody has asked for a queen here\nELSEWHERE | 3 | a harbour town in Holland, brick houses\n1 | wide | The rower sits in a small boat between high black waves\n2 | close | the soldier shouts for help in the dark cold water";
+    let (k, _) = studio(Some(ScriptedWriter::new().on("cut into numbered pictures", answer)));
+    let plan = || k.studio.plan(&k.studio.open_video(CHANNEL, "rower").unwrap()).unwrap();
+    let e = k.open("rower", STORY).unwrap();
+    let ask = |all: bool| {
+        let new = k.studio.imagine(&e, &k.studio.read_script(CHANNEL, "rower").unwrap(), &plan(), all, &|_| true).unwrap();
+        k.studio.save_script(CHANNEL, "rower", &new).unwrap();
+        new
+    };
+    ask(true);
+    let b = plan();
+    let words = |n: usize| b.shots[n].who.iter().map(|f| f.look.as_str()).collect::<Vec<_>>().join("; ");
+    assert!(words(0).contains("a grey shawl") && words(1).contains("brass buttons"), "{} / {}", words(0), words(1));
+    assert!(b.shots[0].world.contains("England in 1838") && b.shots[2].world.contains("Holland"), "{:?}", b.shots[2]);
+    let all = orders(&b, TALL, &Default::default());
+    assert!(all.iter().filter(|o| o.file.starts_with("who-")).count() == 2 && all.iter().any(|o| o.words.contains("oil lamps") && o.words.contains("a grey shawl")));
+    // the voice of the one who is dressed stays, and what is known is not asked for again
+    ask(false);
+    let asked = k.writer.as_ref().unwrap().asked("cut into numbered pictures");
+    assert!(asked[0].contains("WORLD | ") && asked.len() == 1, "all pictures have their words: {}", asked.len());
 }
 
 #[test]

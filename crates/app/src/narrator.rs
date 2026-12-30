@@ -6,8 +6,9 @@ use anyhow::{Context, Result, bail};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use studio_domain::acting::Manner;
+use studio_domain::album::speaks;
 use studio_domain::compile::LineTiming;
-use studio_domain::ports::{Listener, Speech, Voice};
+use studio_domain::ports::{Choice, Listener, Speech, Voice};
 use studio_domain::review::{misheard, spelled};
 use studio_domain::script::{Line, Script};
 
@@ -43,12 +44,16 @@ impl Narrator<'_> {
         std::fs::create_dir_all(&self.dir)?;
         let teller = if s.get("voice").is_empty() { TELLER } else { s.get("voice") };
         let speed: f32 = s.get("speed").parse().unwrap_or(1.0);
+        let language = s.get("language");
+        let all = self.voice.voices();
         let mut out = vec![];
         for (scene, line) in s.scenes.iter().flat_map(|x| x.lines.iter().map(move |l| (x, l))) {
             if !go_on() {
                 bail!("stopped");
             }
-            let take = Take { text: line.spoken_text(), voice: s.voice_of(scene, &line.who).unwrap_or(teller), speed, how: Manner::of(line), check: Some(s.get("language")) };
+            // the characters of the studio have English voices
+            let voice = s.voice_of(scene, &line.who).map_or(teller, |v| in_language(&all, language, v, teller));
+            let take = Take { text: line.spoken_text(), voice, speed, how: Manner::of(line), check: Some(language) };
             let (file, duration, words) = self.recorded(&take)?;
             out.push(LineTiming { file, duration, words: as_shown(line, words) });
         }
@@ -130,6 +135,17 @@ impl Narrator<'_> {
     }
 }
 
+/// A voice that speaks this language, for a character whose own voice does not: always the same one, a woman for
+/// a woman, and not the one of the storyteller.
+fn in_language<'a>(all: &'a [Choice], language: &str, voice: &'a str, teller: &str) -> &'a str {
+    let Some(own) = all.iter().find(|v| v.id == voice).filter(|v| !speaks(v, language)) else { return voice };
+    let woman = |v: &Choice| v.about.contains("woman");
+    let others: Vec<&Choice> = all.iter().filter(|v| speaks(v, language) && v.id != teller).collect();
+    let like: Vec<&Choice> = others.iter().copied().filter(|v| woman(v) == woman(own)).collect();
+    let list = if like.is_empty() { others } else { like };
+    if list.is_empty() { voice } else { &list[(fnv(voice) % list.len() as u64) as usize].id }
+}
+
 fn save(file: &Path, sp: &Speech) -> Result<()> {
     let spec = hound::WavSpec { channels: 1, sample_rate: sp.sample_rate, bits_per_sample: 32, sample_format: hound::SampleFormat::Float };
     let mut w = hound::WavWriter::create(file, spec)?;
@@ -159,7 +175,6 @@ fn as_shown(line: &Line, spoken: Vec<(f32, f32)>) -> Vec<(f32, f32)> {
 mod tests {
     use super::*;
     use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
-    use studio_domain::ports::Choice;
 
     /// The longer the sound, the clearer it is: every take has one word more.
     struct Mumbler;
@@ -194,6 +209,14 @@ mod tests {
         fn takes(&self) -> u32 {
             self.0
         }
+    }
+
+    #[test]
+    fn a_character_speaks_the_language_of_the_video() {
+        let v = |id: &str, about: &str, tag: &str| Choice { id: id.into(), about: about.into(), tags: vec![tag.into()], ..Default::default() };
+        let all = [v("am", "American man", ""), v("bf", "British woman", ""), v("an", "Vietnamese man", "vi"), v("lan", "Vietnamese woman", "vi"), v("binh", "Vietnamese man", "vi")];
+        assert_eq!([in_language(&all, "vi", "am", "an"), in_language(&all, "vi", "bf", "an"), in_language(&all, "vi", "lan", "an")], ["binh", "lan", "lan"]);
+        assert_eq!([in_language(&all, "", "am", "bf"), in_language(&all, "", "binh", "bf"), in_language(&all, "vi", "nobody", "an")], ["am", "am", "nobody"]);
     }
 
     #[test]
