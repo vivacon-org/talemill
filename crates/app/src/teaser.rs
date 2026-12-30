@@ -39,8 +39,7 @@ impl Studio {
             parts.push(self.read_script(channel, x.include.rsplit('/').next().unwrap_or("").trim())?);
         }
         if parts.is_empty() {
-            // one long story without chapters
-            parts.push(long.clone());
+            parts = chapters(&long);
         }
         // every teaser of the same video shows something else, as long as there is something else
         let used: Vec<String> = self.teasers(channel, slug).into_iter().map(|t| t.1.narration()).collect();
@@ -58,7 +57,9 @@ impl Studio {
         };
         let c = self.choose(&long, &parts, &open, &ends, say)?;
         let host = self.host(&self.channel(channel)?);
-        cut(&Cut { long: &long, slug, chapter: &parts[c.chapter], stop: c.stop, host: &host, hook: &c.hook, end: c.end, cliff: &c.cliff, pitch: &c.pitch })
+        let s = cut(&Cut { long: &long, slug, chapter: &parts[c.chapter], stop: c.stop, host: &host, hook: &c.hook, end: c.end, cliff: &c.cliff, pitch: &c.pitch })?;
+        // the last words come from the studio, and the writer may have forgotten the language
+        if long.get("language").is_empty() { Ok(s) } else { self.retell(&s, long.get("language"), long.get("voice"), say) }
     }
 
     /// Those with which the teasers of this channel stopped least often.
@@ -99,6 +100,31 @@ impl Studio {
             Err(_) => Ok(now),
         }
     }
+}
+
+/// The chapters that are written into a long video itself; the whole of it, when it has none.
+fn chapters(long: &Script) -> Vec<Script> {
+    let mut out: Vec<Script> = vec![];
+    for x in &long.scenes {
+        let name = x.args.get("chapter");
+        if name.is_some() || out.is_empty() {
+            let mut s = Script { scenes: vec![], ..long.clone() };
+            if let Some(n) = name {
+                s.meta.insert("title".into(), n.clone());
+            }
+            if let Some(t) = x.args.get("tune") {
+                s.meta.insert("music".into(), t.clone());
+            }
+            out.push(s);
+        }
+        let mut x = x.clone();
+        // the marks are for the long video
+        x.args.retain(|k, _| k != "chapter" && k != "tune");
+        if let Some(s) = out.last_mut() {
+            s.scenes.push(x);
+        }
+    }
+    out
 }
 
 /// The number of every line, and the lines after which a teaser may stop.
@@ -174,6 +200,16 @@ mod tests {
     fn part(title: &str) -> Script {
         let line = "The army drove to the farm with guns.\n";
         parse(&format!("title: {title}\nthumb: auto \"OLD|WORDS\"\n---\n{}", format!("== city\n{line}{line}\n").repeat(5))).unwrap()
+    }
+
+    #[test]
+    fn a_long_video_has_its_chapters_in_its_own_script() {
+        let long = parse("title: Long\nmusic: a\n---\n== city chapter=\"The start\" tune=b\nOne two.\n\n== farm\nThree four.\n\n== sea chapter=\"The end\"\nFive six.\n").unwrap();
+        let all = chapters(&long);
+        assert_eq!(all.iter().map(|s| (s.get("title"), s.get("music"), s.scenes.len())).collect::<Vec<_>>(), [("The start", "b", 2), ("The end", "a", 1)]);
+        assert!(all.iter().flat_map(|s| &s.scenes).all(|x| x.args.is_empty()), "a teaser has no chapters");
+        let whole = chapters(&parse("title: Long\n---\n== city\nOne two.\n\n== farm\nThree.\n").unwrap());
+        assert_eq!((whole.len(), whole[0].scenes.len()), (1, 2));
     }
 
     #[test]

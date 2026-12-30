@@ -3,6 +3,7 @@
 //! its four gigabytes are free again for the film.
 mod cutout;
 mod eyes;
+mod moves;
 mod run;
 
 use anyhow::{Context, Result, ensure};
@@ -12,7 +13,7 @@ use std::io::Cursor;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Mutex;
-use studio_domain::ports::{Painted, Painter, Wanted};
+use studio_domain::ports::{Moved, Moving, Painted, Painter, Wanted};
 
 /// So large are the pictures of people that it looks at while it paints them. More costs time only.
 const LOOK: u32 = 384;
@@ -39,11 +40,25 @@ impl Sdcpp {
         PARTS.into_iter().filter(|p| !dir.join(p).is_file()).collect()
     }
 
+    /// The same for pictures that move.
+    pub fn missing_moves(dir: &Path) -> Vec<&'static str> {
+        moves::PARTS.into_iter().filter(|p| !dir.join(p).is_file()).collect()
+    }
+
     fn program(&self) -> Command {
         let mut c = Command::new(self.dir.join("bin/sd-cli"));
         // it looks for its library beside itself
         c.current_dir(self.dir.join("bin"));
         c
+    }
+
+    /// White where somebody stands.
+    fn figure(&self, picture: &DynamicImage) -> Result<Vec<u8>> {
+        let mut cutter = self.cutter.lock().unwrap_or_else(|e| e.into_inner());
+        if cutter.is_none() {
+            *cutter = Some(cutout::Cutter::load(&self.dir.join("figure.onnx"))?);
+        }
+        cutter.as_mut().context("no cutter")?.figure(picture)
     }
 
     fn sketch(&self, w: &Wanted, room: &Room, go_on: &dyn Fn() -> bool) -> Result<PathBuf> {
@@ -111,6 +126,20 @@ impl Painter for Sdcpp {
         Ok(())
     }
 
+    fn can_move(&self) -> Result<()> {
+        self.ready()?;
+        let missing = Self::missing_moves(&self.dir);
+        ensure!(missing.is_empty(), "the painter cannot make people move yet ({} is missing): download it under Settings, Plug-ins, Painter", missing.join(", "));
+        Ok(())
+    }
+
+    fn moves(&self, m: &Moving, go_on: &dyn Fn() -> bool) -> Result<Moved> {
+        ensure!(m.width % 16 == 0 && m.height % 16 == 0 && (256..=1536).contains(&m.width.max(m.height)), "the painter cannot make a picture of this size");
+        self.can_move()?;
+        let _one = self.one.lock().unwrap_or_else(|e| e.into_inner());
+        moves::film(&|| self.program(), &self.dir, &|p| self.figure(p), m, &Room::open(&self.work)?, go_on)
+    }
+
     fn paint(&self, w: &Wanted, go_on: &dyn Fn() -> bool) -> Result<Painted> {
         ensure!(w.width % 16 == 0 && w.height % 16 == 0 && (256..=1536).contains(&w.width.max(w.height)), "the painter cannot make a picture of this size");
         self.ready()?;
@@ -124,11 +153,7 @@ impl Painter for Sdcpp {
             return Ok(Painted { picture: std::fs::read(small)?, figure: vec![] });
         }
         let large = self.sharpen(&small, w.large, &room, go_on)?;
-        let mut cutter = self.cutter.lock().unwrap_or_else(|e| e.into_inner());
-        if cutter.is_none() {
-            *cutter = Some(cutout::Cutter::load(&self.dir.join("figure.onnx"))?);
-        }
-        let figure = cutter.as_mut().context("no cutter")?.figure(&large)?;
+        let figure = self.figure(&large)?;
         Ok(Painted { picture: jpeg(&large)?, figure })
     }
 }
@@ -150,6 +175,26 @@ mod tests {
         let e = format!("{:#}", p.paint(&w, &|| true).unwrap_err());
         assert!(e.contains("klein.gguf") && e.contains("Plug-ins"), "{e}");
         assert!(p.paint(&Wanted { width: 500, ..w }, &|| true).is_err(), "a size the model does not know");
+    }
+
+    /// With the real models: MOVES=picture.png WHO=portrait.png WORDS="..." SHOWS="..." cargo test --release -p
+    /// painter-sdcpp -- --ignored moves_a_picture. It leaves the drawings beside the picture.
+    #[test]
+    #[ignore]
+    fn moves_a_picture() {
+        let Ok(picture) = std::env::var("MOVES") else { return };
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").canonicalize().unwrap();
+        let p = Sdcpp::new(&root.join("models/painter"), &root.join(".cache/work"));
+        let start = std::time::Instant::now();
+        let like = std::env::var("WHO").map(|f| std::fs::read(f).unwrap()).unwrap_or_default();
+        let m = Moving { picture: std::fs::read(&picture).unwrap(), words: std::env::var("WORDS").unwrap(), shows: std::env::var("SHOWS").unwrap_or_default(), like, width: 448, height: 800, seed: 7, large: 2080 };
+        let r = p.moves(&m, &|| true).unwrap();
+        println!("{:.0} s, {} drawings, seen: {:?}", start.elapsed().as_secs_f32(), r.drawings.len(), r.shown);
+        for (n, d) in r.drawings.iter().enumerate() {
+            std::fs::write(format!("{picture}-{n:02}.jpg"), d).unwrap();
+        }
+        std::fs::write(format!("{picture}.txt"), r.shown.iter().map(usize::to_string).collect::<Vec<_>>().join(" ")).unwrap();
+        assert!(r.drawings.len() > 1 && r.shown.len() > 4);
     }
 
     /// With the real model: cargo test --release -p painter-sdcpp -- --ignored

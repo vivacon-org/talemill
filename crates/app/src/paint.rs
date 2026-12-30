@@ -1,10 +1,10 @@
 //! The pictures of a painted film: which ones are missing, painting them, and throwing away the ones
 //! that nothing needs any more. Every picture is kept, so a film that is made again needs no painter.
 use crate::{Episode, Studio};
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result, bail, ensure};
 use std::collections::BTreeSet;
-use studio_domain::painting::{Order, PLACE, figure, folder, orders, orders_of, sample};
-use studio_domain::ports::Wanted;
+use studio_domain::painting::{Order, PLACE, drawing, figure, folder, orders, orders_of, part_of, sample};
+use studio_domain::ports::{Moving, Wanted};
 use studio_domain::shots::is_painted;
 use studio_domain::storyboard::{Aspect, Storyboard};
 use studio_domain::style::Style;
@@ -27,7 +27,11 @@ impl Studio {
     pub fn ready_for(&self, style: &Style) -> Result<()> {
         self.artist.ready(style)?;
         if is_painted(style) {
-            self.painter.as_ref().context(NOBODY)?.ready()?;
+            let painter = self.painter.as_ref().context(NOBODY)?;
+            painter.ready()?;
+            if style.moves > 0 {
+                painter.can_move()?;
+            }
         }
         Ok(())
     }
@@ -79,6 +83,9 @@ impl Studio {
     }
 
     fn one(&self, o: &Order, folder: &str, go_on: &dyn Fn() -> bool) -> Result<()> {
+        if o.moves {
+            return self.movement(o, folder, go_on);
+        }
         let painter = self.painter.as_ref().context(NOBODY)?;
         let mut like = o.like.iter().map(|f| self.files.read(&format!("{folder}/{f}"))?.with_context(|| format!("{f} is not painted"))).collect::<Result<Vec<_>>>()?;
         if o.eyes {
@@ -102,12 +109,29 @@ impl Studio {
         self.files.write(&format!("{folder}/{}", o.file), &p.picture)
     }
 
+    /// All drawings of a movement, and at the end the list of them.
+    fn movement(&self, o: &Order, folder: &str, go_on: &dyn Fn() -> bool) -> Result<()> {
+        let read = |f: &String| self.files.read(&format!("{folder}/{f}"))?.with_context(|| format!("{f} is not painted"));
+        let picture = read(o.like.first().context("which picture shall move?")?)?;
+        let like = o.like.get(1).map(read).transpose()?.unwrap_or_default();
+        let m = Moving { picture, words: o.words.clone(), shows: o.shows.clone(), like, width: o.width, height: o.height, seed: o.seed, large: o.large };
+        let r = self.painter.as_ref().context(NOBODY)?.moves(&m, go_on)?;
+        ensure!(!r.shown.is_empty() && r.shown.iter().all(|n| *n < r.drawings.len()), "the painter forgot a drawing");
+        for (n, d) in r.drawings.iter().enumerate() {
+            self.files.write(&format!("{folder}/{}", drawing(&o.file, n)), d)?;
+        }
+        let list: Vec<String> = r.shown.iter().map(usize::to_string).collect();
+        self.files.write(&format!("{folder}/{}", o.file), list.join(" ").as_bytes())
+    }
+
     /// Throws away the pictures that no film of this video shows any more.
     pub fn tidy_painted(&self, e: &Episode, b: &Storyboard) -> Result<()> {
         let Some(folder) = folder(b).filter(|_| b.meta.get(PLACE) == Some(&e.place)) else { return Ok(()) };
         let there = self.painted(b)?;
         let needed: BTreeSet<String> = orders(b, &[Aspect::Tall, Aspect::Wide], &there).into_iter().flat_map(|o| [figure(&o.file), o.file]).collect();
-        for f in there.iter().filter(|f| !needed.contains(*f)) {
+        // drawings took a long time: they stay as long as their picture, also if another shot moves now
+        let old = |f: &str| !needed.iter().any(|n| n.ends_with(".jpg") && part_of(f, n));
+        for f in there.iter().filter(|f| !needed.contains(*f) && old(f)) {
             self.files.remove(&format!("{folder}/{f}"))?;
         }
         Ok(())
@@ -115,7 +139,9 @@ impl Studio {
 
     /// The picture that shows a painted style on its card.
     pub fn paint_sample(&self, style: &Style, brush: Brush) -> Result<usize> {
-        self.paint(&self.sample(style)?, &[Aspect::Tall], brush)
+        // a card stands still
+        let b = self.sample(&Style { moves: 0, ..style.clone() })?;
+        self.paint(&b, &[Aspect::Tall], brush)
     }
 
     pub(crate) fn sample_place(style: &Style) -> String {

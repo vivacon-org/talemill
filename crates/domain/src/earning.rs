@@ -167,7 +167,8 @@ pub fn earning(s: &Script, seconds: f32, kind: &Kind, others: &[Other], channel:
     if s.get("pictures") == crate::album::OWN {
         add(true, "The pictures are your own. Publish only what you made yourself, or what its maker allows you to use.".into(), LABEL);
     } else if s.scenes.iter().any(|x| x.bg == "photo") {
-        add(true, "The pictures are real, free to use and shown as they are. No AI label is needed for them.".into(), LABEL);
+        let drawn = s.scenes.iter().filter(|x| x.bg == "photo").count() * 2 < s.scenes.len();
+        add(true, format!("{} real, free to use and shown as they are. No AI label is needed for them.", if drawn { "The story is clearly drawn, and the photos in it are" } else { "The pictures are" }), LABEL);
         if s.scenes.iter().any(|x| x.bg == "photo" && x.args.get("credit").is_none_or(String::is_empty)) {
             add(false, "A picture has no credit. Write down who made it and why it is free.".into(), LABEL);
         }

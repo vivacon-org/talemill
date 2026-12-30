@@ -25,6 +25,10 @@ pub struct Style {
     /// fast) or "comic" (they are panels, and the camera travels over the page).
     #[serde(skip_serializing_if = "String::is_empty")]
     pub staging: String,
+    /// For "paint": in so many shots of a film people really move, in drawings that are all painted; the
+    /// shots with the most action come first. Each takes ten to twenty minutes. 0 = none.
+    #[serde(skip_serializing_if = "none")]
+    pub moves: u32,
 
     // ---- lines ----
     /// Colour of outlines, eyes and writing.
@@ -118,6 +122,10 @@ pub struct Style {
     pub caption_size: f32,
 }
 
+fn none(n: &u32) -> bool {
+    *n == 0
+}
+
 impl Default for Style {
     fn default() -> Self {
         Self {
@@ -129,6 +137,7 @@ impl Default for Style {
             engine: String::new(),
             brush: String::new(),
             staging: String::new(),
+            moves: 0,
             ink: "2b2126".into(),
             outline: 1.0,
             own_outline: 0.0,

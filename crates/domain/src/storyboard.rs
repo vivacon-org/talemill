@@ -116,6 +116,16 @@ pub struct SfxCue {
 }
 
 impl Storyboard {
+    /// Do the words stand in the picture while they are said? Usually only in a tall video: whoever watches a
+    /// wide one has a player that shows them.
+    pub fn captions(&self, format: Aspect) -> bool {
+        match self.meta.get("captions").map(String::as_str) {
+            Some("off") => false,
+            Some("on") => true,
+            _ => format == Aspect::Tall,
+        }
+    }
+
     /// The moment and the words of the thumbnail: `2.5 "WE LOST|TO BIRDS"`, or `auto "..."`
     /// for the moment at which there is most to see.
     pub fn thumb(&self) -> (f32, String) {
@@ -131,15 +141,17 @@ impl Storyboard {
         (t, text.trim_matches('"').to_string())
     }
 
-    /// A strong face, a thing in the hand, not too many people, no other words in the way.
+    /// A strong face, a thing in the hand, not too many people, no other words in the way. When the
+    /// video is about an animal, people want to see it.
     fn best_moment(&self) -> f32 {
+        let about = ["title", "about", "tags"].map(|k| self.meta.get(k).map_or("", String::as_str)).join(" ").replace(',', " ");
         let mut best = (f32::MIN, self.duration * 0.3);
         // the end is not given away
         let scenes = &self.scenes[..if self.scenes.len() > 3 { self.scenes.len() - 1 } else { self.scenes.len() }];
         for s in scenes {
             let changes = s.actors.iter().flat_map(|a| std::iter::once(a.enter).chain(a.changes.iter().map(|c| c.at)));
             for t in std::iter::once(s.start + 0.3).chain(changes).map(|t| t + 0.7).filter(|t| *t > s.start + 0.6 && *t < s.end - 0.1) {
-                let (mut score, mut living) = (-0.6 * t / self.duration.max(1.0), 0);
+                let (mut score, mut living, mut hero) = (-0.6 * t / self.duration.max(1.0), 0, false);
                 for a in s.actors.iter().filter(|a| a.enter <= t && a.exit.is_none_or(|e| e > t)) {
                     let now = |k: &str| a.changes.iter().rev().filter(|c| c.at <= t).find_map(|c| c.args.get(k)).or_else(|| a.args.get(k)).map_or("", String::as_str);
                     let beast = crate::stage::is_beast(&a.kind);
@@ -151,6 +163,7 @@ impl Storyboard {
                             "sad" | "worried" | "proud" | "tired" => 0.8,
                             _ => 0.0,
                         };
+                        hero |= crate::stage::speaks_of(&about, &a.kind);
                         score += f32::from(beast) + if matches!(now("hold"), "" | "0" | "none") { 0.0 } else { 1.5 };
                     } else if a.kind == "text" || a.kind == "bubble" || crate::catalog::CARDS.iter().any(|c| c.0 == a.kind) {
                         score -= 1.5;
@@ -159,6 +172,8 @@ impl Storyboard {
                     }
                 }
                 score -= match living { 0 => 3.0, 1 | 2 => 0.0, _ => 1.0 };
+                // more than any two faces
+                score += if hero { 8.0 } else { 0.0 };
                 if score > best.0 {
                     best = (score, t);
                 }
@@ -208,6 +223,22 @@ mod tests {
             b.meta.insert("thumb".into(), text.into());
             assert_eq!(b.thumb(), (7.7, text.trim_matches('"').into()));
         }
+    }
+
+    #[test]
+    fn the_animal_of_the_title_is_on_the_thumbnail() {
+        let actor = |id: &str, kind: &str, face: &str| ActorTrack { id: id.into(), kind: kind.into(), args: [("face".to_string(), face.to_string()), ("hold".into(), "icon:coin".into())].into(), ..Default::default() };
+        let scene = |start: f32, actors| Scene { start, end: start + 5.0, actors, ..Default::default() };
+        let loud = vec![actor("a", "person", "shock"), actor("b", "person", "yell")];
+        let quiet = vec![ActorTrack { args: Args::default(), ..actor("c", "dog", "") }];
+        let mut b = Storyboard { duration: 10.0, scenes: vec![scene(0.0, loud), scene(5.0, quiet)], ..Default::default() };
+        b.meta.insert("thumb".into(), "auto \"BANNED\"".into());
+        assert!(b.thumb().0 < 5.0);
+        b.meta.insert("title".into(), "One Order to Stop This Dog".into());
+        assert!(b.thumb().0 > 5.0);
+        b.meta.insert("title".into(), "Now the Boss Wants Him Gone".into());
+        b.meta.insert("tags".into(), "mail, Owney the dog, trains".into());
+        assert!(b.thumb().0 > 5.0);
     }
 
     fn key(at: f32, args: &[(&str, &str)]) -> CameraKey {

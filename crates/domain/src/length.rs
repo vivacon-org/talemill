@@ -24,8 +24,13 @@ pub struct Length {
 
 pub const SHORT: Length = Length { id: "short", name: "Short", about: "65 to 120 seconds, tall, one story", good_for: "TikTok pays, and it is still a Short and a Reel", from: 65.0, to: 120.0 };
 pub const QUICK: Length = Length { id: "quick", name: "Very short", about: "20 to 35 seconds, tall, one joke or one fact", good_for: "New viewers on Shorts and Reels. TikTok pays nothing for it", from: 18.0, to: 40.0 };
-pub const LONG: Length = Length { id: "long", name: "Long", about: "9 to 12 minutes, wide, with chapters", good_for: "YouTube with ads in the middle. A teaser on Shorts brings the people", from: 540.0, to: 780.0 };
+pub const LONG: Length = Length { id: "long", name: "Long", about: "9 to 12 minutes, wide, one video", good_for: "YouTube with ads in the middle", from: 540.0, to: 780.0 };
 pub const LENGTHS: [Length; 3] = [SHORT, QUICK, LONG];
+
+/// "chapters: parts" in the header of a long video: its chapters are the parts of one story, and none of
+/// them is a story of its own.
+pub const CHAPTERS: &str = "chapters";
+pub const PARTS: &str = "parts";
 
 /// The length with this name; a normal short one when there is none.
 pub fn length(id: &str) -> Length {

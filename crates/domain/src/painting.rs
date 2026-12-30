@@ -28,7 +28,16 @@ pub struct Order {
     pub eyes: bool,
     /// Somebody is near: a picture without a figure would be a mistake.
     pub someone: bool,
+    /// The first picture in "like" begins to move, and the second one is the person in it. "file" is the
+    /// list of its drawings then.
+    pub moves: bool,
+    /// What that first picture shows.
+    pub shows: String,
 }
+
+/// How many moments a second a movement has. Japanese television shows a drawing for three frames of a
+/// film, or for four.
+pub const RATE: f32 = 8.0;
 
 /// The file that says where in a picture somebody stands.
 pub fn figure(file: &str) -> String {
@@ -38,6 +47,27 @@ pub fn figure(file: &str) -> String {
 /// The file of the same picture with closed eyes.
 pub fn shut(file: &str) -> String {
     format!("{}-shut.jpg", file.trim_end_matches(".jpg"))
+}
+
+/// The list of the drawings in which this picture moves. It is written after all of them.
+pub fn moves(file: &str, act: Act) -> String {
+    let act = match act {
+        Act::Calm => "calm",
+        Act::Shock => "shock",
+        Act::Run => "run",
+    };
+    format!("{}-{act}.txt", file.trim_end_matches(".jpg"))
+}
+
+/// One drawing of such a list.
+pub fn drawing(list: &str, n: usize) -> String {
+    format!("{}-{n:02}.jpg", list.trim_end_matches(".txt"))
+}
+
+/// Does this file belong to a picture: the picture itself, its figure, its eyes or its drawings?
+pub fn part_of(file: &str, picture: &str) -> bool {
+    let key = picture.trim_end_matches(".jpg");
+    file.strip_prefix(key).is_some_and(|rest| rest.starts_with(['.', '-']))
 }
 
 /// The place of the picture that shows a style; it belongs to no channel.
@@ -132,6 +162,9 @@ fn of_size(b: &Storyboard, s: &Shot, cut: Cut, (width, height): (u32, u32)) -> O
     if !weather.is_empty() {
         words += &format!(" It is outside, {weather}.");
     }
+    if !s.world.is_empty() {
+        words += &format!(" The time and the place: {}. Everybody and everything in the picture belongs there.", s.world.trim_end_matches('.'));
+    }
     for (i, f) in s.who.iter().enumerate() {
         words += &format!(" The {} is {}, the same person as in picture {}.", f.name, f.look, i + 1);
     }
@@ -156,6 +189,61 @@ fn closed(o: &Order) -> Order {
     Order { file: shut(&o.file), about: format!("Closed eyes for: {}", o.about), words, width: 384, height: 384, like: vec![o.file.clone()], eyes: true, someone: false, ..o.clone() }
 }
 
+/// Beginnings of words for something that nobody does while they stand still.
+const STRONG: [&str; 34] = [
+    "leap", "jump", "run", "throw", "fall", "climb", "pull", "push", "hit", "fight", "swim", "danc", "grab", "catch", "chas", "kick", "punch", "dive", "drop", "lift", "swing", "ride", "slip", "fly", "burst", "row", "press",
+    "knead", "knock", "shrug", "smash", "chop", "stumbl", "spin",
+];
+
+/// Do the words of a picture speak of action? A runner, a diver and a rowing boat are only things.
+fn strong(see: &str) -> bool {
+    see.to_lowercase().split(|c: char| !c.is_alphabetic()).any(|w| !w.ends_with("er") && !w.ends_with("ers") && w != "rowing" && STRONG.iter().any(|v| w.strip_prefix(v).is_some_and(|end| end.len() < 5)))
+}
+
+/// The shots in which somebody moves: first those with the most action, then those where a person is large
+/// enough to be seen well.
+fn moving(b: &Storyboard, shots: &[Shot]) -> Vec<usize> {
+    let mut all: Vec<usize> = (0..shots.len()).filter(|i| !shots[*i].who.is_empty()).collect();
+    // the number backwards (0, 8, 4, 12, 2, ...): so the ones that are chosen are spread over the film
+    all.sort_by_key(|i| (shots[*i].act == Act::Calm && !strong(&shots[*i].see), shots[*i].size == Size::Wide, i.reverse_bits()));
+    all.truncate(b.style.moves as usize);
+    all
+}
+
+/// What happens in a picture, for somebody who has to draw the movement. Nobody moves everything at once:
+/// first the eyes, then the head, the body, and at the end the hair.
+fn movement(s: &Shot) -> String {
+    let how = match (s.act, s.size) {
+        (Act::Shock, _) => "Something frightens them: they crouch a little, then they jerk back, the eyes open wide, the hands go up, the hair flies and settles last.",
+        (Act::Run, _) => "They run fast, the knees come up high, the arms swing, hair and clothes fly behind them.",
+        _ if strong(&s.see) => "They do it with all their strength, in one large fast movement of the arms and the whole body: they draw back first, then it happens, the head and the shoulders go with it, hair and clothes swing after them and settle last.",
+        (_, Size::Close) => "The eyes move first, then the head follows, they breathe in and blink, the hair swings a little and settles last, then they hold still.",
+        _ => "They do it with a strong clear movement of the whole body: the eyes look first, the head and the shoulders follow, hair and clothes swing after them and settle last, then they hold still.",
+    };
+    format!("{} {how}", scenery(s))
+}
+
+/// What a picture shows, and who that is. Without the second half the painter gives everybody the skin and the
+/// hair that it has seen most often.
+fn scenery(s: &Shot) -> String {
+    let who: String = s.who.iter().map(|f| format!(" The {} is {}.", f.name, f.look)).collect();
+    format!("{}.{who}", s.see.trim_end_matches('.'))
+}
+
+/// The drawings for a picture of a shot.
+fn drawings(b: &Storyboard, s: &Shot, o: &Order) -> Order {
+    // two people would both get the face of the first one
+    let face = match &s.who[..] {
+        [one] => Some(portrait(b, one).file),
+        _ => None,
+    };
+    Order { file: moves(&o.file, s.act), about: format!("The movement of: {}", o.about), words: movement(s), like: std::iter::once(o.file.clone()).chain(face).collect(), large: 2080, someone: false, moves: true, shows: scenery(s), ..o.clone() }
+}
+
+fn movements(b: &Storyboard, s: &Shot, formats: &[Aspect], there: &BTreeSet<String>) -> Vec<Order> {
+    needed(b, s, formats, there).iter().filter(|o| !o.eyes).map(|o| drawings(b, s, o)).collect()
+}
+
 /// All pictures of the films in these formats, in the order in which they can be painted. "there" are
 /// the ones that are painted: they are used before new ones are ordered.
 pub fn orders(b: &Storyboard, formats: &[Aspect], there: &BTreeSet<String>) -> Vec<Order> {
@@ -164,10 +252,12 @@ pub fn orders(b: &Storyboard, formats: &[Aspect], there: &BTreeSet<String>) -> V
     }
     let shots = shots(b);
     let people = shots.iter().flat_map(|s| &s.who).map(|f| portrait(b, f));
-    once(people.chain(shots.iter().flat_map(|s| needed(b, s, formats, there))))
+    let moving = moving(b, &shots).into_iter().flat_map(|i| movements(b, &shots[i], formats, there));
+    once(people.chain(shots.iter().flat_map(|s| needed(b, s, formats, there))).chain(moving))
 }
 
-/// Only what one shot needs.
+/// Only what one shot needs, without its movement: that begins with the picture, so somebody should like
+/// the picture first.
 pub fn orders_of(b: &Storyboard, shot: usize, formats: &[Aspect], there: &BTreeSet<String>) -> Vec<Order> {
     if !is_painted(&b.style) {
         return vec![];
@@ -330,6 +420,35 @@ mod tests {
     }
 
     #[test]
+    fn people_move_only_where_the_style_wants_it() {
+        let still = board("anime", "dress");
+        let b = Storyboard { style: Style { moves: 1, ..still.style.clone() }, ..still.clone() };
+        let (was, now) = (orders(&still, &[Aspect::Tall], &none()), orders(&b, &[Aspect::Tall], &none()));
+        // the other pictures stay the same, and the drawings come after all of them
+        assert_eq!(now[..was.len()], was[..]);
+        assert_eq!(now.len(), was.len() + 1);
+        let o = now.last().unwrap();
+        let looks = shots(&b)[0].who[0].look.clone();
+        // somebody near is seen better than somebody far away
+        assert_eq!((o.moves, &o.like, o.width), (true, &vec![was[2].file.clone(), was[0].file.clone()], 448));
+        assert!(o.file.ends_with("-calm.txt") && o.words.starts_with(&o.shows) && o.shows.contains(&looks) && o.shows.starts_with(&o.about["The movement of: ".len()..]), "{o:?}");
+        let one = drawing(&o.file, 3);
+        assert!(one.ends_with("-calm-03.jpg") && part_of(&one, &was[2].file) && part_of(&o.file, &was[2].file) && !part_of(&one, &was[1].file));
+        // "Draw again" is only for the picture
+        assert!(!orders_of(&b, 1, &[Aspect::Tall], &none()).iter().any(|o| o.moves));
+        // action comes first, and the others are spread over the film
+        let mut all = vec![Shot { size: Size::Medium, who: shots(&b)[0].who.clone(), ..Default::default() }; 12];
+        all[7].act = Act::Run;
+        let b = Storyboard { style: Style { moves: 4, ..b.style.clone() }, ..b };
+        assert_eq!(moving(&b, &all), [7, 0, 8, 4]);
+        all[3].see = "The rower leaps into a rowing boat".into();
+        all[5].see = "The runner sits beside a small rowing boat".into();
+        assert_eq!(moving(&b, &all)[..2], [3, 7]);
+        assert!(movement(&all[3]).contains("all their strength") && !movement(&all[5]).contains("all their strength") && movement(&all[7]).contains("run fast"));
+        assert!(!strong("A runner and a diver look at the rowing boat, and the trunk is empty") && strong("Two men are running"));
+    }
+
+    #[test]
     fn what_is_painted_already_is_used_before_anything_new() {
         let b = board("anime", "dress");
         let all = shots(&b);
@@ -391,6 +510,20 @@ mod tests {
         for (see, told) in [("The rower sits in a warm room", true), ("The rower under a sunny sky", true), ("The rower climbed on the lighthouse", false)] {
             assert!(!words(see, told).contains("It is outside"), "{see}");
         }
+    }
+
+    #[test]
+    fn the_painter_hears_when_and_where_it_is() {
+        let mut b = board("anime", "dress");
+        let was = orders(&b, &[Aspect::Tall], &none());
+        b.meta.insert(crate::shots::WORLD.into(), "ancient Egypt, mud-brick houses and clay pots.".into());
+        let now = orders(&b, &[Aspect::Tall], &none());
+        assert!(was.iter().all(|o| !o.words.contains("The time and the place")));
+        assert!(now[1].words.contains(" The time and the place: ancient Egypt, mud-brick houses and clay pots. Everybody"), "{}", now[1].words);
+        assert!(now[1].file != was[1].file && now[0] == was[0], "a portrait shows no place");
+        // one scene is somewhere else
+        b.scenes[0].args.insert(crate::shots::WORLD.into(), "Baghdad".into());
+        assert!(orders(&b, &[Aspect::Tall], &none())[1].words.contains("the place: Baghdad."));
     }
 
     #[test]

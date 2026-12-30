@@ -550,6 +550,7 @@ impl<'a> Pen<'a> {
     }
     pub fn font(&self, f: Face, size: f32) -> Font {
         let f = self.look.face(f);
+        let f = if self.look.letters.is_empty() || self.res.knows(f, &self.look.letters) { f } else { Face::World };
         // some fonts are drawn much wider than others at the same size
         let k = match f {
             Face::Arcade => 0.62,

@@ -16,7 +16,7 @@ use studio_domain::kind::Kind;
 use studio_domain::plan::{Wish, open_with};
 use studio_domain::ports::Writer;
 use studio_domain::truth::Truth;
-use studio_domain::variety::Recipe;
+use studio_domain::variety::{Print, Recipe};
 
 pub(crate) const SYSTEM: &str = "You write narration for short, funny, true animated videos for an American audience. \
 You sound like a dry, clever friend telling a story in a bar: short sentences, simple words, surprising facts, deadpan jokes. \
@@ -48,6 +48,8 @@ pub struct Brief<'a> {
     pub kind: &'a Kind,
     /// Versions at most.
     pub rounds: usize,
+    /// How the chapters before it were told, the newest first; only in a long video.
+    pub before: &'a [Print],
 }
 
 #[derive(Default)]
@@ -133,7 +135,7 @@ impl<'a> Desk<'a> {
         }
         let all = [b.facts.all(), b.wish.own.join("\n"), b.wish.opening.clone()].into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join("\n");
         let known = if b.kind.fun() { String::new() } else { claims::known(&format!("{told}{}", b.wish.own.join("\n"))) };
-        Self { studio, writer, brief: b, to, system: voice(b.kind), told, all, known, recipe: studio.recipe(b.channel, b.kind) }
+        Self { studio, writer, brief: b, to, system: voice(b.kind), told, all, known, recipe: studio.recipe_after(b.before, b.channel, b.kind) }
     }
 
     fn note(&self, what: &str) -> Result<()> {

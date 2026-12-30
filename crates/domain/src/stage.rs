@@ -238,6 +238,18 @@ fn year_of(w: &str) -> Option<u32> {
     if w.len() == 4 { w.parse().ok().filter(|y| (1000..2100).contains(y)) } else { None }
 }
 
+/// The first year that a text names.
+pub fn year_in(text: &str) -> Option<u32> {
+    text.split_whitespace().find_map(year_of)
+}
+
+/// Is this animal, "dog" or "icon:goat", one that the text speaks about?
+pub fn speaks_of(text: &str, kind: &str) -> bool {
+    let beast = is_beast(kind);
+    let kind = kind.strip_prefix("icon:").unwrap_or(kind);
+    beast && text.split_whitespace().map(bare).any(|w| w == kind || w.strip_suffix('s') == Some(kind) || wild(&w) == Some(kind))
+}
+
 fn find<'t>(table: &'t [(&'t str, &'t [&'t str])], w: &str) -> Option<&'t str> {
     table.iter().find(|(_, k)| k.contains(&w)).map(|x| x.0)
 }
@@ -358,6 +370,7 @@ fn of_old(t: String, year: Option<u32>, v: &Words) -> String {
         "icon:automobile" | "icon:sport-utility-vehicle" | "icon:bus" | "icon:taxi" | "icon:police-car" | "icon:ambulance" | "icon:delivery-truck" => "oldcar",
         "icon:ship" | "icon:passenger-ship" => "manowar",
         "icon:airplane" => "icon:small-airplane",
+        "icon:train" | "icon:high-speed-train" | "icon:bullet-train" | "icon:metro" | "icon:light-rail" => "icon:locomotive",
         "icon:police-car-light" => "icon:chains",
         "icon:desktop-computer" | "icon:laptop" => "computer",
         "icon:credit-card" => "icon:coin",
@@ -833,15 +846,35 @@ fn drawing(out: &mut String, set: &str, text: &str, (n, all): (usize, usize), mi
     sentences.len()
 }
 
+/// The point at this place ends no sentence: "J. M. Elben agrees.", "Mail train No. 14". But "Plan B." does.
+pub fn goes_on(words: &[&str], at: usize, begins: bool) -> bool {
+    let next = words.get(at + 1).copied().unwrap_or("");
+    let short = match words[at].trim_start_matches(['"', '(', '*']) {
+        "No." | "Nos." => next.starts_with(|c: char| c.is_ascii_digit()),
+        "Prof." | "Capt." | "Gen." | "Col." | "Lt." | "Sgt." | "Rev." | "Mt." | "Ft." | "vs." => !next.is_empty(),
+        _ => false,
+    };
+    let one = |i: usize| words.get(i).is_some_and(|w| w.len() == 2 && w.starts_with(|c: char| c.is_ascii_uppercase()) && w.ends_with('.'));
+    short || one(at) && !next.is_empty() && (begins || one(at + 1) || at > 0 && one(at - 1))
+}
+
+/// "*ALIVE. AGAIN.* He had an accident.": words that are shown stay whole, and with the sentence they belong to.
+fn shown(cur: &[&str], next: &[&str]) -> bool {
+    let stars = |l: &[&str]| l.iter().map(|w| w.matches('*').count()).sum::<usize>();
+    let n = stars(cur);
+    n % 2 == 1 && stars(&next[..next.len().min(6)]) > 0 || n == 2 && !next.is_empty() && cur[0].starts_with('*') && cur[cur.len() - 1].ends_with('*')
+}
+
 pub(crate) fn split_sentences(t: &str) -> Vec<String> {
     let mut out = vec![];
     let mut cur: Vec<&str> = vec![];
-    for w in t.split_whitespace() {
+    let words: Vec<&str> = t.split_whitespace().collect();
+    for (i, w) in words.iter().copied().enumerate() {
         cur.push(w);
         let end = w.trim_end_matches(['"', '*', ')']);
         // "E.P. Evans" is one name
         let letters = end.len() >= 4 && end.split_terminator('.').all(|p| p.len() == 1 && p.starts_with(char::is_uppercase));
-        let short = letters || ["Mr.", "Mrs.", "Dr.", "St."].contains(&end);
+        let short = letters || goes_on(&words, i, cur.len() == 1) || shown(&cur, &words[i + 1..]) || ["Mr.", "Mrs.", "Dr.", "St."].contains(&end);
         if end.ends_with(['.', '!', '?']) && !short {
             out.push(cur.join(" "));
             cur.clear();
@@ -1018,6 +1051,34 @@ mod tests {
         assert!(s.contains("{b pose=reach face=shock}") && s.contains("+icon:camera#p1"), "{s}");
         assert!(!s.contains("blue") && !s.contains("pose=fly") && !s.contains("icon:bird") && s.contains("+pigeon#p2"), "{s}");
     }
+    #[test]
+    fn shown_words_with_a_point_inside_are_not_spoken() {
+        let (a, b, c) = (set(&["person"]), set(&["city", "road"]), set(&["clerk", "you"]));
+        let v = Words { actors: &a, backgrounds: &b, cast: &c };
+        let s = crate::script::parse(&direct("title: T\n---\n[city] clerk\nThe news comes. *ALIVE. AGAIN.* Owney had an accident.", &v, &["m".into()], &[], &[])).unwrap();
+        assert!(!s.narration().to_lowercase().contains("again") && !s.narration().contains('*') && s.narration().contains("Owney had an accident."), "{}", s.narration());
+    }
+
+    #[test]
+    fn a_part_without_a_year_knows_when_it_happens() {
+        let (a, b, c) = (set(&["icon:train", "icon:locomotive", "person"]), set(&["city", "road"]), set(&["clerk", "you"]));
+        let v = Words { actors: &a, backgrounds: &b, cast: &c };
+        let hints = [Hint { thing: "train".into(), ..Default::default() }];
+        let told = |head: &str| direct(&format!("title: T\n{head}---\n[city] clerk\nThe train leaves."), &v, &["m".into()], &hints, &[]);
+        assert!(told("when: 1893\n").contains("city era=victorian") && !told("when: 1893\n").contains("icon:train"), "{}", told("when: 1893\n"));
+        assert!(told("").contains("city era=modern"));
+        assert!(speaks_of("Two Dogs and a Goat", "dog") && speaks_of("Two Dogs and a Goat", "icon:goat") && !speaks_of("Two Dogs and a Goat", "cat") && !speaks_of("A Person", "person"));
+    }
+
+    #[test]
+    fn the_letters_of_a_name_end_no_sentence() {
+        assert_eq!(split_sentences("J. M. Elben, a mail clerk, agrees. He asks E.P. Evans. So the clerk J. M. Elben waits."), ["J. M. Elben, a mail clerk, agrees.", "He asks E.P. Evans.", "So the clerk J. M. Elben waits."]);
+        assert_eq!(split_sentences("It was plan B. Nobody had a plan C."), ["It was plan B.", "Nobody had a plan C."]);
+        assert_eq!(split_sentences("Mail train No. 14 races east. Is he dead? No. He sleeps."), ["Mail train No. 14 races east.", "Is he dead?", "No.", "He sleeps."]);
+        assert_eq!(split_sentences("The news comes. *ALIVE. AGAIN.* Owney had an accident. *THE END*"), ["The news comes.", "*ALIVE. AGAIN.* Owney had an accident.", "*THE END*"]);
+        assert_eq!(split_sentences("One * star. And a sentence."), ["One * star.", "And a sentence."]);
+    }
+
     #[test]
     fn finds_made_up_facts() {
         assert_eq!(unsupported("In 1932 the Major shot 700 emus near Perth.", "In 1932 a major shot emus"), ["700", "Perth"]);

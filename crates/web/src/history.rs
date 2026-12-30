@@ -52,6 +52,7 @@ fn words(method: &Method, path: &str) -> Option<(&'static str, String, String)> 
         ["archive", _, _] if delete => Some(("deleted for good", String::new(), of(2))),
         ["videos", _, _, "make"] => video("ordered the film"),
         ["videos", _, _, "teaser"] if post => video("ordered a teaser for"),
+        ["videos", _, _, "retell"] => video("ordered a copy in another language of"),
         ["videos", _, _, "subtitles", l] if post => Some(("translated", of(1), format!("{}, {l}", of(2)))),
         ["videos", _, _, "subtitles", l] if put => Some(("corrected the subtitles", of(1), format!("{}, {l}", of(2)))),
         ["videos", _, _, "subtitles", l] if delete => Some(("removed the subtitles", of(1), format!("{}, {l}", of(2)))),

@@ -1,6 +1,7 @@
 //! One painted picture as an animator uses it: the figure on its own glass plate, and a background
 //! without a hole where the figure stood.
-use skia_safe::{AlphaType, BlendMode, Canvas, ColorType, Data, Image, ImageInfo, Paint, Rect, SamplingOptions, canvas::SrcRectConstraint, images, surfaces};
+use skia_safe::vertices::{VertexMode, Vertices};
+use skia_safe::{AlphaType, BlendMode, Canvas, Color, ColorType, Data, Image, ImageInfo, Paint, Point, Rect, SamplingOptions, TileMode, canvas::SrcRectConstraint, images, surfaces};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
@@ -222,6 +223,30 @@ impl Plate {
         size(&self.back) + size(&self.streaks) + self.figure.as_ref().map_or(0, |f| size(&f.0)) + self.lids.as_ref().map_or(0, |f| size(&f.0))
     }
 
+    /// The same, but every point goes where "to" says: so a flat figure can bend.
+    pub fn bend(c: &Canvas, (i, r): &(Image, Rect), to: impl Fn(f32, f32) -> (f32, f32)) {
+        const CELL: f32 = 110.0;
+        let count = |long: f32| (long / CELL).ceil().clamp(2.0, 40.0) as u16;
+        let (nx, ny) = (count(r.width()), count(r.height()));
+        let (mut at, mut from, mut corners) = (vec![], vec![], vec![]);
+        for y in 0..=ny {
+            for x in 0..=nx {
+                let (u, v) = (x as f32 / nx as f32, y as f32 / ny as f32);
+                at.push(Point::from(to(r.left + u * r.width(), r.top + v * r.height())));
+                from.push(Point::new(u * i.width() as f32, v * i.height() as f32));
+                if x < nx && y < ny {
+                    let a = y * (nx + 1) + x;
+                    let b = a + nx + 1;
+                    corners.extend([a, a + 1, b, a + 1, b + 1, b]);
+                }
+            }
+        }
+        let mut p = Paint::default();
+        p.set_shader(i.to_shader((TileMode::Clamp, TileMode::Clamp), soft(), None));
+        // white times the picture is the picture
+        let white = vec![Color::WHITE; at.len()];
+        c.draw_vertices(&Vertices::new_copy(VertexMode::Triangles, &at, &from, &white, Some(&corners)), BlendMode::Modulate, &p);
+    }
     /// Puts a layer where it lies in the picture.
     pub fn lay(c: &Canvas, (i, r): &(Image, Rect)) {
         c.draw_image_rect_with_sampling_options(i, Some((&Rect::from_iwh(i.width(), i.height()), SrcRectConstraint::Fast)), r, soft(), &Paint::default());
@@ -261,38 +286,57 @@ type Seen = Arc<OnceLock<Option<Arc<Plate>>>>;
 pub struct Album {
     files: Arc<dyn Files>,
     seen: Mutex<HashMap<String, (Seen, Instant)>>,
+    reels: Mutex<HashMap<String, (Option<Arc<Vec<usize>>>, Instant)>>,
 }
+
+/// What was not there may be painted by now.
+const AGAIN: Duration = Duration::from_secs(2);
 
 /// Pages of a comic need the most: two with five panels.
 const KEEP: usize = 620 << 20;
 
 impl Album {
     pub fn new(files: Arc<dyn Files>) -> Self {
-        Self { files, seen: Mutex::default() }
+        Self { files, seen: Mutex::default(), reels: Mutex::default() }
     }
 
     /// Forgets the plates; the next film reads its own again.
     pub fn clear(&self) {
         self.seen.lock().unwrap_or_else(|e| e.into_inner()).clear();
+        self.reels.lock().unwrap_or_else(|e| e.into_inner()).clear();
     }
 
     /// The first of these pictures that is painted. One that was shown already comes before all others:
     /// so nobody looks for the missing ones again and again.
-    pub fn first(&self, folder: &str, files: &[String]) -> Option<Arc<Plate>> {
+    pub fn first(&self, folder: &str, files: &[String]) -> Option<(String, Arc<Plate>)> {
         let known = {
             let all = self.seen.lock().unwrap_or_else(|e| e.into_inner());
             files.iter().find(|f| all.get(&format!("{folder}/{f}")).is_some_and(|(s, _)| matches!(s.get(), Some(Some(_))))).cloned()
         };
-        known.iter().chain(files).find_map(|f| self.get(folder, f))
+        known.iter().chain(files).find_map(|f| Some((f.clone(), self.get(folder, f)?)))
     }
 
-    fn get(&self, folder: &str, file: &str) -> Option<Arc<Plate>> {
+    /// The list of the drawings of a movement: which one is seen, moment after moment.
+    pub fn reel(&self, folder: &str, list: &str) -> Option<Arc<Vec<usize>>> {
+        let name = format!("{folder}/{list}");
+        let mut all = self.reels.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some((reel, at)) = all.get(&name)
+            && (reel.is_some() || at.elapsed() < AGAIN)
+        {
+            return reel.clone();
+        }
+        let text = self.files.read(&name).unwrap_or_else(|e| { log::warn!("{e:#}"); None });
+        let reel = text.map(|t| String::from_utf8_lossy(&t).split_whitespace().filter_map(|n| n.parse().ok()).collect::<Vec<usize>>()).filter(|r| !r.is_empty()).map(Arc::new);
+        all.insert(name, (reel.clone(), Instant::now()));
+        reel
+    }
+
+    pub fn get(&self, folder: &str, file: &str) -> Option<Arc<Plate>> {
         let name = format!("{folder}/{file}");
         let now = Instant::now();
         let slot = {
             let mut all = self.seen.lock().unwrap_or_else(|e| e.into_inner());
-            // one that was not there may be painted by now
-            if all.get(&name).is_some_and(|(s, at)| matches!(s.get(), Some(None)) && at.elapsed() > Duration::from_secs(2)) {
+            if all.get(&name).is_some_and(|(s, at)| matches!(s.get(), Some(None)) && at.elapsed() > AGAIN) {
                 all.remove(&name);
             }
             let e = all.entry(name.clone()).or_insert_with(|| (Seen::default(), now));

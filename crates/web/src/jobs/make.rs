@@ -1,11 +1,14 @@
 //! A script -> the finished files: films, thumbnails, subtitles, report.
 use super::desk::Desk;
 use super::made::{made, note_made};
-use super::steps::{DESCRIBE, PAINT, TRANSLATE, VOICE, drawing};
+use super::steps::{DESCRIBE, PAINT, RETELL, TRANSLATE, VOICE, drawing};
 use crate::Server;
+use crate::shelf::Shelf;
 use anyhow::{Context, Result, anyhow, bail};
-use studio_app::Episode;
+use studio_api::Order;
+use studio_app::{Episode, Studio};
 use studio_app::production::Watch;
+use studio_domain::channel::Channel;
 use studio_domain::length::format;
 use studio_domain::lint::Level;
 use studio_domain::shots::is_painted;
@@ -55,6 +58,18 @@ pub fn paint(s: &Server, d: &Desk, e: &Episode, formats: &[Aspect], shot: Option
     Ok(())
 }
 
+/// The story that was written in English, in the language that was ordered. Answers whether it was told now.
+/// It lies in the list already: when nobody can tell it, the order goes on here the next time.
+pub fn retold(s: &Server, d: &Desk, o: &Order) -> Result<bool> {
+    let st = &s.studio;
+    if o.language.is_empty() || !o.pictures.is_empty() || st.read_script(&o.channel, &o.slug)?.get("language") == o.language {
+        return Ok(false);
+    }
+    d.step(RETELL)?;
+    st.retell_video(&o.channel, &o.slug, &o.language, &o.voice, &|t| d.note(t))?;
+    Ok(true)
+}
+
 /// The writer says what the pictures of a painted film show. Without an answer the rules say it, and
 /// the video is just as complete.
 pub fn describe(s: &Server, d: &Desk, e: &Episode) -> Result<()> {
@@ -69,6 +84,24 @@ pub fn describe(s: &Server, d: &Desk, e: &Episode) -> Result<()> {
         d.note("The writer did not answer; the rules describe them");
     }
     Ok(())
+}
+
+/// The same for a story that will be a part of a long video, before it is anywhere in the list.
+pub fn described(st: &Studio, shelf: &Shelf, d: &Desk, channel: &Channel, script: Script) -> Result<Script> {
+    let e = st.episode("chapter", channel.clone(), script.clone())?;
+    if !is_painted(&e.style) || !st.writer.is_some() {
+        return Ok(script);
+    }
+    d.extra(DESCRIBE)?;
+    let (_, b) = shelf.plan(st, &e)?;
+    match st.imagine(&e, &script, &b, false, &|t| d.note(t)) {
+        Ok(new) => Ok(new),
+        Err(x) => {
+            d.go_on()?;
+            log::warn!("\"{}\": the pictures are described by the rules: {x:#}", script.get("title"));
+            Ok(script)
+        }
+    }
 }
 
 /// Asks the writer, and keeps the answer in the script.

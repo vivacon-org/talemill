@@ -69,7 +69,7 @@ impl Studio {
     fn bench_story(&self, s: &mut Score, idea: &str, facts: &Facts, channel: &Channel, kind: &Kind) -> Result<()> {
         let start = Instant::now();
         let seen = FirstDraft::default();
-        let draft = self.draft(&Brief { topic: idea, facts, wish: &Wish::default(), channel, kind, rounds: 3 }, &seen)?;
+        let draft = self.draft(&Brief { topic: idea, facts, wish: &Wish::default(), channel, kind, rounds: 3, before: &[] }, &seen)?;
         s.story_seconds = start.elapsed().as_secs_f32();
         let first = tidy(&seen.text());
         s.first_mistakes = find(&first, &facts.all(), kind).len();

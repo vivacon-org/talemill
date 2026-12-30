@@ -86,6 +86,12 @@ impl Studio {
 
     /// Finds a free picture for every scene of an outline that asks for one.
     pub fn pictures_for(&self, outline: &str, say: &dyn Fn(&str) -> bool) -> Result<Vec<Option<Shown>>> {
+        self.new_pictures_for(outline, &[], say)
+    }
+
+    /// The same for a part of a long video. "seen": the pictures of the parts before it; one of them
+    /// comes again only where nothing else is found.
+    pub(crate) fn new_pictures_for(&self, outline: &str, seen: &[String], say: &dyn Fn(&str) -> bool) -> Result<Vec<Option<Shown>>> {
         let wanted = wanted_pictures(outline);
         // a drawn story can do without a picture, so a doubtful one stays out
         let sure = wanted.len() * 2 < outline.split_once("\n---").map_or("", |x| x.1).split("\n\n").count();
@@ -95,7 +101,7 @@ impl Studio {
             ensure!(say(&format!("Real pictures: {} of {}", i + 1, wanted.len())), "stopped");
             // fewer words find more: "Eiffel Tower construction 1888" -> "Eiffel Tower"
             let words: Vec<&str> = w.split_whitespace().collect();
-            let mut found = None;
+            let (mut found, mut again) = (None, None);
             // "E.P. Evans" would find every Evans there is: one word is no name of anybody
             let short = words.iter().filter(|w| years(w).is_empty() && w.chars().filter(|c| c.is_alphabetic()).count() > 2 && !w.contains('.')).count() < 2;
             let tries = if sure { vec![words.len()] } else { vec![words.len(), words.len().div_ceil(2).max(2)] };
@@ -106,13 +112,15 @@ impl Studio {
                 let named = |p: &Picture| crate::wording::about(w, &p.title) >= 0.99 || crate::wording::about(&words.iter().filter(|w| years(w).is_empty()).copied().collect::<Vec<_>>().join(" "), &p.title) >= 0.99;
                 let (year, free) = (years(w), |p: &&Picture| !used.contains(&p.id) && (!sure || named(p)));
                 let other = |p: &Picture| { let y = years(&p.title); !year.is_empty() && !y.is_empty() && y.iter().all(|y| !year.contains(y)) };
-                let best = hits.iter().filter(free).find(|p| years(&p.title).iter().any(|y| year.contains(y)));
-                if let Some(p) = best.or(hits.iter().filter(free).find(|p| !other(p))).cloned() {
+                let new = |p: &&Picture| free(p) && !seen.contains(&p.id);
+                let best = hits.iter().filter(new).find(|p| years(&p.title).iter().any(|y| year.contains(y)));
+                if let Some(p) = best.or(hits.iter().filter(new).find(|p| !other(p))).cloned() {
                     found = Some(p);
                     break;
                 }
+                again = again.or(hits.iter().filter(free).find(|p| !other(p)).cloned());
             }
-            out.push(found.and_then(|p| {
+            out.push(found.or(again).and_then(|p| {
                 let file = self.take_picture(&p).map_err(|e| log::warn!("{e:#}")).ok()?;
                 used.push(p.id.clone());
                 Some(Shown { file, credit: credit(&p) })

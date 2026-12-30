@@ -17,7 +17,7 @@ pub(super) fn act_out(outline: &str, v: &Words, music: &[String], hints: &[Hint]
     let head = outline.split_once("\n---").map_or("", |x| x.0);
     let mut stage = Stage {
         out: header(head, music),
-        year: story.roman.then_some(100),
+        year: story.roman.then_some(100).or(story.when),
         turn: 0,
         last_place: String::new(),
         last_who: String::new(),
@@ -55,6 +55,8 @@ struct Story<'a> {
     end_sound: &'static str,
     /// The year of the story, for the scenes before it is said.
     told: Option<u32>,
+    /// "when: 1893" in the header: the part of a long story that never says its year.
+    when: Option<u32>,
     zoo: Vec<&'static str>,
     pets: Vec<(String, String)>,
     cold: bool,
@@ -84,6 +86,7 @@ impl<'a> Story<'a> {
             last_cut: ["cut", "iris", "slide", "cut"][seed / 5 % 4],
             end_sound: if sad_end { "" } else { ["{!rimshot} ", "", "{!ding gain=0.5} ", "{!plop gain=0.6} ", ""][seed / 20 % 5] },
             told: scenes.iter().flat_map(|s| s.1.split_whitespace()).find_map(year_of),
+            when: super::year_in(get("when")),
             zoo: ANIMALS.iter().copied().filter(|a| all.contains(*a) || all.contains(&format!("{a}s"))).collect(),
             pets: named_animals(outline),
             cold: outline.split_whitespace().map(bare).filter(|w| COLD.contains(&w.as_str())).count() > 2,

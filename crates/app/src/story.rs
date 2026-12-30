@@ -39,11 +39,13 @@ pub fn outline(title: &str, text: &str, talk: bool) -> String {
 
 fn sentences(p: &str) -> Vec<String> {
     let (mut out, mut cur) = (vec![], String::new());
-    for w in p.split_whitespace() {
+    let words: Vec<&str> = p.split_whitespace().collect();
+    for (i, w) in words.iter().copied().enumerate() {
+        let name = studio_domain::stage::goes_on(&words, i, cur.is_empty());
         cur += w;
         let ends = w.trim_end_matches(['"', '\'', ')', '\u{201d}', '*']).ends_with(['.', '!', '?']);
         let short = matches!(w, "Mr." | "Mrs." | "Dr." | "St." | "vs." | "No." | "Sr." | "Jr." | "U.S." | "a.m." | "p.m.");
-        if ends && !short {
+        if ends && !short && !name {
             out.push(std::mem::take(&mut cur));
         } else {
             cur.push(' ');
@@ -63,5 +65,6 @@ mod tests {
         assert!(t.starts_with("title: In 1932 a war began\n"));
         assert_eq!(t.split("---").nth(1).unwrap().trim().split("\n\n").count(), 2, "{t}");
         assert!(t.contains("Dr. Smith was there."));
+        assert_eq!(super::sentences("J. M. Elben agrees. It was plan B. The clerk J. M. Elben left."), ["J. M. Elben agrees.", "It was plan B.", "The clerk J. M. Elben left."]);
     }
 }

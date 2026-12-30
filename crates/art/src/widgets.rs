@@ -30,7 +30,7 @@ pub fn extent(g: &Pen, kind: &str, s: &State, max: f32) -> (f32, f32, f32) {
         "text" => {
             let (lines, size, f) = layout(g, s, max);
             let w = lines.iter().map(|l| g.text_width(l, f, size)).fold(0.0, f32::max) / 2.0 + 30.0;
-            let h = lines.len() as f32 * size * 0.55 + 16.0;
+            let h = lines.len() as f32 * size * 0.55 * if lines.len() > 1 { g.look.leading() } else { 1.0 } + 16.0;
             (w, h, h)
         }
         "year" => (190.0, 110.0, 110.0),
@@ -38,7 +38,7 @@ pub fn extent(g: &Pen, kind: &str, s: &State, max: f32) -> (f32, f32, f32) {
         "sign" => (200.0, 400.0, 0.0),
         "bubble" => (bubble_size(g, s).0 / 2.0 + 10.0, bubble_size(g, s).1 + 60.0, 0.0),
         "count" => {
-            let n = format!("{}{}{}", s.s("pre", ""), commas(exact(s) as i64), s.s("suf", ""));
+            let n = format!("{}{}{}", s.s("pre", ""), number(g, exact(s) as i64), s.s("suf", ""));
             let w = g.text_width(&n, Face::Title, s.f("size", 150.0)).max(g.text_width(s.s("text", ""), Face::Title, 60.0)).min(max);
             (w / 2.0 + 30.0, 105.0, 110.0)
         }
@@ -157,7 +157,7 @@ pub fn draw(g: &Pen, kind: &str, s: &State, max: f32) -> bool {
             let (a, b) = (s.f("from", 0.0), s.f("n", 100.0));
             let k = out_cubic(t / s.f("dur", 0.9));
             let v = if k >= 1.0 { exact(s).round() as i64 } else { lerp(a, b, k).round() as i64 };
-            let txt = format!("{}{}{}", s.s("pre", ""), commas(v), s.s("suf", ""));
+            let txt = format!("{}{}{}", s.s("pre", ""), number(g, v), s.s("suf", ""));
             let size = s.f("size", 150.0);
             let pop = 1.0 + 0.10 * (1.0 - clamp01((t - s.f("dur", 0.9)) / 0.2)).min(1.0) * if k >= 1.0 { 1.0 } else { 0.0 };
             let sub = s.s("text", "");
@@ -318,6 +318,12 @@ fn exact(s: &State) -> f64 {
     s.s("n", "").parse().unwrap_or(100.0)
 }
 
+/// A number as the language of the video writes it.
+fn number(g: &Pen, v: i64) -> String {
+    let n = commas(v);
+    if g.look.points { n.replace(',', ".") } else { n }
+}
+
 pub fn commas(v: i64) -> String {
     let s = v.abs().to_string();
     let mut o = String::new();
@@ -338,7 +344,7 @@ fn rubber(g: &Pen, txt: &str, size: f32, c: u32) {
 
 fn text(g: &Pen, s: &State, max: f32) {
     let (lines, size, f) = layout(g, s, max);
-    let lh = size * 1.04;
+    let lh = size * 1.04 * g.look.leading();
     let top = -(lines.len() as f32 - 1.0) * lh / 2.0 + size * 0.34;
     let rot = s.f("rot", if s.has("stamp") { -7.0 } else { 0.0 });
     if s.has("stamp") {
@@ -459,7 +465,7 @@ fn chart(g: &Pen, s: &State) {
         g.shape(&rect(x - bw * 0.36, 28.0 - h, bw * 0.72, h), [TEAL, RED, YELLOW, BLUE][i % 4]);
         g.text(l, x, 70.0, Face::Hand, 38.0, INK, Align::Center);
         if k > 0.9 && !s.has("nonum") {
-            g.text(&format!("{}{}", commas(*v as i64), s.s("suf", "")), x, 14.0 - h, Face::Title, 38.0, INK, Align::Center);
+            g.text(&format!("{}{}", number(g, *v as i64), s.s("suf", "")), x, 14.0 - h, Face::Title, 38.0, INK, Align::Center);
         }
     }
     g.seg((-300.0, 28.0), (300.0, 28.0), INK, 6.0);

@@ -3,7 +3,7 @@ use crate::album::MyPictures;
 use crate::api;
 use crate::app::{App, Page, Step, app, portrait};
 use crate::kinds::{EndChips, HookCards, KindCards, LengthCards, TensionCards, TruthCards, kind_of};
-use crate::parts::{Find, Menu, Pages, Switch, Turn, clock};
+use crate::parts::{Chip, Find, Menu, Pages, Switch, Turn, clock};
 use crate::plan::{ChapterBox, PlanBox};
 use crate::settings::absent;
 use crate::styles::{StyleCards, style_picture};
@@ -12,7 +12,7 @@ use crate::variety::Alike;
 use leptos::html;
 use leptos::prelude::*;
 use leptos::task::spawn_local;
-use studio_api::domain::album::speaks;
+use studio_api::domain::album::{TONGUES, speaks, tongue};
 use studio_api::domain::channel::Channel;
 use studio_api::domain::length;
 use studio_api::domain::plan::Wish;
@@ -88,11 +88,27 @@ fn Ask(channel: Channel) -> impl IntoView {
     // a channel with several looks lets them take turns
     let turns = app.boot.with_untracked(|b| channel.looks.iter().any(|l| !b.archive.has(What::Styles, l)));
     let style = RwSignal::new(if turns { String::new() } else { channel.style.clone() });
-    let voice = RwSignal::new(channel.voice.clone());
+    // the language in which it is told, and a voice that speaks it; "" = the studio chooses one
+    let language = RwSignal::new(tongue(&channel.language).code.to_string());
+    let usual_voice = StoredValue::new(channel.voice.clone());
+    let fitting = move |l: &str| app.boot.with_untracked(|b| usual_voice.with_value(|u| b.voices.iter().any(|v| v.id == *u && speaks(v, l)).then(|| u.clone()))).unwrap_or_default();
+    let voice = RwSignal::new(fitting(&channel.language));
+    let can_speak = Memo::new(move |_| app.boot.with(|b| b.voices.iter().any(|v| speaks(v, &language.get()))));
+    let tell_in = move |l: &str| {
+        if language.with_untracked(|x| x != l) {
+            voice.set(fitting(l));
+            language.set(l.into());
+        }
+    };
+    // whether the words stand in the picture; "" = as usual: in a tall video
+    let captions = RwSignal::new(channel.captions.clone());
     let music = RwSignal::new(String::new());
     // the first ten seconds; and what is made together with a long video
     let calm = RwSignal::new(false);
-    let (teaser, shorts) = (RwSignal::new(true), RwSignal::new(false));
+    // one order makes one video: others come only when somebody switches them on
+    let (teaser, shorts) = (RwSignal::new(false), RwSignal::new(false));
+    // a long video tells one story; several ones are a choice
+    let several = RwSignal::new(false);
     // what keeps people in the story, and how the teaser stops; empty = the studio chooses
     let (tension, teaser_end) = (RwSignal::new(String::new()), RwSignal::new(String::new()));
     // every channel tells in one way; this one video may be told in another
@@ -114,8 +130,10 @@ fn Ask(channel: Channel) -> impl IntoView {
     let chosen = RwSignal::new((0u64, String::new()));
     let length = RwSignal::new("short".to_string());
     let is_long = move || length.get() == "long" && !own.get() && !kind.with(|k| k.computed());
+    // a quiz or a countdown always has several things
+    let many = Memo::new(move |_| kind.with(|k| k.many()));
     // only a real change builds the planning box anew
-    let long = Memo::new(move |_| length.get() == "long");
+    let chapters = Memo::new(move |_| length.get() == "long" && (several.get() || many.get()));
     // which of the choices is open
     let open = RwSignal::new("");
     let picked = move || open.set("");
@@ -151,6 +169,19 @@ fn Ask(channel: Channel) -> impl IntoView {
     // a talk, a chat or a quiz lives from other things
     let told = Memo::new(move |_| !own.get() && kind.with(|k| k.free().1));
     let can_plan = Memo::new(move |_| !own.get() && !computed.get() && (length.get() == "long" || kind.with(|k| !matches!(k.play.as_str(), "quiz" | "photos"))));
+    let shown = Signal::derive(move || match captions.get().as_str() {
+        "on" => true,
+        "off" => false,
+        _ => !is_long(),
+    });
+    // who writes in a language wants to hear it, unless they said something else
+    let told_language = RwSignal::new(false);
+    Effect::new(move |_| {
+        let words = if own.get() { text.get() } else { idea.get() };
+        if !told_language.get_untracked() && let Some(t) = TONGUES.iter().find(|t| !t.code.is_empty() && t.has(&words)) {
+            tell_in(t.code);
+        }
+    });
     let sending = RwSignal::new(false);
     let id = StoredValue::new(channel.id.clone());
     let writer = app.boot.with_untracked(|b| b.writer);
@@ -166,14 +197,17 @@ fn Ask(channel: Channel) -> impl IntoView {
             truth: truth.get_untracked(),
             length: length.get_untracked(),
             style: style.get_untracked(),
+            language: language.get_untracked(),
+            captions: captions.get_untracked(),
             voice: voice.get_untracked(),
             music: music.get_untracked(),
             // own words begin as they begin, and a story by code has its own beginning
             calm: calm.get_untracked() && !own.get_untracked() && !computed.get_untracked(),
             tension: if told.get_untracked() { tension.get_untracked() } else { String::new() },
+            several: chapters.get_untracked(),
             teaser: teaser.get_untracked(),
             teaser_end: teaser_end.get_untracked(),
-            shorts: shorts.get_untracked(),
+            shorts: shorts.get_untracked() && chapters.get_untracked(),
             look_first,
             wish: if planning.get_untracked() && can_plan.get_untracked() { wish.get_untracked() } else { Wish::default() },
             ..Default::default()
@@ -182,8 +216,13 @@ fn Ask(channel: Channel) -> impl IntoView {
             app.oops("Write a few words about your idea first.");
             return;
         }
-        if o.is_long() && planning.get_untracked() && o.wish.points.len() < 3 {
-            app.oops("Choose 3 chapters or more, or press \"Without a plan\".");
+        if !can_speak.get_untracked() {
+            open.set("Language");
+            app.oops(format!("The voice for {} is not on this computer yet. Get it under Plug-ins.", tongue(&o.language).name));
+            return;
+        }
+        if o.is_long() && o.several && planning.get_untracked() && o.wish.points.len() < 3 {
+            app.oops("Choose 3 stories or more, or press \"Without a plan\".");
             return;
         }
         sending.set(true);
@@ -215,7 +254,7 @@ fn Ask(channel: Channel) -> impl IntoView {
     let sound = move || {
         let v = app.boot.with(|b| b.voices.iter().find(|v| v.id == voice.get()).map(|v| v.title.clone()).unwrap_or_default());
         let m = app.boot.with(|b| b.tunes.iter().find(|t| t.id == music.get()).map(|t| t.title.clone()));
-        format!("{v}, {}", m.unwrap_or("music that fits".into()))
+        format!("{}, {}", if v.is_empty() { "Voice that fits" } else { &v }, m.unwrap_or("music that fits".into()))
     };
     view! {
         <section class="ask">
@@ -257,7 +296,7 @@ fn Ask(channel: Channel) -> impl IntoView {
                     let truth = truth.get();
                     let fun = Signal::stored(kind.with(|k| k.with(truth).fun()));
                     let kind = way.get();
-                    if long.get() {
+                    if chapters.get() {
                         view! { <ChapterBox channel=id.get_value() kind=kind idea=idea wish=wish fun=fun truth=truth /> }.into_any()
                     } else {
                         view! { <PlanBox channel=id.get_value() kind=kind idea=idea wish=wish fun=fun truth=truth /> }.into_any()
@@ -270,11 +309,13 @@ fn Ask(channel: Channel) -> impl IntoView {
                     })}
                     {move || (!own.get() && !computed.get()).then(|| view! {
                         <Pick name="First ten seconds" open=open now=Signal::derive(move || if calm.get() { "Calm beginning" } else { "With a hook" }.to_string()) picture=Signal::derive(String::new) />
-                        <Pick name="Length" open=open also=Signal::derive(move || if is_long() && teaser.get() { ", with a teaser" } else { "" }.to_string()) now=Signal::derive(move || { let l = length::length(&length.get()); format!("{}, {}", l.name, l.about.split(',').next().unwrap_or("").replace(" to ", "\u{2013}").replace("seconds", "s").replace("minutes", "min")) }) picture=Signal::derive(String::new) />
+                        <Pick name="Length" open=open also=Signal::derive(move || if !is_long() { String::new() } else { format!("{}{}", if chapters.get() { ", several stories" } else { ", one story" }, if teaser.get() { ", with a teaser" } else { "" }) }) now=Signal::derive(move || { let l = length::length(&length.get()); format!("{}, {}", l.name, l.about.split(',').next().unwrap_or("").replace(" to ", "\u{2013}").replace("seconds", "s").replace("minutes", "min")) }) picture=Signal::derive(String::new) />
                     })}
                     {move || told.get().then(|| view! {
                         <Pick name="What keeps people in it" open=open now=Signal::derive(move || names(&tension.get())) picture=Signal::derive(String::new) />
                     })}
+                    <Pick name="Language" open=open now=Signal::derive(move || tongue(&language.get()).name.to_string()) picture=Signal::derive(String::new) />
+                    <Pick name="Captions" open=open now=Signal::derive(move || if shown.get() { "Shown in the picture" } else { "Not shown" }.to_string()) picture=Signal::derive(String::new) />
                     <Pick name="Look" open=open now=Signal::derive(move || { let s = style.get(); if s.is_empty() { "They take turns".into() } else { styles(&s) } })
                         picture=Signal::derive(move || { let s = style.get(); if s.is_empty() { s } else { style_picture(&s) } }) />
                     <Pick name="Voice and music" open=open now=Signal::derive(sound) picture=Signal::derive(String::new) />
@@ -306,9 +347,21 @@ fn Ask(channel: Channel) -> impl IntoView {
                         <div class="choosing">
                             <LengthCards value=length pick=Callback::new(move |l: String| { let stay = l == "long"; length.set(l); if !stay { picked() } }) />
                             {move || is_long().then(|| view! {
+                                {move || (!many.get()).then(|| view! {
+                                    <div class="chips apart" role="group" aria-label="What is in the long video?">
+                                        {[(false, "One story, all about my idea"), (true, "Several stories about one theme")].map(|(v, name)| view! {
+                                            <button class="chip" class:on=move || several.get() == v aria-pressed=move || (several.get() == v).to_string() on:click=move |_| if several.get_untracked() != v {
+                                                // the steps of one story are no list of stories
+                                                wish.set(Wish::default());
+                                                several.set(v);
+                                            }>{name}</button>
+                                        }).collect_view()}
+                                    </div>
+                                })}
+                                <p class="hint">"You get one video. These make more videos, only if you want them:"</p>
                                 <Switch label="Also make a teaser: a Short that stops right before the surprise and sends people to the full video" on=teaser set=Callback::new(move |v| teaser.set(v)) />
                                 {move || teaser.get().then(|| view! { <EndChips value=teaser_end /> })}
-                                <Switch label="Also make a Short from every chapter" on=shorts set=Callback::new(move |v| shorts.set(v)) />
+                                {move || chapters.get().then(|| view! { <Switch label="Also make a Short from every story" on=shorts set=Callback::new(move |v| shorts.set(v)) /> })}
                             })}
                         </div>
                     }.into_any(),
@@ -320,11 +373,31 @@ fn Ask(channel: Channel) -> impl IntoView {
                             <StyleCards value=style pick=Callback::new(move |s| { style.set(s); picked() }) />
                         </div>
                     }.into_any(),
+                    "Language" => view! {
+                        <div class="choosing">
+                            <div class="chips" role="group" aria-label="In which language is it told?">
+                                {TONGUES.iter().map(|t| view! { <Chip on=Signal::derive(move || language.get() == t.code) pick=Callback::new(move |()| { told_language.set(true); tell_in(t.code); if can_speak.get_untracked() { picked() } })>{t.name}</Chip> }).collect_view()}
+                            </div>
+                            <p class="hint">"The voice, the title, the description and the words in the picture are in this language. The story is found and checked in English first and then told again, so another language takes longer: a few minutes for a Short, 10 to 20 for a long video."</p>
+                            {move || (!can_speak.get()).then(|| view! { <p class="hint">{format!("The voice for {} is not on this computer yet: 0.6 GB, free. ", tongue(&language.get()).name)}<a href=Page::Plugs.write()>"Get it under Plug-ins"</a>"."</p> })}
+                        </div>
+                    }.into_any(),
+                    "Captions" => view! {
+                        <div class="choosing">
+                            <div class="chips" role="group" aria-label="Do the words stand in the picture?">
+                                {[(true, "Shown in the picture"), (false, "Not shown")].map(|(v, name)| view! {
+                                    <Chip on=Signal::derive(move || shown.get() == v) pick=Callback::new(move |()| { captions.set(if v { "on" } else { "off" }.into()); picked() })>{name}</Chip>
+                                }).collect_view()}
+                            </div>
+                            <p class="hint">"Captions are the words that stand in the picture while the voice says them. Many people watch Shorts without sound, so there they help. You can switch them on or off later as well, under Sound."</p>
+                        </div>
+                    }.into_any(),
                     "Voice and music" => view! {
                         <div class="choosing more">
                             <label class="field"><span>"Voice"</span>
                                 <select on:change=move |e| voice.set(event_target_value(&e))>
-                                    {app.boot.with_untracked(|b| b.voices.iter().filter(|v| speaks(v, "")).map(|v| view! { <option value=v.id.clone() selected=v.id == voice.get_untracked()>{format!("{} \u{2013} {}", v.title, v.about)}</option> }).collect_view())}
+                                    {voice.with_untracked(String::is_empty).then(|| view! { <option value="" selected=true>"Choose for me"</option> })}
+                                    {app.boot.with_untracked(|b| b.voices.iter().filter(|v| speaks(v, &language.get_untracked())).map(|v| view! { <option value=v.id.clone() selected=v.id == voice.get_untracked()>{format!("{} \u{2013} {}", v.title, v.about)}</option> }).collect_view())}
                                 </select>
                             </label>
                             <label class="field"><span>"Music"</span>

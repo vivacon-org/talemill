@@ -154,7 +154,7 @@ pub fn cut(c: &Cut) -> Result<Script> {
     for k in ["shape", "formats", "hook", "posted", "teaser", "series"] {
         s.meta.remove(k);
     }
-    for k in ["style", "voice", "speed", "ambience", "own"] {
+    for k in ["style", "voice", "speed", "language", "captions", "ambience", "own"] {
         if !c.long.get(k).is_empty() {
             s.meta.insert(k.into(), c.long.get(k).into());
         }

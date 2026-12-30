@@ -52,6 +52,9 @@ pub struct Kind {
     /// What keeps people in it (domain/tension.rs); "" = the studio chooses.
     #[serde(skip)]
     pub tension: String,
+    /// Which part of one long story it is, from 1, and of how many; (0, 0) = it is the whole story.
+    #[serde(skip)]
+    pub part: (usize, usize),
 }
 
 impl Default for Kind {
@@ -76,6 +79,7 @@ impl Default for Kind {
             truth: Truth::Only,
             calm: false,
             tension: String::new(),
+            part: (0, 0),
         }
     }
 }
@@ -112,6 +116,26 @@ impl Kind {
         self.tale = self.tale.map(|t| Box::new(t.tension(wanted)));
         self
     }
+    /// One part of a long story. Only the first one opens the video and only the last one ends it, so
+    /// those between them have no hook, no last joke and no shape of their own.
+    pub fn part(mut self, at: usize, of: usize) -> Kind {
+        self.part = (at, of);
+        self.shapes.clear();
+        let calm = self.calm || self.goes_on();
+        self.tension(crate::tension::NONE).calm(calm)
+    }
+    /// The viewer is in the middle of the story when it begins.
+    pub fn goes_on(&self) -> bool {
+        self.part.0 > 1
+    }
+    /// The story is not over when it ends.
+    pub fn stays_open(&self) -> bool {
+        self.part.0 < self.part.1
+    }
+    /// It tells several things that belong to one theme, never one story from its beginning to its end.
+    pub fn many(&self) -> bool {
+        matches!(self.facts.as_str(), "many" | "any")
+    }
     /// How the story is told when nothing is found about it; None = then there is no story.
     pub fn instead(&self) -> Option<&Kind> {
         self.tale.as_deref().filter(|_| self.truth == Truth::Found)
@@ -123,7 +147,7 @@ impl Kind {
     /// The words with which every video of this kind begins: people know it by them, so no hook
     /// takes them away, and they are no habit. "" = every beginning is fine.
     pub fn opens(&self) -> &'static str {
-        if self.id == "you-are-there" { "You wake up" } else { "" }
+        if self.id == "you-are-there" && !self.goes_on() { "You wake up" } else { "" }
     }
     /// Does this first sentence belong to this kind?
     pub fn begins(&self, first: &str) -> bool {
@@ -132,7 +156,7 @@ impl Kind {
     /// Is it open how a video begins, and how it ends? In a talk, a chat or a quiz the form says it.
     pub fn free(&self) -> (bool, bool) {
         let told = self.play == "story" && !self.computed();
-        (told && self.opens().is_empty(), told)
+        (told && self.opens().is_empty() && !self.goes_on(), told && !self.stays_open())
     }
 }
 
@@ -147,5 +171,16 @@ mod tests {
         assert!(!you.begins("Ancient Egyptians judged dough by hand.") && !you.begins(""));
         let talk = Kind { play: "talk".into(), ..Default::default() };
         assert_eq!((story.free(), you.free(), talk.free()), ((true, true), (false, true), (false, false)));
+    }
+
+    #[test]
+    fn only_the_first_part_opens_and_only_the_last_one_ends() {
+        let part = |at| Kind { shapes: vec!["riddle".into()], ..Default::default() }.part(at, 3);
+        assert_eq!([part(1).free(), part(2).free(), part(3).free()], [(true, false), (false, false), (false, true)]);
+        assert_eq!([part(1).calm, part(2).calm, part(3).calm], [false, true, true]);
+        assert!(part(2).shapes.is_empty() && !Kind::default().goes_on() && !Kind::default().stays_open());
+        // the viewer wakes up once
+        let you = Kind { id: "you-are-there".into(), ..Default::default() };
+        assert_eq!([you.clone().part(1, 3).opens(), you.part(2, 3).opens()], ["You wake up", ""]);
     }
 }

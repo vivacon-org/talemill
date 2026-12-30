@@ -26,8 +26,9 @@ In {+year c.top text=1932} 1932, Australia went to {m pose=point face=yell} {!gu
 lines, and `cast: name = person wear=suit hat=bowler`. Also possible: `music_level`
 and `sound_level` (percent), `watermark: @name`, `own: 1` (your own words, so no
 source is needed) or `own: fiction` (an invented story, and the description says so), `series`.
-A video from the user's pictures has `pictures: own` and `credit: @name`; `language: vi` says that it
-is told in Vietnamese (without it: English). The studio writes these itself, so that videos differ:
+`language: vi` says that it is told in Vietnamese (without it: English). `captions: on` or `captions: off`
+says whether the words stand in the picture while they are said; without it they do in a tall video only.
+A video from the user's pictures has `pictures: own` and `credit: @name`. The studio writes these itself, so that videos differ:
 `shape` (the way of telling: straight, backwards, riddle, two-sides, one-day, one-thing,
 recipe, trial, myth, numbers, witness, then-today), `hand` (the camera: lively, calm, near,
 wide) and `ambience: yes` (quiet sounds of the place).
@@ -38,10 +39,14 @@ thing comes back three times), `falls` (the hero really loses once), several wit
 `thing: ticket` names the thing that comes back; it stands there only when it is in at least three scenes.
 A video has one format: a long one (`length: long`, or chapters, or over 3 minutes) is wide, all others
 are tall. `formats: wide` or `formats: tall` is somebody who wants it otherwise.
+`chapters: parts` says that the chapters of a long one are the parts of one story, not several stories.
 `full: <video>` names the long video of the same channel to which a Short leads; with
 `length: quick` it is a teaser. `teaser: yes` in a long one orders its teaser together with the film;
 `teaser: twist` also says how it stops (`question`, `twist`, `feeling`, `half`, `danger`). In the teaser itself
 `stops: twist` remembers it, so that the next one stops in another way.
+`world: ancient Egypt, mud-brick houses, clay ovens, oil lamps` says when and where the story happens; without
+it, it is today. `cast: you = person looks="an Egyptian man with short black hair, wearing a linen tunic"` says how
+somebody looks there. Both are only for the painted styles ([painted](PAINTED.md)).
 Shared characters are in `packs/core/cast.txt`.
 
 ## Scenes
@@ -95,7 +100,7 @@ Moving drawings, worked out from real numbers. In plain narration a short name i
 | `{+bubble on=c text="No."}` | speech bubble at its mouth |
 | `{!boom gain=0.6}` | a sound; `{!hush gain=0.8}` stops the music for 0.8 s |
 | `{cam zoom=1.3 on=c}` `{cam punch}` `{cam shake}` `{cam reset}` | camera |
-| `{cam see="the rower in a small boat" shot=close}` | painted styles only: here a new picture begins, and this is what it shows. `shot=wide\|medium\|close`; `take=2` paints it another time ([painted](PAINTED.md)) |
+| `{cam see="the rower in a small boat" shot=close}` | painted styles only: here a new picture begins, and this is what it shows. `shot=wide\|medium\|close`; `take=2` paints it another time, `world="..."` is for a picture in another time or place than the story ([painted](PAINTED.md)) |
 | `(0.4)` | a pause. The pause before the joke is the joke |
 | `IBM~eye_bee_em` | shown one way, spoken another |
 | `(sad) The dog left.` | how the sentence is said, at its start: `lively joy excited wow warm sad serious tense scary whisper afraid angry dry curious`. Without a mood the voice only reads |

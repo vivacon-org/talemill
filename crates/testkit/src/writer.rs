@@ -73,8 +73,9 @@ impl ScriptedWriter {
             .on(ask::HINTS, "1 | nobody | happy | hips | none")
     }
 
-    /// The answer to every question that has all these words. The rule that was added last
-    /// comes first, so a test can change one answer of a writer that is good otherwise.
+    /// The answer to every question that has all these words; what stands in "quotes" has to be
+    /// there exactly so. The rule that was added last comes first, so a test can change one
+    /// answer of a writer that is good otherwise.
     pub fn on(self, words: &str, answer: &str) -> Self {
         let a = answer.to_string();
         self.on_question(words, move |_| a.clone())
@@ -113,7 +114,8 @@ impl ScriptedWriter {
 }
 
 fn split(words: &str) -> Vec<String> {
-    words.split_whitespace().map(str::to_lowercase).collect()
+    let part = |(i, p): (usize, &str)| if i % 2 == 1 { vec![p.to_lowercase()] } else { p.split_whitespace().map(str::to_lowercase).collect() };
+    words.split('"').enumerate().flat_map(part).collect()
 }
 
 fn has(question: &str, words: &[String]) -> bool {

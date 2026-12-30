@@ -165,7 +165,7 @@ struct Choice {
     on: bool,
 }
 
-/// Planning a long video: which stories are in it, and in which order.
+/// Planning a long video of several stories: which ones are in it, and in which order.
 #[component]
 pub fn ChapterBox(channel: String, kind: String, idea: RwSignal<String>, wish: RwSignal<Wish>, #[prop(into)] fun: Signal<bool>, truth: Truth) -> impl IntoView {
     let app = app();
@@ -214,9 +214,9 @@ pub fn ChapterBox(channel: String, kind: String, idea: RwSignal<String>, wish: R
     view! {
         <div class="plan">
             <section>
-                <h3><i>"1"</i>"The chapters"</h3>
-                <p class="hint">{move || if truth == Truth::Invented { "Every chapter is a part of one invented story, with the same people. Tick what you like and put it in order." } else if fun.get() { "Every chapter is a small scene that also works alone. Tick what you like and put it in order." } else { "Every chapter is a true story that also works alone, as a Short. Tick what you like and put it in order." }}</p>
-                {move || looking.get().then(|| view! { <p class="busy">"Looking for chapters\u{2026} this takes a moment"</p> })}
+                <h3><i>"1"</i>"The stories"</h3>
+                <p class="hint">{move || if truth == Truth::Invented { "Every chapter is a part of one invented story, with the same people. Tick what you like and put it in order." } else if fun.get() { "Every chapter is a small scene that also works alone. Tick what you like and put it in order." } else { "Every one is a true story of its own about your theme. Together they are one video. Tick what you like and put it in order." }}</p>
+                {move || looking.get().then(|| view! { <p class="busy">"Looking for stories\u{2026} this takes a moment"</p> })}
                 <div class="chapters">
                     {move || { let n = list.with(Vec::len); list.get().into_iter().enumerate().map(|(i, c)| view! {
                         <div class="chapter" class:on=c.on>
@@ -226,7 +226,7 @@ pub fn ChapterBox(channel: String, kind: String, idea: RwSignal<String>, wish: R
                         </div>
                     }).collect_view() }}
                 </div>
-                <Add hint="Add a chapter of your own, for example: The Great Stink" add=Callback::new(move |t: String| change(&|l| l.push(Choice { name: t.replace('|', ","), why: String::new(), on: true }))) />
+                <Add hint="Add a story of your own, for example: The Great Stink" add=Callback::new(move |t: String| change(&|l| l.push(Choice { name: t.replace('|', ","), why: String::new(), on: true }))) />
                 <p class="hint sum">{move || match chosen() {
                     n if n < 3 => format!("{n} chosen. A long video needs 3 or more."),
                     n => format!("{n} chosen, about {:.0} minutes. YouTube can show ads in the middle from 8 minutes on.", n as f32 * 1.3 + 0.4),

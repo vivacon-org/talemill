@@ -1,5 +1,6 @@
 //! The third drawing engine: it films pictures that a painter (the port "Painter") has made. It never
 //! starts the painter itself: what is not painted yet is drawn by the flat engine, with a small sign.
+mod acting;
 mod air;
 mod anime;
 mod comic;
@@ -13,7 +14,7 @@ use studio_art::gfx::{Face, Pen};
 use studio_art::theatre::{Over, Theatre};
 use studio_art::widgets::TEXTY;
 use studio_art3d::Both;
-use studio_domain::painting::{choices, folder};
+use studio_domain::painting::{RATE, choices, drawing, folder, moves};
 use studio_domain::ports::{Artist, Files, Frame};
 use studio_domain::script::Args;
 use studio_domain::shots::{Shot, is_painted, is_painted_scene, shots};
@@ -56,6 +57,13 @@ fn pixels(aspect: Aspect, scale: f32) -> (i32, i32) {
     (((w as f32 * scale) as i32) & !1, ((h as f32 * scale) as i32) & !1)
 }
 
+/// Which moment of a movement is seen. In a long shot it takes longer, but nobody shall move as under
+/// water: then its end stays.
+fn moment(age: f32, long: f32, moments: usize) -> usize {
+    let rate = (moments as f32 / long.max(0.1)).clamp(RATE * 0.7, RATE);
+    ((age * rate + 0.01).max(0.0) as usize).min(moments.saturating_sub(1))
+}
+
 impl<'a> Film<'a> {
     fn new(engine: &'a Painting, b: &'a Storyboard, aspect: Aspect, scale: f32) -> Self {
         Self { b, shots: shots(b), aspect, scale, words: b.words.iter().map(|w| w.start - 0.1).collect(), folder: folder(b), engine }
@@ -73,9 +81,31 @@ impl<'a> Film<'a> {
         let scene = self.b.scenes.iter().rposition(|s| s.start <= t).unwrap_or(0);
         self.shots.iter().rposition(|s| s.start <= t + 0.001).filter(|i| self.shots[*i].scene == scene)
     }
-    /// The painted picture of a shot.
-    pub fn plate(&self, i: usize) -> Option<Arc<Plate>> {
+    /// The painted picture of a shot, and its name.
+    fn painted(&self, i: usize) -> Option<(String, Arc<Plate>)> {
         self.engine.album.first(self.folder.as_deref()?, &choices(self.b, &self.shots[i], self.aspect).map(|o| o.file))
+    }
+    pub fn plate(&self, i: usize) -> Option<Arc<Plate>> {
+        self.painted(i).map(|p| p.1)
+    }
+    /// The people of this film move; those of the other one are filmed as they always were.
+    pub fn lively(&self) -> bool {
+        self.b.style.moves > 0
+    }
+    /// The drawings of a shot in which people really move: the name of the list, and what it says.
+    pub fn reel(&self, i: usize) -> Option<(String, Arc<Vec<usize>>)> {
+        if !self.lively() {
+            return None;
+        }
+        let list = moves(&self.painted(i)?.0, self.shots[i].act);
+        let shown = self.engine.album.reel(self.folder.as_deref()?, &list)?;
+        Some((list, shown))
+    }
+    /// The drawing that is seen now.
+    pub fn drawing(&self, i: usize, t: f32) -> Option<Arc<Plate>> {
+        let (list, shown) = self.reel(i)?;
+        let s = &self.shots[i];
+        self.engine.album.get(self.folder.as_deref()?, &drawing(&list, shown[moment(t - s.start, s.end - s.start, shown.len())]))
     }
     /// The camera of the script shakes now.
     pub fn shaken(&self, t: f32) -> bool {
@@ -318,6 +348,16 @@ mod tests {
         let card = r(640.0, 60.0, 1260.0, 240.0);
         let new = card.with_offset(aside(card, r(600.0, 40.0, 1290.0, 1060.0), wide));
         assert!(new.left > 1240.0 && new.right < 1900.0, "{new:?}");
+    }
+
+    #[test]
+    fn a_movement_fills_its_shot() {
+        // a short shot sees only its beginning, in its own time
+        assert_eq!([0.0, 0.13, 1.0, 1.49].map(|t| moment(t, 1.5, 17)), [0, 1, 8, 11]);
+        // a longer one sees all of it, a little slower
+        assert_eq!([0.0, 1.3, 2.59].map(|t| moment(t, 2.6, 17)), [0, 8, 16]);
+        // and then the end stays
+        assert_eq!([2.0, 3.1, 5.0].map(|t| moment(t, 5.5, 17)), [11, 16, 16]);
     }
 
     #[test]

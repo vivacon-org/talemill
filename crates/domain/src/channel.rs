@@ -36,6 +36,12 @@ pub struct Channel {
     pub kind: String,
     pub voice: String,
     pub speed: f32,
+    /// How new videos begin, unless the order says something else: the language they are told in ("" = English),
+    /// and whether the words stand in the picture ("on", "off", "" = in tall videos only).
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub language: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub captions: String,
     /// Moods of music that fit; empty = all.
     pub music: Vec<String>,
     /// Languages every new video gets subtitles in (domain::subtitle).
@@ -73,6 +79,8 @@ impl Default for Channel {
             kind: "story".into(),
             voice: "am_michael".into(),
             speed: 1.12,
+            language: String::new(),
+            captions: String::new(),
             music: vec![],
             subtitles: vec![],
             footer: String::new(),

@@ -172,6 +172,8 @@ impl PictureSource for FakePictures {
 pub struct FakePainter {
     /// Everything that was wanted.
     pub asked: Mutex<Vec<Wanted>>,
+    /// And every picture that had to move.
+    pub moved: Mutex<Vec<Moving>>,
 }
 
 impl Painter for FakePainter {
@@ -191,6 +193,17 @@ impl Painter for FakePainter {
         };
         let figure = if w.large > 0 && !w.face { paint([0; 3], [255; 3])? } else { vec![] };
         Ok(Painted { picture: paint([c(0) / 2 + 60, c(1) / 2 + 60, c(2) / 2 + 60], [c(3), 40, 40])?, figure })
+    }
+    fn can_move(&self) -> Result<()> {
+        Ok(())
+    }
+    /// A black, a red and a white drawing; the red one stays a little longer.
+    fn moves(&self, m: &Moving, go_on: &dyn Fn() -> bool) -> Result<Moved> {
+        ensure!(go_on(), "stopped");
+        self.moved.lock().unwrap_or_else(|e| e.into_inner()).push(m.clone());
+        let (width, height) = (m.width as usize / 4, m.height as usize / 4);
+        let one = |c: [u8; 3]| Image { width, height, rgb: c.repeat(width * height) }.png();
+        Ok(Moved { drawings: vec![one([0; 3])?, one([255, 0, 0])?, one([255; 3])?], shown: vec![0, 1, 1, 2] })
     }
 }
 
