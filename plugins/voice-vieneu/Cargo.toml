@@ -5,17 +5,15 @@ version.workspace = true
 publish.workspace = true
 
 [dependencies]
+studio-basics.workspace = true
 studio-domain.workspace = true
 studio-onnx.workspace = true
 anyhow.workspace = true
 serde_json.workspace = true
-ort = "=2.0.0-rc.15"
-# the table of numbers of the model is a zip that is not packed
-zip = { version = "9", default-features = false }
+ort.workspace = true
 # reads numbers, dates and signs aloud and knows how Vietnamese and English words sound (Apache-2.0)
-sea-g2p-rs = { git = "https://github.com/pnnbao97/sea-g2p", rev = "5d805f484a5c4ec1c91b72a3ebcb65f76f64777b", default-features = false }
+sea-g2p-rs = { path = "../../vendor/sea-g2p" }
 
 # the example "clear" listens to the voices
 [dev-dependencies]
 asr-whisper = { path = "../asr-whisper" }
-hound = "3.5"

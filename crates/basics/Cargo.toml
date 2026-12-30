@@ -1,0 +1,9 @@
+[package]
+name = "studio-basics"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[dependencies]
+# unpacks "deflate" in zip files; the web client and the pictures need it anyway
+flate2 = "1"

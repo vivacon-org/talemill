@@ -5,6 +5,7 @@ version.workspace = true
 publish.workspace = true
 
 [dependencies]
+studio-basics.workspace = true
 studio-domain.workspace = true
 studio-app.workspace = true
 studio-api = { path = "../api" }
@@ -17,8 +18,7 @@ axum = "0.8"
 tokio = { version = "1", features = ["rt-multi-thread", "net", "sync", "time", "signal", "macros"] }
 tower = { version = "0.5", features = ["util"] }
 tower-http = { version = "0.6", features = ["fs", "set-header"] }
-base64 = "0.22"
-getrandom = "0.3"
+getrandom = "0.4"
 percent-encoding = "2"
 
 [dev-dependencies]

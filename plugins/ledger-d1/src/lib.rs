@@ -7,6 +7,7 @@
 //! Without the internet people can go on reading. The jobs and the choice of plug-ins are never sent:
 //! they belong to one computer.
 use anyhow::{Context, Result, anyhow, bail, ensure};
+use studio_net::ureq;
 use ledger_sqlite::{DONE, MIGRATIONS, Rows, Say, Sqlite, Truth, rows};
 use rusqlite::{Connection, OpenFlags};
 use serde_json::{Value, json};
@@ -93,7 +94,7 @@ impl D1 {
     /// The same at another address, for the tests.
     pub fn at(url: String, place: Place) -> Result<Self> {
         ensure!(!place.key.is_empty(), "The database at Cloudflare needs its key: ./run.sh database d1 asks for it");
-        let agent = ureq::Agent::config_builder()
+        let agent = studio_net::settings()
             .ip_family(studio_net::family())
             .http_status_as_error(false)
             .timeout_connect(Some(Duration::from_secs(8)))

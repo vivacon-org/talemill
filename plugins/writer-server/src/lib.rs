@@ -7,7 +7,6 @@ mod services;
 mod tests;
 
 use anyhow::{Result, anyhow, bail};
-use base64::{Engine, prelude::BASE64_STANDARD as STANDARD};
 use limits::{Refusal, message, refusal};
 use serde_json::{Value, json};
 pub use services::{AUTO, SERVICES, Service, Speech, service};
@@ -15,7 +14,9 @@ use std::io::{BufRead, BufReader};
 use std::collections::BTreeMap;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
+use studio_basics::base64;
 use studio_domain::ports::{Choice, Writer};
+use studio_net::ureq;
 
 /// All the waiting for one answer together; then the user is asked to decide.
 const PATIENCE: Duration = Duration::from_secs(150);
@@ -91,7 +92,7 @@ impl Server {
     /// The models the server offers; nothing when it does not answer soon.
     pub fn models(&self) -> Vec<Choice> {
         let wait = Duration::from_secs(if self.service.is_some() { 4 } else { 1 });
-        let r = self.signed(ureq::get(format!("{}/models", self.url)));
+        let r = self.signed(studio_net::get(format!("{}/models", self.url)));
         let v: Option<Value> = r.config().ip_family(self.way()).timeout_global(Some(wait)).build().call().ok().and_then(|mut r| r.body_mut().read_json().ok());
         let list = v.as_ref().and_then(|v| v["data"].as_array()).into_iter().flatten();
         list.filter_map(|m| m["id"].as_str().map(|id| (id, m["name"].as_str().unwrap_or(id)))).map(|(id, name)| Choice { id: id.into(), title: name.into(), ..Default::default() }).collect()
@@ -116,7 +117,7 @@ impl Server {
 
     fn question(&self, model: &str, q: Question) -> (String, Value) {
         let Question { system, prompt, pictures } = q;
-        let pictures = pictures.iter().map(|p| STANDARD.encode(p));
+        let pictures = pictures.iter().map(|p| base64::encode(p));
         // without pictures a question is only words: not every program knows the other form
         let content = |mut all: Vec<Value>| {
             if all.is_empty() {
@@ -174,7 +175,7 @@ impl Server {
         let (mut waited, mut tries) = (Duration::ZERO, 0);
         let hour = Duration::from_secs(3600);
         loop {
-            let sent = self.signed(ureq::post(&url)).config().ip_family(self.way()).http_status_as_error(false).timeout_connect(Some(Duration::from_secs(15))).timeout_recv_response(ready).timeout_global(Some(long)).build().send_json(&body);
+            let sent = self.signed(studio_net::post(&url)).config().ip_family(self.way()).http_status_as_error(false).timeout_connect(Some(Duration::from_secs(15))).timeout_recv_response(ready).timeout_global(Some(long)).build().send_json(&body);
             let mut r = match sent {
                 Ok(r) => r,
                 Err(ureq::Error::Timeout(_)) if !last => {

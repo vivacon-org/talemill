@@ -212,9 +212,27 @@ fn source(parts: &[&str]) -> String {
     parts.concat()
 }
 
+/// Waits for the graphics chip: this thread sleeps until somebody rings.
+fn answer<T>(of: impl Future<Output = T>) -> T {
+    struct Bell(std::thread::Thread);
+    impl std::task::Wake for Bell {
+        fn wake(self: Arc<Self>) {
+            self.0.unpark();
+        }
+    }
+    let bell = Arc::new(Bell(std::thread::current())).into();
+    let (mut of, mut c) = (std::pin::pin!(of), std::task::Context::from_waker(&bell));
+    loop {
+        match of.as_mut().poll(&mut c) {
+            std::task::Poll::Ready(t) => return t,
+            std::task::Poll::Pending => std::thread::park(),
+        }
+    }
+}
+
 fn chip(backends: Backends) -> Result<Adapter> {
     let instance = Instance::new(InstanceDescriptor { backends, ..InstanceDescriptor::new_without_display_handle() });
-    let adapter = pollster::block_on(instance.request_adapter(&RequestAdapterOptions { power_preference: PowerPreference::HighPerformance, ..Default::default() })).map_err(|e| anyhow!("{e}").context(NO_CHIP))?;
+    let adapter = answer(instance.request_adapter(&RequestAdapterOptions { power_preference: PowerPreference::HighPerformance, ..Default::default() })).map_err(|e| anyhow!("{e}").context(NO_CHIP))?;
     // a graphics chip that is only pretended by the processor would need minutes for a picture
     if adapter.get_info().device_type == DeviceType::Cpu {
         return Err(anyhow!("{NO_CHIP}"));
@@ -237,14 +255,14 @@ impl Gpu {
         let small = adapter.get_texture_format_features(TextureFormat::R16Float).allowed_usages.contains(TextureUsages::STORAGE_BINDING);
         let extra = adapter.features() & Features::TEXTURE_ADAPTER_SPECIFIC_FORMAT_FEATURES;
         let room_format = if small && !extra.is_empty() { TextureFormat::R16Float } else { TextureFormat::Rgba16Float };
-        let (device, queue) = pollster::block_on(adapter.request_device(&DeviceDescriptor { label: Some("studio"), required_features: extra, required_limits: adapter.limits(), ..Default::default() })).map_err(|e| anyhow!("{e}").context(NO_CHIP))?;
+        let (device, queue) = answer(adapter.request_device(&DeviceDescriptor { label: Some("studio"), required_features: extra, required_limits: adapter.limits(), ..Default::default() })).map_err(|e| anyhow!("{e}").context(NO_CHIP))?;
         // the default is to end the whole program
         let ill = Arc::new(AtomicBool::new(false));
         let tell = ill.clone();
         device.on_uncaptured_error(Arc::new(move |_: Error| tell.store(true, Ordering::Relaxed)));
         let wrong = device.push_error_scope(ErrorFilter::Validation);
         let pipes = Pipes::new(&device, room_format);
-        if let Some(e) = pollster::block_on(wrong.pop()) {
+        if let Some(e) = answer(wrong.pop()) {
             return Err(anyhow!("{e}").context(NO_CHIP));
         }
         let soft = device.create_sampler(&SamplerDescriptor { mag_filter: FilterMode::Linear, min_filter: FilterMode::Linear, mipmap_filter: MipmapFilterMode::Linear, ..Default::default() });
@@ -306,7 +324,7 @@ impl Gpu {
         let made = self.drawn.get_or_init(|| {
             let wrong = self.device.push_error_scope(ErrorFilter::Validation);
             let d = Drawn::new(&self.device);
-            pollster::block_on(wrong.pop()).map_or(Ok(d), |e| Err(e.to_string()))
+            answer(wrong.pop()).map_or(Ok(d), |e| Err(e.to_string()))
         });
         made.as_ref().map_err(|e| anyhow!("{e}").context(NO_CHIP))
     }

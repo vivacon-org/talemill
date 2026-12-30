@@ -5,6 +5,7 @@ version.workspace = true
 publish.workspace = true
 
 [dependencies]
+studio-basics.workspace = true
 studio-domain.workspace = true
 studio-app.workspace = true
 studio-art.workspace = true
@@ -23,13 +24,9 @@ ledger-d1 = { path = "../../plugins/ledger-d1" }
 files-folder = { path = "../../plugins/files-folder" }
 anyhow.workspace = true
 log.workspace = true
-# the time of day, for the log (MIT or Unlicense)
-jiff = "0.2"
 clap = { version = "4.6", features = ["derive"] }
 toml = "1"
-toml_edit = "0.25"
-sha2 = "0.10"
-ureq = { version = "3.6", features = ["json"] }
+studio-net = { path = "../net" }
 serde_json.workspace = true
 writer-ollama = { path = "../../plugins/writer-ollama" }
 writer-claude = { path = "../../plugins/writer-claude" }
@@ -39,7 +36,10 @@ source-wikisource = { path = "../../plugins/source-wikisource" }
 source-review = { path = "../../plugins/source-review" }
 pictures-commons = { path = "../../plugins/pictures-commons" }
 painter-sdcpp = { path = "../../plugins/painter-sdcpp" }
-zip = { version = "9", default-features = false, features = ["deflate"] }
 serde.workspace = true
 # a key that is typed is not shown (Apache-2.0)
 rpassword = "8"
+
+# the clock of the system, for the log
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"

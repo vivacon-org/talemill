@@ -28,7 +28,7 @@ fn get(q: &[(&str, &str)]) -> Result<Value> {
         }
         *last = Some(Instant::now());
     }
-    let r = ureq::get(API).query_pairs(q.iter().copied()).query("format", "json").query("formatversion", "2").header("User-Agent", "talemill/0.1 (fact lookup)").config().ip_family(studio_net::family()).timeout_global(Some(Duration::from_secs(15))).build();
+    let r = studio_net::get(API).query_pairs(q.iter().copied()).query("format", "json").query("formatversion", "2").header("User-Agent", "talemill/0.1 (fact lookup)").config().ip_family(studio_net::family()).timeout_global(Some(Duration::from_secs(15))).build();
     Ok(r.call().context("Wikisource does not answer")?.body_mut().read_json()?)
 }
 

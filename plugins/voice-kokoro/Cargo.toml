@@ -10,12 +10,11 @@ studio-onnx.workspace = true
 anyhow.workspace = true
 serde_json.workspace = true
 misaki-rs = "0.12"
-ort = "=2.0.0-rc.15"
-ndarray = "0.17"
+ort.workspace = true
 
 # only a Mac leaves something behind (leftovers.rs)
 [target.'cfg(target_os = "macos")'.dependencies]
 libc = "0.2"
 
 [dev-dependencies]
-hound = "3.5"
+studio-basics.workspace = true

@@ -1,12 +1,12 @@
 //! Plug-in: writes text with a free model that runs on this computer (Ollama).
 use anyhow::{Context, Result, bail};
-use base64::{Engine, prelude::BASE64_STANDARD as STANDARD};
 use serde_json::{Value, json};
 use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::Mutex;
 use std::time::Duration;
+use studio_basics::base64;
 use studio_domain::ports::{Choice, Writer};
 
 /// Models that write well enough for the studio: name, title, what to expect, size in GB.
@@ -81,7 +81,7 @@ impl Ollama {
     }
 
     fn awake(&self) -> bool {
-        ureq::get(format!("{}/api/version", self.url)).config().timeout_global(Some(Duration::from_secs(2))).build().call().is_ok()
+        studio_net::get(format!("{}/api/version", self.url)).config().timeout_global(Some(Duration::from_secs(2))).build().call().is_ok()
     }
 
     fn start(&self) -> Result<()> {
@@ -110,7 +110,7 @@ impl Ollama {
     /// Downloads the model; "say" hears how far it is.
     pub fn pull(&self, say: &dyn Fn(&str)) -> Result<()> {
         self.start()?;
-        let mut r = ureq::post(format!("{}/api/pull", self.url)).config().http_status_as_error(false).build().send_json(json!({ "model": self.model, "stream": true }))?;
+        let mut r = studio_net::post(format!("{}/api/pull", self.url)).config().http_status_as_error(false).build().send_json(json!({ "model": self.model, "stream": true }))?;
         let mut done = false;
         for line in BufReader::new(r.body_mut().as_reader()).lines() {
             let v: Value = serde_json::from_str(&line?)?;
@@ -131,7 +131,7 @@ impl Ollama {
     /// Starts Ollama for this when it does not run.
     pub fn install(&self, file: &Path) -> Result<bool> {
         self.start()?;
-        let have: Value = ureq::get(format!("{}/api/tags", self.url)).call()?.body_mut().read_json()?;
+        let have: Value = studio_net::get(format!("{}/api/tags", self.url)).call()?.body_mut().read_json()?;
         let known = |m: &Value| m["name"].as_str().is_some_and(|n| n.split(':').next() == Some(self.model.as_str()));
         if have["models"].as_array().is_some_and(|m| m.iter().any(known)) {
             return Ok(false);
@@ -158,7 +158,7 @@ impl Writer for Ollama {
         if self.awake() {
             // no question and no time: the model leaves as soon as it has nothing to write
             let bye = json!({ "model": self.model, "keep_alive": 0 });
-            if let Err(e) = ureq::post(format!("{}/api/generate", self.url)).config().timeout_global(Some(Duration::from_secs(5))).build().send_json(&bye) {
+            if let Err(e) = studio_net::post(format!("{}/api/generate", self.url)).config().timeout_global(Some(Duration::from_secs(5))).build().send_json(&bye) {
                 log::debug!("{} stays in the memory: {e}", self.model);
             }
         }
@@ -187,7 +187,7 @@ impl Writer for Ollama {
         self.start()?;
         let mut user = json!({ "role": "user", "content": prompt });
         if !pictures.is_empty() {
-            user["images"] = pictures.iter().map(|p| STANDARD.encode(p)).collect();
+            user["images"] = pictures.iter().map(|p| base64::encode(p)).collect();
         }
         let body = json!({
             "model": self.model,
@@ -196,7 +196,7 @@ impl Writer for Ollama {
             "messages": [{ "role": "system", "content": system }, user],
             "options": { "num_ctx": 12288, "num_predict": 1600, "temperature": 0.8 },
         });
-        let mut r = ureq::post(format!("{}/api/chat", self.url)).config().http_status_as_error(false).timeout_global(Some(Duration::from_secs(1500))).build().send_json(&body)?;
+        let mut r = studio_net::post(format!("{}/api/chat", self.url)).config().http_status_as_error(false).timeout_global(Some(Duration::from_secs(1500))).build().send_json(&body)?;
         let mut text = String::new();
         // one JSON object per line, each with the next few letters
         for line in BufReader::new(r.body_mut().as_reader()).lines() {

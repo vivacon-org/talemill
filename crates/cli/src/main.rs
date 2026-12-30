@@ -1,6 +1,7 @@
 //! The command line: reads what was typed and calls the command.
 mod args;
 mod catalog;
+mod clock;
 mod commands;
 mod hub;
 mod keys;

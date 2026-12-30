@@ -5,7 +5,7 @@ use axum::extract::State;
 use axum::http::{Method, Request, StatusCode, header};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
-use base64::Engine;
+use studio_basics::base64;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -22,7 +22,7 @@ pub async fn guard(State(s): State<Arc<Server>>, req: Request<Body>, next: Next)
         None if !matches!(name, "localhost" | "127.0.0.1" | "[::1]") => return no(StatusCode::FORBIDDEN, "open the studio as http://localhost"),
         Some(p) => {
             let given = text(header::AUTHORIZATION);
-            let given = given.strip_prefix("Basic ").and_then(|b| base64::engine::general_purpose::STANDARD.decode(b).ok()).unwrap_or_default();
+            let given = given.strip_prefix("Basic ").and_then(|b| base64::decode(b)).unwrap_or_default();
             let given = given.splitn(2, |c| *c == b':').nth(1).unwrap_or(b"");
             if !same(given, p.as_bytes()) {
                 if !given.is_empty() {

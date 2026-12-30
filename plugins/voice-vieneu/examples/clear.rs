@@ -23,11 +23,7 @@ fn main() -> anyhow::Result<()> {
                 let s = v.again(t, voice, 1.0, &Manner::default(), take)?;
                 spoke += start.elapsed().as_secs_f32();
                 let file = dir.join(format!("{voice}-{i:02}-{take}.wav"));
-                let mut w = hound::WavWriter::create(&file, hound::WavSpec { channels: 1, sample_rate: s.sample_rate, bits_per_sample: 16, sample_format: hound::SampleFormat::Int })?;
-                for x in &s.samples {
-                    w.write_sample((x.clamp(-1.0, 1.0) * 32767.0) as i16)?;
-                }
-                w.finalize()?;
+                std::fs::write(&file, studio_basics::wav::small(1, s.sample_rate, &s.samples))?;
                 let start = Instant::now();
                 let (wrong, bad) = misheard(&said(t), &said(&ear.transcribe(&file, "vi")?));
                 heard += start.elapsed().as_secs_f32();

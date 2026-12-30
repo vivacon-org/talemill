@@ -1,8 +1,8 @@
 [workspace]
 resolver = "3"
 members = ["crates/*", "plugins/*"]
-# crates/ui is WebAssembly and is built by trunk
-exclude = ["crates/ui"]
+# crates/ui is WebAssembly and is built by trunk; "vendor" is not ours
+exclude = ["crates/ui", "vendor"]
 
 [workspace.package]
 edition = "2024"
@@ -10,21 +10,75 @@ version = "0.1.0"
 publish = false
 
 [workspace.dependencies]
+studio-basics = { path = "crates/basics" }
 studio-domain = { path = "crates/domain" }
 studio-app = { path = "crates/app" }
 studio-art = { path = "crates/art" }
 studio-audio = { path = "crates/audio" }
 studio-onnx = { path = "crates/onnx" }
+# without "ndarray", which nothing here needs
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "download-binaries", "tls-native", "copy-dylibs", "api-31"] }
 anyhow = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 rayon = "1"
 log = "0.4"
 
+# Made for quick builds, because "./run.sh" builds again after every change. No "lto": it worked through all 330 crates
+# after every change, for 30 seconds and more. Skia, ONNX and whisper come out of it the same; our own loops need
+# the lines below.
+# "incremental": only the changed parts of our own crates are built.
 [profile.release]
 opt-level = 3
-lto = "thin"
-codegen-units = 4
+lto = "off"
+incremental = true
+codegen-units = 16
+
+# These work on every pixel or every sample. In one piece the compiler sees a whole loop and makes SIMD of it; in 16
+# pieces, without LTO, drawing takes more than twice as long ("studio speed <script>" shows it).
+[profile.release.package.studio-art]
+codegen-units = 1
+[profile.release.package.studio-art3d]
+codegen-units = 1
+[profile.release.package.studio-paint]
+codegen-units = 1
+[profile.release.package.studio-audio]
+codegen-units = 1
+[profile.release.package.encoder-ffmpeg]
+codegen-units = 1
+[profile.release.package.voice-vieneu]
+codegen-units = 1
+[profile.release.package.studio-sim]
+codegen-units = 1
+
+# Most libraries read settings, talk to the browser or start something: nobody notices how quick they are.
+[profile.release.package."*"]
+opt-level = 1
+
+[profile.release.package.rapier2d-f64]
+opt-level = 3
+codegen-units = 1
+[profile.release.package.parry2d-f64]
+opt-level = 3
+codegen-units = 1
+[profile.release.package.image]
+opt-level = 3
+[profile.release.package.moxcms]
+opt-level = 2
+[profile.release.package.pxfm]
+opt-level = 2
+[profile.release.package.png]
+opt-level = 3
+[profile.release.package.fdeflate]
+opt-level = 3
+[profile.release.package.miniz_oxide]
+opt-level = 3
+[profile.release.package.zune-jpeg]
+opt-level = 3
+[profile.release.package.ring]
+opt-level = 2
+[profile.release.package.libsqlite3-sys]
+opt-level = 2
 
 # fast rebuilds while working on art
 [profile.dev]

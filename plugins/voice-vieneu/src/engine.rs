@@ -9,8 +9,8 @@ use ort::value::{DynValue, Tensor};
 use serde_json::Value;
 use std::borrow::Cow;
 use std::collections::VecDeque;
-use std::io::Read;
 use std::path::{Path, PathBuf};
+use studio_basics::zip::Archive;
 
 pub const RATE: u32 = 48_000;
 /// How free the model is, as its makers set it.
@@ -62,9 +62,8 @@ fn alike(a: &[f32], b: &[f32]) -> f32 {
 }
 
 /// The numbers of a file inside the archive; it is written as NumPy does it.
-fn numbers(archive: &mut zip::ZipArchive<std::fs::File>, name: &str) -> Result<Vec<f32>> {
-    let mut b = vec![];
-    archive.by_name(&format!("{name}.npy")).with_context(|| format!("the voice has no '{name}'"))?.read_to_end(&mut b)?;
+fn numbers(archive: &mut Archive<std::fs::File>, name: &str) -> Result<Vec<f32>> {
+    let b = archive.read(&format!("{name}.npy")).with_context(|| format!("the voice has no '{name}'"))?;
     ensure!(b.len() > 10 && b.starts_with(b"\x93NUMPY\x01"), "'{name}' of the voice is not a table");
     let from = 10 + u16::from_le_bytes([b[8], b[9]]) as usize;
     ensure!(from <= b.len() && String::from_utf8_lossy(&b[10..from]).contains("<f4"), "'{name}' of the voice has other numbers");
@@ -213,7 +212,7 @@ impl Engine {
         let files = ["vieneu_prefill.onnx", "vieneu_decode_step.onnx", "vieneu_acoustic_cached.onnx", FILES[9]];
         let [begin, step, fine, sound] = std::thread::scope(|s| files.map(|f| s.spawn(move || open(f))).map(|t| t.join().unwrap_or_else(|_| Err(anyhow!("the voice does not start")))));
 
-        let mut all = zip::ZipArchive::new(std::fs::File::open(dir.join("vieneu_v3_heads.npz"))?)?;
+        let mut all = Archive::open(std::fs::File::open(dir.join("vieneu_v3_heads.npz"))?)?;
         let words = Table { data: numbers(&mut all, "text_emb")?, wide: hidden };
         let every = numbers(&mut all, "audio_emb")?;
         ensure!(every.len() % (channels * hidden) == 0 && !every.is_empty(), "the voice has another shape");

@@ -58,7 +58,7 @@ try() {
   [ ! -f .try/data/studio.db ] || sqlite3 .try/data/studio.db "delete from job_steps; delete from jobs;" || exit 1
 }
 
-TESTED="-p studio-domain -p studio-onnx -p voice-kokoro -p voice-vieneu -p asr-whisper -p studio-app -p studio-testkit -p studio-audio -p encoder-ffmpeg -p studio-sim -p studio-art3d -p studio-paint -p painter-sdcpp -p writer-server -p writer-claude -p studio-art -p ledger-sqlite -p ledger-d1 -p studio-web -p studio"
+TESTED="-p studio-basics -p studio-net -p studio-domain -p studio-onnx -p voice-kokoro -p voice-vieneu -p asr-whisper -p studio-app -p studio-testkit -p studio-audio -p encoder-ffmpeg -p studio-sim -p studio-art3d -p studio-paint -p painter-sdcpp -p writer-server -p writer-claude -p studio-art -p ledger-sqlite -p ledger-d1 -p studio-web -p studio"
 
 # Cargo keeps every version that it ever built: 13 GB after three days. What the studio, its tests and
 # its pages are made of today stays, so nothing has to be built again.
@@ -68,6 +68,8 @@ tidy() {
     cargo test -q --release $TESTED --no-run --message-format=json >> $used && only target/release/build
   [ ! -d crates/ui/target ] || { wasm cargo build -q --release --target wasm32-unknown-unknown --message-format=json > $used &&
     only crates/ui/target/release/build && only crates/ui/target/wasm32-unknown-unknown/release/build; }
+  # what a second build of the same crate starts from; without it that build only takes longer once
+  [ ! -d target/release/incremental ] || find target/release/incremental -mindepth 1 -maxdepth 1 -mtime +3 -exec rm -rf {} +
   rm -f $used target/keep.txt
 }
 # In this folder only the parts stay that Cargo has just named.

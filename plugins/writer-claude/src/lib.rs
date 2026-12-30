@@ -1,8 +1,6 @@
 //! Plug-in: writes text with Claude, through the Claude Code program that the user is
 //! logged in to. It gets no tools, no files and no settings: a question in, a text out.
 use anyhow::{Context, Result, bail};
-use base64::Engine;
-use base64::engine::general_purpose::STANDARD;
 use serde_json::{Value, json};
 use std::env::consts::EXE_SUFFIX;
 use std::io::{BufRead, BufReader, Read, Write};
@@ -11,6 +9,7 @@ use std::process::{Command, Stdio};
 use std::sync::mpsc::{RecvTimeoutError, channel};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
+use studio_basics::base64;
 use studio_domain::ports::{Choice, Writer};
 
 /// Longer than any answer the studio asks for.
@@ -66,7 +65,7 @@ fn message(prompt: &str, pictures: &[Vec<u8>]) -> String {
     let mut content = vec![];
     for (i, p) in pictures.iter().enumerate() {
         content.push(json!({ "type": "text", "text": format!("Picture {}:", i + 1) }));
-        content.push(json!({ "type": "image", "source": { "type": "base64", "media_type": "image/jpeg", "data": STANDARD.encode(p) } }));
+        content.push(json!({ "type": "image", "source": { "type": "base64", "media_type": "image/jpeg", "data": base64::encode(p) } }));
     }
     content.push(json!({ "type": "text", "text": prompt }));
     format!("{}\n", json!({ "type": "user", "message": { "role": "user", "content": content } }))

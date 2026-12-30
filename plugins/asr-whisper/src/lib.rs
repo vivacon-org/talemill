@@ -26,16 +26,11 @@ impl Whisper {
 
 /// One channel with 16,000 samples a second.
 fn low(wav: &Path) -> Result<Vec<f32>> {
-    let mut r = hound::WavReader::open(wav).with_context(|| wav.display().to_string())?;
-    let spec = r.spec();
-    let s: Vec<f32> = match spec.sample_format {
-        hound::SampleFormat::Float => r.samples::<f32>().collect::<Result<_, _>>()?,
-        hound::SampleFormat::Int => r.samples::<i16>().map(|v| v.map(|v| v as f32 / 32768.0)).collect::<Result<_, _>>()?,
-    };
-    let ch = spec.channels.max(1) as usize;
-    let mono: Vec<f32> = s.chunks_exact(ch).map(|c| c.iter().sum::<f32>() / ch as f32).collect();
+    let w = studio_basics::wav::read(wav).with_context(|| wav.display().to_string())?;
+    let ch = w.channels;
+    let mono: Vec<f32> = w.samples.chunks_exact(ch).map(|c| c.iter().sum::<f32>() / ch as f32).collect();
     // the average of all samples that become one is enough for recognizing speech
-    let step = spec.sample_rate as f32 / 16_000.0;
+    let step = w.rate as f32 / 16_000.0;
     let n = (mono.len() as f32 / step) as usize;
     Ok((0..n)
         .map(|i| {
