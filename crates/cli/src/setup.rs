@@ -1,11 +1,12 @@
 //! Gets the files that are too big for git: voice, models and music.
 use anyhow::{Context, Result, ensure};
 use serde::Deserialize;
-use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 use std::io::{Read, Write};
 use std::path::Path;
 use std::time::Duration;
+use studio_basics::sha256::Sha256;
+use studio_basics::zip::Archive;
 
 #[derive(Deserialize)]
 struct List {
@@ -63,12 +64,12 @@ type Say<'a> = &'a dyn Fn(u64, u64);
 
 /// Takes only the files that are wanted out of an archive, wherever they lie in it.
 fn unpack(zip: &Path, wanted: &[String]) -> Result<()> {
-    let mut all = zip::ZipArchive::new(std::fs::File::open(zip)?)?;
-    let names: Vec<String> = all.file_names().filter_map(|n| Some(n.ok()?.to_string())).collect();
+    let mut all = Archive::open(std::fs::File::open(zip)?)?;
+    let names: Vec<String> = all.names().map(str::to_string).collect();
     for w in wanted {
         let name = names.iter().find(|n| n.rsplit('/').next() == Some(w)).with_context(|| format!("{w} is not in the archive"))?;
-        let (mut from, to) = (all.by_name(name)?, zip.with_file_name(w));
-        std::io::copy(&mut from, &mut std::fs::File::create(&to)?)?;
+        let to = zip.with_file_name(w);
+        std::fs::write(&to, all.read(name)?)?;
         #[cfg(unix)]
         std::fs::set_permissions(&to, std::os::unix::fs::PermissionsExt::from_mode(if w.contains(".txt") { 0o644 } else { 0o755 }))?;
     }
@@ -121,9 +122,13 @@ struct Track {
 
 fn sum(f: &Path) -> Result<String> {
     let mut f = std::fs::File::open(f)?;
-    let mut h = Sha256::new();
-    std::io::copy(&mut f, &mut h)?;
-    Ok(h.finalize().iter().map(|b| format!("{b:02x}")).collect())
+    let (mut h, mut buf) = (Sha256::default(), vec![0u8; 1 << 20]);
+    loop {
+        match f.read(&mut buf)? {
+            0 => return Ok(h.done()),
+            n => h.add(&buf[..n]),
+        }
+    }
 }
 
 /// Downloads next to the target and renames at the end, so that a half file
@@ -133,11 +138,11 @@ fn get(url: &str, to: &Path, sha: Option<&str>, say: Say) -> Result<()> {
         std::fs::create_dir_all(d)?;
     }
     let part = to.with_extension("part");
-    let mut r = ureq::get(url).header("User-Agent", "talemill/0.1 (setup)").config().timeout_connect(Some(Duration::from_secs(30))).build().call().with_context(|| url.to_string())?;
+    let mut r = studio_net::get(url).header("User-Agent", "talemill/0.1 (setup)").config().timeout_connect(Some(Duration::from_secs(30))).build().call().with_context(|| url.to_string())?;
     let size: Option<u64> = r.headers().get("content-length").and_then(|v| v.to_str().ok()?.parse().ok());
     let mut body = r.body_mut().as_reader();
     let mut out = std::fs::File::create(&part)?;
-    let mut hash = Sha256::new();
+    let mut hash = Sha256::default();
     let (mut buf, mut done, mut shown) = (vec![0u8; 1 << 20], 0u64, 0u64);
     loop {
         let n = body.read(&mut buf)?;
@@ -145,7 +150,7 @@ fn get(url: &str, to: &Path, sha: Option<&str>, say: Say) -> Result<()> {
             break;
         }
         out.write_all(&buf[..n])?;
-        hash.update(&buf[..n]);
+        hash.add(&buf[..n]);
         done += n as u64;
         if done - shown > 20_000_000 {
             shown = done;
@@ -153,7 +158,7 @@ fn get(url: &str, to: &Path, sha: Option<&str>, say: Say) -> Result<()> {
         }
     }
     drop(out);
-    let got: String = hash.finalize().iter().map(|b| format!("{b:02x}")).collect();
+    let got = hash.done();
     let whole = done > 1000 && size.is_none_or(|s| s == done) && sha.is_none_or(|s| s == got);
     if !whole {
         let _ = std::fs::remove_file(&part);

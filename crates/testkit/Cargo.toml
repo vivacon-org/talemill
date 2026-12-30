@@ -10,6 +10,7 @@ test = false
 doctest = false
 
 [dependencies]
+studio-basics.workspace = true
 studio-domain.workspace = true
 studio-app.workspace = true
 studio-art.workspace = true
@@ -21,8 +22,6 @@ serde.workspace = true
 serde_json.workspace = true
 rayon.workspace = true
 toml = "1"
-hound = "3.5"
-ebur128 = "0.1"
 # only to read and write PNG; the same features as crates/art, so nothing is built twice
 skia-safe = { version = "0.159", default-features = false, features = ["binary-cache", "embed-icudtl", "pdf"] }
 

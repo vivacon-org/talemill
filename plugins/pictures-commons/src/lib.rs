@@ -5,6 +5,7 @@ use anyhow::{Context, Result, bail, ensure};
 use serde_json::Value;
 use std::time::Duration;
 use studio_domain::ports::{Picture, PictureSource};
+use studio_net::ureq;
 
 pub struct Commons;
 
@@ -30,7 +31,7 @@ impl PictureSource for Commons {
             ("formatversion", "2"),
         ];
         let get = || -> Result<Value> {
-            let r = ureq::get(API).query_pairs(ask).header("User-Agent", AGENT).config().ip_family(studio_net::family()).timeout_global(Some(Duration::from_secs(20))).build();
+            let r = studio_net::get(API).query_pairs(ask).header("User-Agent", AGENT).config().ip_family(studio_net::family()).timeout_global(Some(Duration::from_secs(20))).build();
             Ok(r.call().context("Wikimedia Commons does not answer")?.body_mut().read_json()?)
         };
         // one question a second at most, and more patience when it is busy
@@ -57,7 +58,7 @@ impl PictureSource for Commons {
         // a width the servers have ready
         let url = if p.width > 1920 { p.thumb.replace("/330px-", "/1920px-") } else { original(&p.thumb) };
         let get = |u: &str| -> Result<Vec<u8>> {
-            let r = ureq::get(u).header("User-Agent", AGENT).config().ip_family(studio_net::family()).timeout_global(Some(Duration::from_secs(60))).build();
+            let r = studio_net::get(u).header("User-Agent", AGENT).config().ip_family(studio_net::family()).timeout_global(Some(Duration::from_secs(60))).build();
             Ok(r.call()?.body_mut().with_config().limit(40 << 20).read_to_vec()?)
         };
         get(&url).or_else(|_| get(&p.thumb.replace("/330px-", "/1280px-"))).context("the picture could not be loaded")

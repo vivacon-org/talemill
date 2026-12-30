@@ -1,11 +1,12 @@
 //! Voice, music and effects -> one WAV at the loudness of the platforms.
 use crate::dsp::*;
 use crate::sfx;
-use anyhow::{Context, Result, anyhow, bail};
-use ebur128::{EbuR128, Mode};
+use crate::loudness;
+use anyhow::{Context, Result, bail};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use studio_basics::wav;
 use studio_domain::ports::{Choice, SoundLibrary, SoundMixer};
 use studio_domain::storyboard::Storyboard;
 
@@ -56,37 +57,30 @@ impl Mixer {
 
 /// To the loudness and under the ceiling. Where the real peak is still too high the ceiling
 /// comes down by that much; three rounds are more than it ever needs.
-fn master(mix: &mut [[f32; 2]]) -> Result<()> {
+fn master(mix: &mut [[f32; 2]]) {
     let mut ceil = CEILING_DB;
     for _ in 0..2 {
-        let g = db((TARGET_LUFS - lufs(mix)?) as f32);
+        let g = db((TARGET_LUFS - lufs(mix)) as f32);
         mix.iter_mut().for_each(|s| *s = [s[0] * g, s[1] * g]);
         limit(mix, db(ceil));
     }
     for _ in 0..3 {
-        let over = peak_db(mix)? - PEAK_DB;
+        let over = peak_db(mix) - PEAK_DB;
         if over <= 0.0 {
             break;
         }
         ceil -= over as f32 + 0.05;
         limit(mix, db(ceil));
     }
-    Ok(())
 }
 
 /// The highest point of the curve between the samples too.
-fn peak_db(x: &[[f32; 2]]) -> Result<f64> {
-    let mut m = EbuR128::new(2, SR as u32, Mode::TRUE_PEAK).map_err(|e| anyhow!("{e:?}"))?;
-    m.add_frames_f32(x.as_flattened()).map_err(|e| anyhow!("{e:?}"))?;
-    let p = (0..2).map(|c| m.true_peak(c)).collect::<Result<Vec<_>, _>>().map_err(|e| anyhow!("{e:?}"))?;
-    Ok(20.0 * p.into_iter().fold(1e-9, f64::max).log10())
+fn peak_db(x: &[[f32; 2]]) -> f64 {
+    20.0 * f64::from(loudness::peak(x)).max(1e-9).log10()
 }
 
-fn lufs(x: &[[f32; 2]]) -> Result<f64> {
-    let mut m = EbuR128::new(2, SR as u32, Mode::I).map_err(|e| anyhow!("{e:?}"))?;
-    let flat: Vec<f32> = x.iter().flatten().copied().collect();
-    m.add_frames_f32(&flat).map_err(|e| anyhow!("{e:?}"))?;
-    m.loudness_global().map_err(|e| anyhow!("{e:?}"))
+fn lufs(x: &[[f32; 2]]) -> f64 {
+    loudness::lufs(x, SR as u32)
 }
 
 /// Makes speech even and clear: rumble out, presence up, gentle compression.
@@ -109,11 +103,9 @@ impl SoundMixer for Mixer {
         let (music_level, sound_level) = (level("music_level"), level("sound_level"));
         let mut voice = vec![0f32; n];
         for c in &b.voice {
-            let mut r = hound::WavReader::open(voice_dir.join(&c.file)).with_context(|| c.file.clone())?;
-            let rate = r.spec().sample_rate as f32;
-            let raw: Vec<f32> = r.samples::<f32>().collect::<Result<_, _>>()?;
+            let w = wav::read(voice_dir.join(&c.file)).with_context(|| c.file.clone())?;
             let o = (c.at * SR) as usize;
-            for (i, v) in resample(&raw, rate, SR).into_iter().enumerate() {
+            for (i, v) in resample(&w.samples, w.rate, SR as u32).into_iter().enumerate() {
                 if let Some(d) = voice.get_mut(o + i) {
                     *d += v;
                 }
@@ -121,7 +113,7 @@ impl SoundMixer for Mixer {
         }
         polish(&mut voice);
         let mut mix: Vec<[f32; 2]> = voice.iter().map(|v| [*v, *v]).collect();
-        let g = db((VOICE_LUFS - lufs(&mix)?) as f32);
+        let g = db((VOICE_LUFS - lufs(&mix)) as f32);
         mix.iter_mut().for_each(|s| *s = [s[0] * g, s[1] * g]);
 
         // ---- effects ----
@@ -156,7 +148,7 @@ impl SoundMixer for Mixer {
         for (from, to, name) in tunes(b) {
             let Some(file) = self.file_for(&name) else { continue };
             let m = self.decode(&file)?;
-            let g = db((-21.0 - lufs(&m)?) as f32) * music_level;
+            let g = db((-21.0 - lufs(&m)) as f32) * music_level;
             let skip = b.meta.get("music_from").and_then(|v| v.parse::<f32>().ok()).filter(|_| from == 0.0).unwrap_or(0.0);
             let off = (skip * SR) as usize;
             let len = m.len().saturating_sub(off).max(1);
@@ -189,14 +181,8 @@ impl SoundMixer for Mixer {
         crate::ambience::add(b, &mut mix, sound_level);
 
         // ---- to the target, then a look-ahead limiter ----
-        master(&mut mix)?;
-        let spec = hound::WavSpec { channels: 2, sample_rate: SR as u32, bits_per_sample: 16, sample_format: hound::SampleFormat::Int };
-        let mut w = hound::WavWriter::create(out, spec)?;
-        for s in mix.iter().flatten() {
-            w.write_sample((s.clamp(-1.0, 1.0) * 32767.0) as i16)?;
-        }
-        w.finalize()?;
-        Ok(())
+        master(&mut mix);
+        Ok(std::fs::write(out, wav::small(2, SR as u32, mix.as_flattened()))?)
     }
 
     fn credits(&self, b: &Storyboard) -> Vec<String> {
@@ -226,14 +212,7 @@ impl SoundLibrary for Mixer {
         if a.is_empty() {
             bail!("there is no sound '{name}'");
         }
-        let spec = hound::WavSpec { channels: 1, sample_rate: SR as u32, bits_per_sample: 16, sample_format: hound::SampleFormat::Int };
-        let mut out = std::io::Cursor::new(vec![]);
-        let mut w = hound::WavWriter::new(&mut out, spec)?;
-        for s in &a {
-            w.write_sample((s * 0.6).clamp(-1.0, 1.0).mul_add(32767.0, 0.0) as i16)?;
-        }
-        w.finalize()?;
-        Ok(out.into_inner())
+        Ok(wav::small(1, SR as u32, &a.iter().map(|s| s * 0.6).collect::<Vec<_>>()))
     }
 }
 
@@ -290,9 +269,9 @@ mod tests {
     fn the_peak_between_the_samples_counts_too() {
         // this tone is always measured beside its highest point
         let mut x: Vec<[f32; 2]> = (0..SR as usize * 3).map(|i| [(std::f32::consts::FRAC_PI_4 + i as f32 * std::f32::consts::FRAC_PI_2).sin() * if i % 24000 < 4000 { 1.0 } else { 0.05 }; 2]).collect();
-        master(&mut x).unwrap();
+        master(&mut x);
         let high = x.iter().flatten().fold(0f32, |m, s| m.max(s.abs()));
-        assert!(peak_db(&x).unwrap() <= PEAK_DB + 0.1, "{} dB", peak_db(&x).unwrap());
+        assert!(peak_db(&x) <= PEAK_DB + 0.1, "{} dB", peak_db(&x));
         assert!(high < db(CEILING_DB) * 0.95, "the ceiling came down: {high}");
     }
 }

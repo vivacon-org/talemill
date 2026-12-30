@@ -45,7 +45,7 @@ fn with_key(c: &Cloudflare, file: &Path, every: u64, key: &str) -> anyhow::Resul
 fn empty(p: &Place) {
     let url = format!("https://api.cloudflare.com/client/v4/accounts/{}/d1/database/{}/raw", p.account, p.database);
     let sql = ["channels", "topics", "past_channels", "records", "deeds", "posts"].map(|t| format!("DELETE FROM {t}")).join("; ");
-    ureq::post(url).header("Authorization", format!("Bearer {}", p.key)).send_json(serde_json::json!({ "sql": sql })).unwrap();
+    studio_net::post(url).header("Authorization", format!("Bearer {}", p.key)).send_json(serde_json::json!({ "sql": sql })).unwrap();
 }
 
 /// The same at the real Cloudflare, in a database that has nothing in it and is thrown away:

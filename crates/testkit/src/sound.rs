@@ -1,7 +1,8 @@
 //! Measures a WAV file, as FFmpeg measures the finished video.
-use anyhow::{Result, anyhow};
-use ebur128::{EbuR128, Mode};
+use anyhow::{Result, bail};
 use std::path::Path;
+use studio_audio::loudness::{lufs, peak};
+use studio_basics::wav::{self, Wav};
 
 #[derive(Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Sound {
@@ -14,26 +15,23 @@ pub struct Sound {
 }
 
 pub fn measure(wav: &Path) -> Result<Sound> {
-    let mut r = hound::WavReader::open(wav)?;
-    let s = r.spec();
-    let x: Vec<f32> = match s.sample_format {
-        hound::SampleFormat::Float => r.samples::<f32>().collect::<Result<_, _>>()?,
-        hound::SampleFormat::Int => r.samples::<i32>().map(|v| v.map(|v| v as f32 / (1i64 << (s.bits_per_sample - 1)) as f32)).collect::<Result<_, _>>()?,
+    let Wav { channels, rate, samples: x } = wav::read(wav)?;
+    let (loudness, peak) = match channels {
+        1 => (lufs(x.as_chunks::<1>().0, rate), peak(x.as_chunks::<1>().0)),
+        2 => (lufs(x.as_chunks::<2>().0, rate), peak(x.as_chunks::<2>().0)),
+        n => bail!("{n} channels: only one or two can be measured"),
     };
-    let mut m = EbuR128::new(s.channels as u32, s.sample_rate, Mode::I | Mode::TRUE_PEAK).map_err(|e| anyhow!("{e:?}"))?;
-    m.add_frames_f32(&x).map_err(|e| anyhow!("{e:?}"))?;
-    let peak = (0..s.channels as u32).filter_map(|c| m.true_peak(c).ok()).fold(1e-9, f64::max);
     // quieter than -45 dB is silence
     let (mut run, mut longest) = (0usize, 0usize);
-    for f in x.chunks(s.channels.max(1) as usize) {
+    for f in x.chunks(channels) {
         run = if f.iter().all(|v| v.abs() < 0.0056) { run + 1 } else { 0 };
         longest = longest.max(run);
     }
-    let rate = s.sample_rate.max(1) as f32;
+    let rate = rate.max(1) as f32;
     Ok(Sound {
-        seconds: x.len() as f32 / s.channels.max(1) as f32 / rate,
-        loudness: m.loudness_global().map_err(|e| anyhow!("{e:?}"))? as f32,
-        peak: 20.0 * peak.log10() as f32,
+        seconds: x.len() as f32 / channels as f32 / rate,
+        loudness: loudness as f32,
+        peak: 20.0 * peak.max(1e-9).log10(),
         longest_silence: longest as f32 / rate,
     })
 }

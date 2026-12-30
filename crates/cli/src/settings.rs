@@ -1,6 +1,6 @@
 //! studio.toml: which plug-in does which job, and how. What somebody chooses on the page Plug-ins
 //! wins over the file. It is in the database too, but only on this computer: another one has other programs.
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, ensure};
 use serde::Deserialize;
 use std::path::Path;
 use studio_domain::ports::Library;
@@ -258,18 +258,47 @@ pub fn note(db: &dyn Library, section: &str, name: &str, value: &str) -> Result<
 }
 
 /// studio.toml with one value changed; comments and order stay.
-fn changed(toml: &str, section: &str, name: &str, value: &str) -> Result<String> {
-    let mut doc: toml_edit::DocumentMut = toml.parse().context("studio.toml")?;
-    let table = doc.entry(section).or_insert_with(toml_edit::table).as_table_mut().context("studio.toml")?;
-    match table.get_mut(name).and_then(|i| i.as_value_mut()) {
-        Some(old) => {
-            let look = old.decor().clone();
-            *old = value.into();
-            *old.decor_mut() = look;
+fn changed(text: &str, section: &str, name: &str, value: &str) -> Result<String> {
+    let mut want: toml::Table = text.parse().context("studio.toml")?;
+    let new = toml::Value::from(value);
+    let mut lines: Vec<String> = text.lines().map(str::to_string).collect();
+    // from the line after "[section]" up to the next one that begins with "["
+    let head = lines.iter().position(|l| l.trim_start().strip_prefix('[').and_then(|l| l.split_once(']')).is_some_and(|l| l.0.trim() == section));
+    match head {
+        Some(head) => {
+            let end = lines[head + 1..].iter().position(|l| l.trim_start().starts_with('[')).map_or(lines.len(), |n| head + 1 + n);
+            match lines[head + 1..end].iter_mut().find_map(|l| Some((l.split_once('=').filter(|k| k.0.trim() == name)?.0.len() + 1, l))) {
+                Some((from, line)) => {
+                    let (from, to) = value_in(line, from);
+                    line.replace_range(from..to, &new.to_string());
+                }
+                None => {
+                    let last = lines[..end].iter().rposition(|l| !l.trim().is_empty() && !l.trim_start().starts_with('#')).unwrap_or(head);
+                    lines.insert(last + 1, format!("{name} = {new}"));
+                }
+            }
         }
-        None => table[name] = toml_edit::value(value),
+        None => lines.extend([String::new(), format!("[{section}]"), format!("{name} = {new}")]),
     }
-    Ok(doc.to_string())
+    let out = lines.join("\n") + "\n";
+    // only this one value may be different: a file that is written in another way is not touched
+    want.entry(section).or_insert_with(|| toml::Table::new().into()).as_table_mut().context("studio.toml")?.insert(name.into(), new);
+    ensure!(out.parse::<toml::Table>().is_ok_and(|t| t == want), "studio.toml: '{name}' in [{section}] cannot be changed here, please do it by hand");
+    Ok(out)
+}
+
+/// Where the value stands in a line, when "=" ends at "from"; the comment behind it does not belong to it.
+fn value_in(line: &str, from: usize) -> (usize, usize) {
+    let from = from + line[from..].len() - line[from..].trim_start().len();
+    let rest = &line[from..];
+    let long = match rest.chars().next() {
+        Some(q @ ('"' | '\'')) => {
+            let mut masked = false;
+            rest.char_indices().skip(1).find(|(_, c)| { let end = *c == q && !masked; masked = q == '"' && *c == '\\' && !masked; end }).map_or(rest.len(), |e| e.0 + 1)
+        }
+        _ => rest.find('#').map_or(rest, |i| &rest[..i]).trim_end().len(),
+    };
+    (from, from + long)
 }
 
 #[cfg(test)]

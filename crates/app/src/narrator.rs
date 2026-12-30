@@ -5,6 +5,7 @@ use crate::store::{fnv, whole};
 use anyhow::{Context, Result, bail};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use studio_basics::wav;
 use studio_domain::acting::Manner;
 use studio_domain::album::speaks;
 use studio_domain::compile::LineTiming;
@@ -66,11 +67,9 @@ impl Narrator<'_> {
         let (mut all, mut rate, mut names) = (vec![], 24_000, String::new());
         for l in lines {
             let (file, ..) = self.recorded(&Take { text: l.spoken_text(), voice, speed, how: Manner::of(l), check: None })?;
-            let mut r = hound::WavReader::open(self.dir.join(&file))?;
-            rate = r.spec().sample_rate;
-            for v in r.samples::<f32>() {
-                all.push(v?);
-            }
+            let w = wav::read(self.dir.join(&file))?;
+            rate = w.rate;
+            all.extend(w.samples);
             all.extend(std::iter::repeat_n(0.0, (l.pause * rate as f32) as usize));
             names += &file;
         }
@@ -147,12 +146,7 @@ fn in_language<'a>(all: &'a [Choice], language: &str, voice: &'a str, teller: &s
 }
 
 fn save(file: &Path, sp: &Speech) -> Result<()> {
-    let spec = hound::WavSpec { channels: 1, sample_rate: sp.sample_rate, bits_per_sample: 32, sample_format: hound::SampleFormat::Float };
-    let mut w = hound::WavWriter::create(file, spec)?;
-    for v in &sp.samples {
-        w.write_sample(*v)?;
-    }
-    Ok(w.finalize()?)
+    Ok(std::fs::write(file, wav::exact(1, sp.sample_rate, &sp.samples))?)
 }
 
 /// A word shown as one but said as several takes all their time.
@@ -203,7 +197,7 @@ mod tests {
         fn transcribe(&self, wav: &Path, language: &str) -> Result<String> {
             assert_eq!(language, "vi");
             self.1.fetch_add(1, Relaxed);
-            let n = hound::WavReader::open(wav)?.duration() as usize / 1000;
+            let n = wav::frames(wav)? / 1000;
             Ok("một hai ba bốn".split(' ').take(n).collect::<Vec<_>>().join(" "))
         }
         fn takes(&self) -> u32 {

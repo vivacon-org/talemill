@@ -1,7 +1,7 @@
 //! The log: what the studio did and when, one file for each day in data/logs. Everything in the
 //! program that writes with log::info! and its sisters ends here. STUDIO_LOG=debug also writes down
 //! every question to the writer with its answer.
-use jiff::Zoned;
+use crate::clock;
 use log::{Level, LevelFilter, Log, Metadata, Record};
 use std::fs::{File, OpenOptions, create_dir_all, read_dir, remove_file};
 use std::io::Write;
@@ -79,11 +79,11 @@ impl Log for Logbook {
         if !self.enabled(r.metadata()) {
             return;
         }
-        let (now, text) = (Zoned::now(), r.args().to_string());
+        let (now, text) = (clock::now(), r.args().to_string());
         // a log that cannot be written is no reason to stop the work
-        let _ = self.keep(&now.strftime("%Y-%m-%d").to_string(), &line(&now.strftime("%Y-%m-%d %H:%M:%S").to_string(), r.level(), &text));
+        let _ = self.keep(&now.day, &line(&format!("{} {}", now.day, now.time), r.level(), &text));
         if self.loud {
-            let _ = std::io::stderr().write_all(line(&now.strftime("%H:%M:%S").to_string(), r.level(), &text).as_bytes());
+            let _ = std::io::stderr().write_all(line(&now.time, r.level(), &text).as_bytes());
         } else if r.level() <= Level::Warn {
             let _ = writeln!(std::io::stderr(), "{text}");
         }

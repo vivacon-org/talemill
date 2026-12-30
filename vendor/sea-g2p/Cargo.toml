@@ -1,0 +1,21 @@
+# A copy of https://github.com/pnnbao97/sea-g2p at 5d805f484a5c4ec1c91b72a3ebcb65f76f64777b (Apache-2.0, see LICENSE).
+# Changed here: three long lists of words (vi_bigrams.rs, vi_top_syllables.rs, top_words.rs) are constants now and not
+# built inside of a function, which took the compiler 20 seconds instead of 3; without the parts for Python and C.
+# Its repository is 136 MB, and every new computer had to load it.
+[package]
+name = "sea-g2p-rs"
+version = "0.13.1"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+
+[lib]
+name = "sea_g2p_rs"
+
+[dependencies]
+regex = "1.10"
+fancy-regex = "0.13"
+once_cell = "1.19"
+memmap2 = "0.9"
+rayon = "1.10"
+unicode-normalization = "0.1"

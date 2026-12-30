@@ -27,13 +27,15 @@ the browser, so the editor changes a script with the same code that reads it.
 | `paint` | the third engine, for styles with `engine = "paint"`: it films pictures that a painter made, as an anime or as pages of a comic; writing still comes from `art` ([painted](PAINTED.md)) |
 | `onnx` | the one environment that ONNX Runtime allows in a program, for all plug-ins with such a model |
 | `sim` | the physics: 16 experiments, the data of worlds, places and things with their sources, and the stories told about them ([physics](PHYSICS.md)) |
-| `net` | the way to the internet for all plug-ins that ask a website: IPv4 first |
+| `basics` | small things that need no library: WAV, ZIP, SHA-256, base64 |
+| `net` | the way to the internet for everything that asks a website: IPv4 first, and the one place that chooses who encrypts |
 | `audio` | makes all sound effects, cleans the voice, ducks the music, hits -14 LUFS |
 | `api` | what browser and server tell each other |
 | `web` | axum server: `guard` (who may ask), `history` (who did what), `trail` (what was asked, for the log), `quiet` (sends the helpers to rest), `routes`, `jobs/` (two hands: one writes, one draws, so a new idea does not wait for a long video; `queue`, `desk` = what the page sees, `order` and `chapters` = writing, `make` = drawing), `shelf` (worked-out storyboards), `pictures` |
 | `cli` | `args` (what can be typed), `commands/` (one function each), `settings` (studio.toml), `plugins` (builds the studio), `hub` (exchanges plug-ins while it runs), `catalog` (describes and tests them), `logbook` (the log) |
 | `ui` | Leptos pages; own workspace, because it is built for WebAssembly by `trunk`. Every file has a number in its name that comes from what is in it, so the browser may keep it for good (`lasting` in `web/routes.rs`); beside it lies a small copy, `.gz`, for phones and servers |
 | `plugins/*` | the ports: `Voice`, `Listener`, `Writer`, `FactSource`, `PictureSource`, `Library` and `Ledger` (the [database](DATABASE.md): channels, topics, scripts and choices; jobs, posts and numbers), both in `ledger-sqlite`, which `ledger-d1` extends for a [database at Cloudflare](DATABASE.md#how-it-works); `Files` ([films and pictures](FILES.md)) in `files-folder`; `Painter` ([painted pictures](PAINTED.md)) in `painter-sdcpp`; FFmpeg does three small ones: `Encoder` (films), `ImageFiles` (pictures), `Meter` (measures a film). Music has two: `SoundMixer` and `SoundLibrary` |
+| `vendor/` | not ours: `sea-g2p` (Vietnamese to sounds), with its long lists of words written so that the compiler gets through them in 3 seconds instead of 20; its `Cargo.toml` says what is different |
 | `testkit` | stand-ins for all plug-ins and the checks behind `studio test` ([testing](TESTING.md)) |
 
 Two plug-ins wrap others: `source-review` adds the essays of The Public Domain Review to

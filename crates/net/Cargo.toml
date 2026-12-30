@@ -5,4 +5,7 @@ version.workspace = true
 publish.workspace = true
 
 [dependencies]
-ureq = "3.6"
+# "ring" instead of aws-lc, which "ureq" takes by itself: that one is a large library in C and was a third of the
+# time of a whole build
+ureq = { version = "3.6", default-features = false, features = ["gzip", "json", "rustls-no-provider", "rustls-webpki-roots"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
